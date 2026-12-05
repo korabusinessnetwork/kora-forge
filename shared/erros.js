@@ -10,6 +10,8 @@ export const CODIGOS_ERRO = Object.freeze({
   FORGE_PLAN_STALE: { status: 409, mensagem: 'O blueprint mudou depois do dry-run. Refaça o plano.' },
   FORGE_CONFLICT: { status: 409, mensagem: 'Arquivo existente com conflito não resolvido.' },
   FORGE_VAULT_LOCKED: { status: 423, mensagem: 'Cofre trancado.' },
+  FORGE_VAULT_SENHA: { status: 401, mensagem: 'Senha mestre incorreta, ou cofre corrompido.' },
+  FORGE_VAULT_EXISTE: { status: 409, mensagem: 'O cofre já foi criado.' },
   FORGE_COPILOT_DISABLED: { status: 403, mensagem: 'Copiloto desligado.' },
   FORGE_BUDGET_EXCEEDED: { status: 402, mensagem: 'Teto de custo do copiloto atingido.' },
   FORGE_RUN_FAILED: { status: 500, mensagem: 'Comando terminou com erro.' },
