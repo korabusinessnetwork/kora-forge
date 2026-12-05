@@ -1,11 +1,9 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { healthSchema } from '../../../shared/schemas/health.js';
 
-export default async function rotasHealth(app, { versao, home, settings }) {
+export default async function rotasHealth(app, { versao, settings, cofre: servicoCofre }) {
   app.get('/health', { config: { schemaSaida: healthSchema } }, async () => {
     const atual = settings.obter();
-    const cofre = fs.existsSync(path.join(home, 'vault.bin')) ? 'trancado' : 'ausente';
+    const cofre = servicoCofre.estado();
     return {
       versao,
       workspace: { configurado: atual.workspace !== null, caminho: atual.workspace },

@@ -81,7 +81,9 @@ cliente. Os schemas vivem em `shared/schemas/` e são os mesmos no servidor e no
 | POST | `/connections` | cria conexão, o segredo vai direto para o cofre |
 | POST | `/connections/:id/testar` | testa e atualiza o status |
 | DELETE | `/connections/:id` | remove conexão e o segredo |
-| POST | `/vault/destrancar` | destranca o cofre com a senha mestre |
+| POST | `/vault/criar` | `{ senha }` cria o cofre (mínimo 8 caracteres) e já o deixa destrancado. Responde `{ estado }` |
+| POST | `/vault/destrancar` | `{ senha }` destranca o cofre com a senha mestre. Responde `{ estado }` |
+| POST | `/vault/trancar` | tranca o cofre e descarta a chave da memória. Responde `{ estado }` |
 | POST | `/copilot/sugerir` | sugestão do copiloto. `403 FORGE_COPILOT_DISABLED` se desligado |
 | GET | `/ideas` / POST `/ideas` | gaveta de ideias |
 | GET | `/events` | log de eventos, com filtro |
@@ -225,7 +227,9 @@ inválido, e o front descarta contando, sem derrubar o painel.
 | `FORGE_TOOL_MISSING` | ferramenta exigida não está instalada. `detalhe.ferramentas` lista cada uma com a versão encontrada |
 | `FORGE_PLAN_STALE` | o blueprint mudou depois do dry-run, refazer o plano |
 | `FORGE_CONFLICT` | arquivo existente e conflito não resolvido |
-| `FORGE_VAULT_LOCKED` | cofre trancado |
+| `FORGE_VAULT_LOCKED` | cofre trancado, ou ainda não criado |
+| `FORGE_VAULT_SENHA` | senha mestre incorreta, ou cofre corrompido. Nunca diz qual dos dois |
+| `FORGE_VAULT_EXISTE` | tentou criar um cofre que já existe |
 | `FORGE_COPILOT_DISABLED` | copiloto desligado ou sem chave |
 | `FORGE_BUDGET_EXCEEDED` | teto de custo do copiloto atingido |
 | `FORGE_RUN_FAILED` | comando terminou com exit code diferente de zero |
