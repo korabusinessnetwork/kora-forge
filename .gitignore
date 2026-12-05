@@ -28,3 +28,6 @@ Thumbs.db
 
 # Claude Code, configuração local da máquina
 .claude/settings.local.json
+
+# motor de IA (ADR-013)
+motor-ia/**/__pycache__/

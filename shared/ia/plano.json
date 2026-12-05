@@ -1,0 +1,566 @@
+{
+  "versao": 1,
+  "atualizado_em": "2026-12-05",
+  "areas_reserva": [
+    "agente",
+    "auto",
+    "backend",
+    "codigo",
+    "dados",
+    "docs",
+    "frontend",
+    "inteligente",
+    "rapido",
+    "revisao"
+  ],
+  "areas_visao": [
+    "design",
+    "visao"
+  ],
+  "plano": {
+    "frontend": {
+      "descricao": "Telas, componentes, React/Vue, CSS, acessibilidade, responsividade",
+      "fila": [
+        {
+          "provedor": "gemini",
+          "modelo": "gemini-3.8-flash",
+          "porque": "Gemini mais novo liberado no gratis; forte em UI e multimodal"
+        },
+        {
+          "provedor": "gemini",
+          "modelo": "gemini-flash-latest",
+          "porque": "Gemini Flash estavel, contexto enorme"
+        },
+        {
+          "provedor": "github",
+          "modelo": "openai/gpt-4.1",
+          "porque": "GPT-4.1 via GitHub Models"
+        },
+        {
+          "provedor": "openrouter",
+          "modelo": "nvidia/nemotron-3-ultra-550b-a55b:free",
+          "porque": "550B, raciocinio profundo"
+        },
+        {
+          "provedor": "groq",
+          "modelo": "qwen/qwen3.8-27b",
+          "porque": "bom programador, rapido no Groq"
+        },
+        {
+          "provedor": "groq",
+          "modelo": "openai/gpt-oss-120b",
+          "porque": "raciocinio forte e MUITO rapido no Groq; otimo com ferramentas"
+        },
+        {
+          "provedor": "mistral",
+          "modelo": "devstral-medium-latest",
+          "porque": "Mistral especializado em codigo/agente"
+        },
+        {
+          "provedor": "cerebras",
+          "modelo": "gpt-oss-120b",
+          "porque": "gpt-oss-120b no Cerebras (cota separada do Groq)"
+        },
+        {
+          "provedor": "openrouter",
+          "modelo": "openrouter/free",
+          "porque": "roteador do OpenRouter: ultimo recurso"
+        }
+      ]
+    },
+    "design": {
+      "descricao": "UI/UX, layout, design system, analisar print/mockup (precisa ver imagem)",
+      "fila": [
+        {
+          "provedor": "gemini",
+          "modelo": "gemini-3.8-flash",
+          "porque": "Gemini mais novo liberado no gratis; forte em UI e multimodal"
+        },
+        {
+          "provedor": "gemini",
+          "modelo": "gemini-flash-latest",
+          "porque": "Gemini Flash estavel, contexto enorme"
+        },
+        {
+          "provedor": "github",
+          "modelo": "openai/gpt-4.1",
+          "porque": "GPT-4.1 via GitHub Models"
+        },
+        {
+          "provedor": "openrouter",
+          "modelo": "nvidia/nemotron-3.5-super-vl:free",
+          "porque": "entende imagens"
+        },
+        {
+          "provedor": "mistral",
+          "modelo": "mistral-small-latest",
+          "porque": "Mistral pequeno, entende imagem"
+        }
+      ]
+    },
+    "backend": {
+      "descricao": "APIs, regras de negocio, autenticacao, integracoes, performance",
+      "fila": [
+        {
+          "provedor": "groq",
+          "modelo": "openai/gpt-oss-120b",
+          "porque": "raciocinio forte e MUITO rapido no Groq; otimo com ferramentas"
+        },
+        {
+          "provedor": "openrouter",
+          "modelo": "nvidia/nemotron-3-ultra-550b-a55b:free",
+          "porque": "550B, raciocinio profundo"
+        },
+        {
+          "provedor": "gemini",
+          "modelo": "gemini-3.8-flash",
+          "porque": "Gemini mais novo liberado no gratis; forte em UI e multimodal"
+        },
+        {
+          "provedor": "groq",
+          "modelo": "qwen/qwen3.8-27b",
+          "porque": "bom programador, rapido no Groq"
+        },
+        {
+          "provedor": "cerebras",
+          "modelo": "gpt-oss-120b",
+          "porque": "gpt-oss-120b no Cerebras (cota separada do Groq)"
+        },
+        {
+          "provedor": "github",
+          "modelo": "openai/gpt-4.1",
+          "porque": "GPT-4.1 via GitHub Models"
+        },
+        {
+          "provedor": "mistral",
+          "modelo": "devstral-medium-latest",
+          "porque": "Mistral especializado em codigo/agente"
+        },
+        {
+          "provedor": "gemini",
+          "modelo": "gemini-flash-latest",
+          "porque": "Gemini Flash estavel, contexto enorme"
+        },
+        {
+          "provedor": "openrouter",
+          "modelo": "openrouter/free",
+          "porque": "roteador do OpenRouter: ultimo recurso"
+        }
+      ]
+    },
+    "dados": {
+      "descricao": "SQL, schema, migrations, RLS, queries, modelagem",
+      "fila": [
+        {
+          "provedor": "groq",
+          "modelo": "openai/gpt-oss-120b",
+          "porque": "raciocinio forte e MUITO rapido no Groq; otimo com ferramentas"
+        },
+        {
+          "provedor": "openrouter",
+          "modelo": "nvidia/nemotron-3-ultra-550b-a55b:free",
+          "porque": "550B, raciocinio profundo"
+        },
+        {
+          "provedor": "gemini",
+          "modelo": "gemini-3.8-flash",
+          "porque": "Gemini mais novo liberado no gratis; forte em UI e multimodal"
+        },
+        {
+          "provedor": "github",
+          "modelo": "openai/gpt-4.1",
+          "porque": "GPT-4.1 via GitHub Models"
+        },
+        {
+          "provedor": "groq",
+          "modelo": "qwen/qwen3.8-27b",
+          "porque": "bom programador, rapido no Groq"
+        },
+        {
+          "provedor": "cerebras",
+          "modelo": "gpt-oss-120b",
+          "porque": "gpt-oss-120b no Cerebras (cota separada do Groq)"
+        },
+        {
+          "provedor": "gemini",
+          "modelo": "gemini-flash-latest",
+          "porque": "Gemini Flash estavel, contexto enorme"
+        },
+        {
+          "provedor": "openrouter",
+          "modelo": "openrouter/free",
+          "porque": "roteador do OpenRouter: ultimo recurso"
+        }
+      ]
+    },
+    "revisao": {
+      "descricao": "Code review, debug dificil, auditoria contra o spec, seguranca",
+      "fila": [
+        {
+          "provedor": "openrouter",
+          "modelo": "nvidia/nemotron-3-ultra-550b-a55b:free",
+          "porque": "550B, raciocinio profundo"
+        },
+        {
+          "provedor": "gemini",
+          "modelo": "gemini-3.8-flash",
+          "porque": "Gemini mais novo liberado no gratis; forte em UI e multimodal"
+        },
+        {
+          "provedor": "groq",
+          "modelo": "openai/gpt-oss-120b",
+          "porque": "raciocinio forte e MUITO rapido no Groq; otimo com ferramentas"
+        },
+        {
+          "provedor": "github",
+          "modelo": "openai/gpt-4.1",
+          "porque": "GPT-4.1 via GitHub Models"
+        },
+        {
+          "provedor": "gemini",
+          "modelo": "gemini-flash-latest",
+          "porque": "Gemini Flash estavel, contexto enorme"
+        },
+        {
+          "provedor": "groq",
+          "modelo": "qwen/qwen3.8-27b",
+          "porque": "bom programador, rapido no Groq"
+        },
+        {
+          "provedor": "cerebras",
+          "modelo": "gpt-oss-120b",
+          "porque": "gpt-oss-120b no Cerebras (cota separada do Groq)"
+        },
+        {
+          "provedor": "openrouter",
+          "modelo": "openrouter/free",
+          "porque": "roteador do OpenRouter: ultimo recurso"
+        }
+      ]
+    },
+    "docs": {
+      "descricao": "README, comentarios, changelog, notas, specs simples",
+      "fila": [
+        {
+          "provedor": "gemini",
+          "modelo": "gemini-flash-lite-latest",
+          "porque": "Gemini leve e barato de cota"
+        },
+        {
+          "provedor": "groq",
+          "modelo": "openai/gpt-oss-20b",
+          "porque": "pequeno e instantaneo"
+        },
+        {
+          "provedor": "openrouter",
+          "modelo": "nvidia/nemotron-3.5-lightning:free",
+          "porque": "rapido, gratis"
+        },
+        {
+          "provedor": "gemini",
+          "modelo": "gemini-flash-latest",
+          "porque": "Gemini Flash estavel, contexto enorme"
+        },
+        {
+          "provedor": "mistral",
+          "modelo": "mistral-small-latest",
+          "porque": "Mistral pequeno, entende imagem"
+        },
+        {
+          "provedor": "openrouter",
+          "modelo": "openrouter/free",
+          "porque": "roteador do OpenRouter: ultimo recurso"
+        }
+      ]
+    },
+    "agente": {
+      "descricao": "Coordenador (dev): muitas chamadas de ferramenta -> precisa ser rapido e ter cota alta",
+      "fila": [
+        {
+          "provedor": "groq",
+          "modelo": "openai/gpt-oss-120b",
+          "porque": "raciocinio forte e MUITO rapido no Groq; otimo com ferramentas"
+        },
+        {
+          "provedor": "openrouter",
+          "modelo": "nvidia/nemotron-3-ultra-550b-a55b:free",
+          "porque": "550B, raciocinio profundo"
+        },
+        {
+          "provedor": "groq",
+          "modelo": "qwen/qwen3.8-27b",
+          "porque": "bom programador, rapido no Groq"
+        },
+        {
+          "provedor": "cerebras",
+          "modelo": "gpt-oss-120b",
+          "porque": "gpt-oss-120b no Cerebras (cota separada do Groq)"
+        },
+        {
+          "provedor": "mistral",
+          "modelo": "devstral-medium-latest",
+          "porque": "Mistral especializado em codigo/agente"
+        },
+        {
+          "provedor": "gemini",
+          "modelo": "gemini-flash-latest",
+          "porque": "Gemini Flash estavel, contexto enorme"
+        },
+        {
+          "provedor": "gemini",
+          "modelo": "gemini-3.8-flash",
+          "porque": "Gemini mais novo liberado no gratis; forte em UI e multimodal"
+        },
+        {
+          "provedor": "github",
+          "modelo": "openai/gpt-4.1",
+          "porque": "GPT-4.1 via GitHub Models"
+        },
+        {
+          "provedor": "openrouter",
+          "modelo": "openrouter/free",
+          "porque": "roteador do OpenRouter: ultimo recurso"
+        }
+      ]
+    },
+    "auto": {
+      "descricao": "Automatico: o proxy escolhe a area a cada passo",
+      "fila": [
+        {
+          "provedor": "groq",
+          "modelo": "openai/gpt-oss-120b",
+          "porque": "raciocinio forte e MUITO rapido no Groq; otimo com ferramentas"
+        },
+        {
+          "provedor": "openrouter",
+          "modelo": "nvidia/nemotron-3-ultra-550b-a55b:free",
+          "porque": "550B, raciocinio profundo"
+        },
+        {
+          "provedor": "groq",
+          "modelo": "qwen/qwen3.8-27b",
+          "porque": "bom programador, rapido no Groq"
+        },
+        {
+          "provedor": "cerebras",
+          "modelo": "gpt-oss-120b",
+          "porque": "gpt-oss-120b no Cerebras (cota separada do Groq)"
+        },
+        {
+          "provedor": "mistral",
+          "modelo": "devstral-medium-latest",
+          "porque": "Mistral especializado em codigo/agente"
+        },
+        {
+          "provedor": "gemini",
+          "modelo": "gemini-flash-latest",
+          "porque": "Gemini Flash estavel, contexto enorme"
+        },
+        {
+          "provedor": "gemini",
+          "modelo": "gemini-3.8-flash",
+          "porque": "Gemini mais novo liberado no gratis; forte em UI e multimodal"
+        },
+        {
+          "provedor": "github",
+          "modelo": "openai/gpt-4.1",
+          "porque": "GPT-4.1 via GitHub Models"
+        },
+        {
+          "provedor": "openrouter",
+          "modelo": "openrouter/free",
+          "porque": "roteador do OpenRouter: ultimo recurso"
+        }
+      ]
+    },
+    "inteligente": {
+      "descricao": "Chat: melhor qualidade",
+      "fila": [
+        {
+          "provedor": "gemini",
+          "modelo": "gemini-3.8-flash",
+          "porque": "Gemini mais novo liberado no gratis; forte em UI e multimodal"
+        },
+        {
+          "provedor": "openrouter",
+          "modelo": "nvidia/nemotron-3-ultra-550b-a55b:free",
+          "porque": "550B, raciocinio profundo"
+        },
+        {
+          "provedor": "groq",
+          "modelo": "openai/gpt-oss-120b",
+          "porque": "raciocinio forte e MUITO rapido no Groq; otimo com ferramentas"
+        },
+        {
+          "provedor": "github",
+          "modelo": "openai/gpt-4.1",
+          "porque": "GPT-4.1 via GitHub Models"
+        },
+        {
+          "provedor": "gemini",
+          "modelo": "gemini-flash-latest",
+          "porque": "Gemini Flash estavel, contexto enorme"
+        },
+        {
+          "provedor": "groq",
+          "modelo": "qwen/qwen3.8-27b",
+          "porque": "bom programador, rapido no Groq"
+        },
+        {
+          "provedor": "openrouter",
+          "modelo": "openrouter/free",
+          "porque": "roteador do OpenRouter: ultimo recurso"
+        }
+      ]
+    },
+    "codigo": {
+      "descricao": "Chat: programacao",
+      "fila": [
+        {
+          "provedor": "groq",
+          "modelo": "openai/gpt-oss-120b",
+          "porque": "raciocinio forte e MUITO rapido no Groq; otimo com ferramentas"
+        },
+        {
+          "provedor": "gemini",
+          "modelo": "gemini-3.8-flash",
+          "porque": "Gemini mais novo liberado no gratis; forte em UI e multimodal"
+        },
+        {
+          "provedor": "groq",
+          "modelo": "qwen/qwen3.8-27b",
+          "porque": "bom programador, rapido no Groq"
+        },
+        {
+          "provedor": "openrouter",
+          "modelo": "nvidia/nemotron-3-ultra-550b-a55b:free",
+          "porque": "550B, raciocinio profundo"
+        },
+        {
+          "provedor": "mistral",
+          "modelo": "devstral-medium-latest",
+          "porque": "Mistral especializado em codigo/agente"
+        },
+        {
+          "provedor": "mistral",
+          "modelo": "codestral-latest",
+          "porque": "Mistral de codigo"
+        },
+        {
+          "provedor": "gemini",
+          "modelo": "gemini-flash-latest",
+          "porque": "Gemini Flash estavel, contexto enorme"
+        },
+        {
+          "provedor": "openrouter",
+          "modelo": "openrouter/free",
+          "porque": "roteador do OpenRouter: ultimo recurso"
+        }
+      ]
+    },
+    "rapido": {
+      "descricao": "Chat: respostas rapidas",
+      "fila": [
+        {
+          "provedor": "groq",
+          "modelo": "openai/gpt-oss-20b",
+          "porque": "pequeno e instantaneo"
+        },
+        {
+          "provedor": "gemini",
+          "modelo": "gemini-flash-lite-latest",
+          "porque": "Gemini leve e barato de cota"
+        },
+        {
+          "provedor": "openrouter",
+          "modelo": "nvidia/nemotron-3.5-lightning:free",
+          "porque": "rapido, gratis"
+        },
+        {
+          "provedor": "groq",
+          "modelo": "qwen/qwen3.8-27b",
+          "porque": "bom programador, rapido no Groq"
+        },
+        {
+          "provedor": "openrouter",
+          "modelo": "openrouter/free",
+          "porque": "roteador do OpenRouter: ultimo recurso"
+        }
+      ]
+    },
+    "visao": {
+      "descricao": "Chat: imagens",
+      "fila": [
+        {
+          "provedor": "gemini",
+          "modelo": "gemini-3.8-flash",
+          "porque": "Gemini mais novo liberado no gratis; forte em UI e multimodal"
+        },
+        {
+          "provedor": "gemini",
+          "modelo": "gemini-flash-latest",
+          "porque": "Gemini Flash estavel, contexto enorme"
+        },
+        {
+          "provedor": "openrouter",
+          "modelo": "nvidia/nemotron-3.5-super-vl:free",
+          "porque": "entende imagens"
+        },
+        {
+          "provedor": "github",
+          "modelo": "openai/gpt-4.1-mini",
+          "porque": "GPT-4.1 mini via GitHub Models"
+        },
+        {
+          "provedor": "mistral",
+          "modelo": "mistral-small-latest",
+          "porque": "Mistral pequeno, entende imagem"
+        }
+      ]
+    }
+  },
+  "fallbacks": {
+    "frontend": [
+      "inteligente",
+      "codigo"
+    ],
+    "design": [
+      "visao"
+    ],
+    "backend": [
+      "codigo",
+      "inteligente"
+    ],
+    "dados": [
+      "codigo",
+      "inteligente"
+    ],
+    "revisao": [
+      "inteligente",
+      "codigo"
+    ],
+    "docs": [
+      "rapido",
+      "inteligente"
+    ],
+    "agente": [
+      "codigo",
+      "inteligente"
+    ],
+    "auto": [
+      "codigo",
+      "inteligente"
+    ],
+    "inteligente": [
+      "codigo",
+      "rapido"
+    ],
+    "codigo": [
+      "inteligente",
+      "rapido"
+    ],
+    "rapido": [
+      "inteligente"
+    ]
+  }
+}

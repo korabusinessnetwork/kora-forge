@@ -1,0 +1,391 @@
+{
+  "versao": 1,
+  "atualizado_em": "2026-12-05",
+  "provedores": {
+    "groq": {
+      "nome": "Groq",
+      "env": "GROQ_API_KEY",
+      "link": "https://console.groq.com/keys",
+      "dica": "Entre com Google/GitHub → 'Create API Key'.",
+      "tipo": "grátis",
+      "prefixo": "^gsk_[A-Za-z0-9]{20,}$",
+      "rota": "groq/",
+      "formato": "gsk_...",
+      "ranking": {
+        "categoria": "S",
+        "motivo": "O mais rápido de todos. É o motor do agente e o 1º em backend e dados. Só não aceita pedidos muito grandes (acima de ~6 mil tokens)."
+      },
+      "limite_pedido": 6000
+    },
+    "gemini": {
+      "nome": "Google Gemini",
+      "env": "GEMINI_API_KEY",
+      "link": "https://aistudio.google.com/apikey",
+      "dica": "Entre com a conta Google → 'Criar chave de API'.",
+      "tipo": "grátis",
+      "prefixo": "^(AIza[0-9A-Za-z_\\-]{30,}|AQ\\.[0-9A-Za-z_\\-\\.]{20,})$",
+      "rota": "gemini/",
+      "formato": "AIza... ou AQ....",
+      "ranking": {
+        "categoria": "S",
+        "motivo": "Os melhores modelos grátis (Gemini 3.8 Flash). 1º lugar em frontend, design e visão; enxerga imagens e aceita contexto enorme. A cota diária é curta."
+      }
+    },
+    "openrouter": {
+      "nome": "OpenRouter",
+      "env": "OPENROUTER_API_KEY",
+      "link": "https://openrouter.ai/keys",
+      "dica": "Entre → 'Create Key'. Modelos ':free' (50 pedidos/dia sem créditos).",
+      "tipo": "grátis",
+      "prefixo": "^sk-or-[A-Za-z0-9\\-]{20,}$",
+      "rota": "openrouter/",
+      "formato": "sk-or-v1-...",
+      "ranking": {
+        "categoria": "A",
+        "motivo": "Dá acesso a modelos gigantes (Nemotron Ultra 550B), 1º em revisão. Só 50 pedidos por dia sem crédito (1.000/dia com US$ 10)."
+      }
+    },
+    "cerebras": {
+      "nome": "Cerebras",
+      "env": "CEREBRAS_API_KEY",
+      "link": "https://cloud.cerebras.ai",
+      "dica": "Entre → menu 'API Keys' → 'Generate API Key'.",
+      "tipo": "grátis",
+      "prefixo": "^csk-[A-Za-z0-9]{20,}$",
+      "rota": "cerebras/",
+      "formato": "csk-...",
+      "ranking": {
+        "categoria": "A",
+        "motivo": "gpt-oss-120b muito rápido e com cota diária generosa. Cobre os pedidos grandes que o Groq recusa."
+      }
+    },
+    "mistral": {
+      "nome": "Mistral",
+      "env": "MISTRAL_API_KEY",
+      "link": "https://console.mistral.ai/api-keys",
+      "dica": "Entre → escolha o plano grátis 'Experiment' → 'Create new key'.",
+      "tipo": "grátis",
+      "prefixo": null,
+      "rota": "mistral/",
+      "formato": "32 letras e números",
+      "ranking": {
+        "categoria": "A",
+        "motivo": "Plano 'Experiment' generoso e modelos feitos para código (Devstral, Codestral)."
+      }
+    },
+    "github": {
+      "nome": "GitHub Models",
+      "env": "GITHUB_TOKEN",
+      "link": "https://github.com/settings/tokens",
+      "dica": "Token fine-grained com a permissão 'Models: read-only'.",
+      "tipo": "grátis",
+      "prefixo": "^(ghp_|github_pat_|gho_)[A-Za-z0-9_]{20,}$",
+      "rota": "openai/",
+      "api_base": "https://models.github.ai/inference",
+      "formato": "github_pat_...",
+      "ranking": {
+        "categoria": "A",
+        "motivo": "GPT-4.1 de graça, bom em frontend e revisão, e enxerga imagens: é a próxima opção de visão quando Gemini e OpenRouter esgotam. O limite diário é baixo."
+      }
+    },
+    "nvidia": {
+      "nome": "NVIDIA NIM",
+      "env": "NVIDIA_NIM_API_KEY",
+      "link": "https://build.nvidia.com",
+      "dica": "Entre → abra um modelo → 'Get API Key'.",
+      "tipo": "grátis",
+      "prefixo": "^nvapi-[A-Za-z0-9_\\-]{20,}$",
+      "rota": "nvidia_nim/",
+      "formato": "nvapi-...",
+      "api_base": "https://integrate.api.nvidia.com/v1",
+      "candidatos": [
+        "openai/gpt-oss-120b",
+        "qwen/qwen3-coder-480b-a35b-instruct",
+        "deepseek-ai/deepseek-v3.1",
+        "meta/llama-3.3-70b-instruct"
+      ],
+      "candidatos_visao": [
+        "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "google/gemma-3-12b-it"
+      ],
+      "ranking": {
+        "categoria": "B",
+        "motivo": "Dezenas de modelos abertos, cerca de 40 pedidos por minuto. Boa reserva."
+      }
+    },
+    "sambanova": {
+      "nome": "SambaNova",
+      "env": "SAMBANOVA_API_KEY",
+      "link": "https://cloud.sambanova.ai/apis",
+      "dica": "Entre → 'Generate New API Key'.",
+      "tipo": "grátis",
+      "prefixo": null,
+      "rota": "sambanova/",
+      "formato": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+      "api_base": "https://api.sambanova.ai/v1",
+      "candidatos": [
+        "gpt-oss-120b",
+        "DeepSeek-V3.1",
+        "Meta-Llama-3.3-70B-Instruct"
+      ],
+      "ranking": {
+        "categoria": "B",
+        "motivo": "Modelos Llama rápidos no plano grátis. Reserva."
+      }
+    },
+    "cohere": {
+      "nome": "Cohere",
+      "env": "COHERE_API_KEY",
+      "link": "https://dashboard.cohere.com/api-keys",
+      "dica": "Entre → 'API Keys' → use a chave 'Trial'.",
+      "tipo": "grátis",
+      "prefixo": null,
+      "rota": "cohere_chat/",
+      "formato": "40 letras e números",
+      "sem_lista": true,
+      "candidatos": [
+        "command-a-03-2025"
+      ],
+      "ranking": {
+        "categoria": "C",
+        "motivo": "Chave 'Trial' com limite mensal e uso não comercial."
+      }
+    },
+    "huggingface": {
+      "nome": "Hugging Face",
+      "env": "HF_TOKEN",
+      "link": "https://huggingface.co/settings/tokens",
+      "dica": "'Create new token' → tipo Fine-grained → marque 'Inference Providers'.",
+      "tipo": "créditos",
+      "prefixo": "^hf_[A-Za-z0-9]{20,}$",
+      "rota": "openai/",
+      "api_base": "https://router.huggingface.co/v1",
+      "formato": "hf_...",
+      "candidatos": [
+        "openai/gpt-oss-120b",
+        "Qwen/Qwen3-Coder-480B-A35B-Instruct",
+        "deepseek-ai/DeepSeek-V3.1"
+      ],
+      "ranking": {
+        "categoria": "C",
+        "motivo": "Crédito mensal pequeno; acaba rápido."
+      }
+    },
+    "ollama": {
+      "nome": "Ollama Cloud",
+      "env": "OLLAMA_API_KEY",
+      "link": "https://ollama.com/settings/keys",
+      "dica": "Crie conta em ollama.com → Settings → 'Keys' → 'Add API Key'. Plano grátis com limite por hora.",
+      "tipo": "grátis",
+      "prefixo": null,
+      "rota": "openai/",
+      "api_base": "https://ollama.com/v1",
+      "formato": "chave do ollama.com",
+      "candidatos": [
+        "kimi-k2.7-code",
+        "glm-5.3",
+        "gpt-oss:120b",
+        "deepseek-v4.1-flash",
+        "glm-5.3-flash"
+      ],
+      "candidatos_visao": [
+        "kimi-k3",
+        "gemma4:31b",
+        "mistral-large-4"
+      ],
+      "ranking": {
+        "categoria": "B",
+        "motivo": "Modelos grandes de código (Kimi, GLM) com plano grátis por hora."
+      }
+    },
+    "ovh": {
+      "nome": "OVHcloud AI Endpoints",
+      "env": "OVH_AI_ENDPOINTS_TOKEN",
+      "link": "https://endpoints.ai.cloud.ovh.net",
+      "dica": "Crie conta OVHcloud → Public Cloud → 'AI Endpoints' → 'API keys'. Uso grátis com limite por minuto.",
+      "tipo": "grátis",
+      "prefixo": "^eyJ[\\w\\-]+\\.[\\w\\-]+\\.[\\w\\-]+$",
+      "rota": "openai/",
+      "api_base": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
+      "formato": "eyJ...",
+      "candidatos": [
+        "gpt-oss-120b",
+        "Qwen3.8-27B",
+        "DeepSeek-V4.1-Flash-1017",
+        "Qwen3.5-397B-A17B",
+        "Meta-Llama-3_3-70B-Instruct"
+      ],
+      "candidatos_visao": [
+        "qwen3-vl-30b-a3b",
+        "Qwen2.5-VL-72B-Instruct",
+        "gemma-4-26b-a4b"
+      ],
+      "ranking": {
+        "categoria": "B",
+        "motivo": "gpt-oss-120b e Qwen grátis com limite por minuto. Entra como reserva."
+      }
+    },
+    "zai": {
+      "nome": "Z.ai (GLM)",
+      "env": "ZAI_API_KEY",
+      "link": "https://z.ai/manage-apikey/apikey-list",
+      "dica": "Crie conta em z.ai → 'API Keys' → 'Create'. Os modelos GLM '-flash' são grátis.",
+      "tipo": "grátis",
+      "prefixo": "^[0-9a-f]{32}\\.[A-Za-z0-9]{16}$",
+      "rota": "openai/",
+      "api_base": "https://api.z.ai/api/paas/v4",
+      "formato": "32 hex + ponto + 16 caracteres",
+      "candidatos": [
+        "glm-4.7-flash",
+        "glm-4.6-flash",
+        "glm-4.5-flash",
+        "glm-4-flash"
+      ],
+      "ranking": {
+        "categoria": "B",
+        "motivo": "GLM Flash grátis, bom em código. Entra como reserva."
+      }
+    },
+    "siliconflow": {
+      "nome": "SiliconFlow",
+      "env": "SILICONFLOW_API_KEY",
+      "link": "https://cloud.siliconflow.com/account/ak",
+      "dica": "Crie conta → 'API Keys' → 'Create new API key'. Vários modelos menores são grátis.",
+      "tipo": "grátis",
+      "prefixo": "^sk-[a-z]{40,}$",
+      "rota": "openai/",
+      "api_base": "https://api.siliconflow.com/v1",
+      "formato": "sk-... (só letras minúsculas)",
+      "candidatos": [
+        "Qwen/Qwen3-8B",
+        "THUDM/GLM-4-9B-0414",
+        "deepseek-ai/DeepSeek-R1-0528-Qwen3-8B",
+        "Qwen/Qwen2.5-Coder-7B-Instruct",
+        "Qwen/Qwen2.5-7B-Instruct"
+      ],
+      "candidatos_visao": [
+        "Qwen/Qwen2.5-VL-7B-Instruct"
+      ],
+      "ranking": {
+        "categoria": "C",
+        "motivo": "Grátis, mas só os modelos pequenos. Último recurso."
+      }
+    },
+    "scaleway": {
+      "nome": "Scaleway",
+      "env": "SCALEWAY_API_KEY",
+      "link": "https://console.scaleway.com/iam/api-keys",
+      "dica": "Crie conta → IAM → 'API keys' → 'Generate'. Cole a SECRET KEY. 1 milhão de tokens grátis.",
+      "tipo": "créditos",
+      "prefixo": null,
+      "rota": "openai/",
+      "api_base": "https://api.scaleway.ai/v1",
+      "formato": "Secret Key (xxxxxxxx-xxxx-...)",
+      "candidatos": [
+        "gpt-oss-120b",
+        "qwen3-coder-30b-a3b-instruct",
+        "llama-3.3-70b-instruct",
+        "mistral-small-3.2-24b-instruct-2506"
+      ],
+      "candidatos_visao": [
+        "mistral-small-3.2-24b-instruct-2506",
+        "pixtral-12b-2409"
+      ],
+      "ranking": {
+        "categoria": "C",
+        "motivo": "1 milhão de tokens grátis, depois pago. Bom para testar."
+      }
+    },
+    "cloudflare": {
+      "nome": "Cloudflare Workers AI",
+      "env": "CLOUDFLARE_AI",
+      "link": "https://dash.cloudflare.com/profile/api-tokens",
+      "dica": "Crie um token com o modelo 'Workers AI'. Cole como ID_DA_CONTA:TOKEN (o ID da conta aparece na home do painel). 10 mil 'neurons' grátis/dia.",
+      "tipo": "grátis",
+      "prefixo": "^[0-9a-f]{32}:[A-Za-z0-9_\\-]{30,}$",
+      "rota": "openai/",
+      "api_base": "https://api.cloudflare.com/client/v4/accounts/{conta}/ai/v1",
+      "conta_na_chave": true,
+      "formato": "ID_DA_CONTA:TOKEN",
+      "sem_lista": true,
+      "candidatos": [
+        "@cf/openai/gpt-oss-120b",
+        "@cf/qwen/qwen2.5-coder-32b-instruct",
+        "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+      ],
+      "candidatos_visao": [
+        "@cf/meta/llama-3.2-11b-vision-instruct"
+      ],
+      "ranking": {
+        "categoria": "B",
+        "motivo": "Cota diária grátis (10 mil 'neurons'), estável. Entra como reserva."
+      }
+    },
+    "dashscope": {
+      "nome": "Alibaba Qwen (Model Studio)",
+      "env": "DASHSCOPE_API_KEY",
+      "link": "https://modelstudio.console.alibabacloud.com/?tab=playground#/api-key",
+      "dica": "Conta Alibaba Cloud (região internacional) → Model Studio → 'API Key'. Cota grátis por modelo nos primeiros 90 dias.",
+      "tipo": "créditos",
+      "prefixo": "^sk-[0-9a-f]{32}$",
+      "rota": "openai/",
+      "api_base": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+      "formato": "sk-... (32 hex)",
+      "candidatos": [
+        "qwen3-coder-plus",
+        "qwen3-coder-flash",
+        "qwen-plus",
+        "qwen-flash",
+        "qwen-turbo"
+      ],
+      "candidatos_visao": [
+        "qwen3-vl-plus",
+        "qwen-vl-plus"
+      ],
+      "ranking": {
+        "categoria": "C",
+        "motivo": "Cota grátis só nos primeiros 90 dias."
+      }
+    },
+    "vercel": {
+      "nome": "Vercel AI Gateway",
+      "env": "VERCEL_AI_GATEWAY_KEY",
+      "link": "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai%2Fapi-keys",
+      "dica": "Conta Vercel → AI Gateway → 'API Keys'. US$ 5 de crédito grátis por mês.",
+      "tipo": "créditos",
+      "prefixo": "^vck_[A-Za-z0-9]{20,}$",
+      "rota": "openai/",
+      "api_base": "https://ai-gateway.vercel.sh/v1",
+      "formato": "vck_...",
+      "candidatos": [
+        "openai/gpt-oss-120b",
+        "alibaba/qwen3-coder-next",
+        "alibaba/qwen3-coder-30b-a3b"
+      ],
+      "ranking": {
+        "categoria": "C",
+        "motivo": "US$ 5 de crédito por mês, gasto em modelos pagos."
+      }
+    },
+    "fireworks": {
+      "nome": "Fireworks AI",
+      "env": "FIREWORKS_API_KEY",
+      "link": "https://app.fireworks.ai/settings/users/api-keys",
+      "dica": "Crie conta → Settings → 'API Keys'. Crédito de teste na criação da conta.",
+      "tipo": "créditos",
+      "prefixo": "^fw_[A-Za-z0-9]{20,}$",
+      "rota": "openai/",
+      "api_base": "https://api.fireworks.ai/inference/v1",
+      "formato": "fw_...",
+      "candidatos": [
+        "accounts/fireworks/models/gpt-oss-120b",
+        "accounts/fireworks/models/qwen3-coder-480b-a35b-instruct",
+        "accounts/fireworks/models/deepseek-v3p1"
+      ],
+      "ranking": {
+        "categoria": "C",
+        "motivo": "Crédito de teste que acaba; depois é pago."
+      }
+    }
+  }
+}
