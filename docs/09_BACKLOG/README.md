@@ -17,6 +17,7 @@ Detalhe da Fase 1 em `mvp.md`, entregue. Detalhe da Fase 2 em `fase2.md`, em and
 | **3** | API Hub, cofre, modelos de integração | dá para conectar Supabase e sair com cliente e `.env.example` prontos |
 | **4** | Copiloto Claude opcional | dá para gerar visão, personas e regras a partir das respostas |
 | **5** | Presets restantes, editor de presets, tema claro | dá para criar menu novo sem tocar em código |
+| **F** | Fusão com o IA Grátis (ADR-013), oito blocos em `fusao-iagratis.md` | dá para usar IA grátis no chat, no copiloto e na IA de código, com chaves no cofre |
 | **6** | Harness executado pelo Forge e painel de relatórios (ADR-008, proposto) | dá para despachar um build por modelo, acompanhar todos ao mesmo tempo e ver o que falta, a estimativa e o ciclo de aprendizado |
 
 ## Fase 2, Studio
