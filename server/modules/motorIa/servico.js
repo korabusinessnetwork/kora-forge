@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parar as pararArvore } from '../../lib/processo.js';
 import { ambienteDasChaves } from './conexoes.js';
@@ -14,9 +14,17 @@ import { caminhosRuntime } from './runtime.js';
 export const PORTA_MOTOR = 4000;
 const MOTOR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'motor-ia');
 
+// Gera config.yaml e PLANO.md com motor-ia/gerar_config.py. Resolve com o código de saída (1 = sem chaves).
 function padraoGerarConfig(python, env) {
-  const r = spawnSync(python, [path.join(MOTOR, 'gerar_config.py')], { env, shell: false, encoding: 'utf8', timeout: 120000 });
-  return r.status ?? 1;
+  return new Promise((resolver) => {
+    try {
+      const p = spawn(python, [path.join(MOTOR, 'gerar_config.py')], { env, shell: false, stdio: 'ignore', windowsHide: true, timeout: 120000 });
+      p.on('exit', (codigo) => resolver(codigo ?? 1));
+      p.on('error', () => resolver(1));
+    } catch {
+      resolver(1);
+    }
+  });
 }
 
 async function padraoVerificarSaude(url) {
@@ -92,7 +100,7 @@ export function criarServicoMotorIa({
       chaveProxy = `sk-${crypto.randomBytes(16).toString('hex')}`;
       const env = ambienteBase(ambienteDasChaves(db, cofre));
       fs.mkdirSync(path.join(caminhos.iaHome, 'logs'), { recursive: true });
-      const codigo = gerarConfig ? gerarConfig(env) : padraoGerarConfig(caminhos.python, env);
+      const codigo = await (gerarConfig ? gerarConfig(env) : padraoGerarConfig(caminhos.python, env));
       if (codigo !== 0) {
         estado = 'sem-chaves';
         detalhe = 'Cadastre ao menos uma chave de provedor.';

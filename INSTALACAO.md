@@ -34,9 +34,32 @@ compilar o `better-sqlite3` sem precisar. Rode `npm ci --ignore-scripts`: o paco
 pré-compilado para Windows e funciona sem toolchain C++ (R-02).
 
 O `forge:init` cria `~/.kora-forge/` (com `presets/` e `logs/`), gera o banco SQLite e aplica
-as migrations. Pode rodar de novo sem efeito colateral. A senha mestre do cofre de segredos
-chega na Fase 3; até lá o Forge roda sem cofre. A chave de sessão é recriada a cada boot, não
-no init.
+as migrations. Pode rodar de novo sem efeito colateral. O cofre de segredos é criado na página
+**IA**, com uma senha mestre (ADR-006). A chave de sessão é recriada a cada boot, não no init.
+
+## IA grátis (opcional, ADR-013)
+
+Chat, copiloto e IA de código usam um motor de IA local que fala com provedores gratuitos (Groq,
+Gemini, OpenRouter e outros). Sem ele, o resto do Forge funciona normalmente.
+
+```powershell
+npm run ia:instalar
+```
+
+Instala em `~/.kora-forge/runtime/` um Python portátil com o LiteLLM e o OpenCode. Precisa do
+[`uv`](https://docs.astral.sh/uv/) (`powershell -c "irm https://astral.sh/uv/install.ps1 | iex"`).
+Para reaproveitar um runtime já pronto, por exemplo o do antigo IA Grátis:
+`npm run ia:instalar -- --copiar-de D:\projetos\iagratisuntime`.
+
+Depois, no Forge:
+
+1. Página **IA**: crie o cofre (senha mestre, sem recuperação).
+2. Cole as chaves dos provedores. Dá para colar várias de uma vez, ou o conteúdo de um `.env` antigo.
+3. **Ligar o motor**. A cada reinício do Forge o cofre volta trancado: destranque e ligue de novo.
+4. Use o **Chat**, ligue o **copiloto** e, num projeto materializado, **Abrir IA de código**.
+
+Para a IA de código gravar as lições no Obsidian, defina `FORGE_IA_VAULT` no `.env.local`
+(por exemplo `FORGE_IA_VAULT=D:\Vault\kora`).
 
 ## Rodar
 

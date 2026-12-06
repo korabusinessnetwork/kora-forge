@@ -26,7 +26,8 @@ try {
   console.log(`Presets builtin: ${presets.inseridos.length} novos, ${presets.atualizados.length} atualizados, ${presets.inalterados.length} em dia.`);
   console.log(`Regras builtin: ${regras.inseridas.length} novas, ${regras.atualizadas.length} atualizadas, ${regras.inalteradas.length} em dia.`);
   console.log(`Templates builtin: ${templates.length} válidos (${templates.reduce((n, t) => n + t.arquivos.length, 0)} arquivos).`);
-  console.log('Cofre de segredos: chega na Fase 3. Até lá o Forge roda sem ele.');
+  console.log('Cofre de segredos: crie na página IA, com uma senha mestre (ADR-006).');
+  console.log('Motor de IA grátis: npm run ia:instalar, depois cole as chaves na página IA (ADR-013).');
   console.log('Próximo passo: npm run forge');
 } catch (erro) {
   encerrarComErro(erro);

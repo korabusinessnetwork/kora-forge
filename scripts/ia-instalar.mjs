@@ -87,7 +87,11 @@ function instalarOpencode() {
   const temporaria = path.join(c.runtime, '_opencode-npm');
   apagar(temporaria);
   console.log(`Instalando o OpenCode ${VERSAO_OPENCODE} ...`);
-  rodar('npm', ['install', '--prefix', temporaria, `opencode-ai@${VERSAO_OPENCODE}`, '--allow-scripts=opencode-ai', '--no-audit', '--no-fund']);
+  // O pacote baixa o binário no postinstall. A permissão para esse script fica declarada no
+  // package.json da pasta temporária: o npm recusa --allow-scripts em instalação local.
+  fs.mkdirSync(temporaria, { recursive: true });
+  fs.writeFileSync(path.join(temporaria, 'package.json'), JSON.stringify({ name: 'forge-opencode', private: true, allowScripts: { 'opencode-ai': true } }));
+  rodar('npm', ['install', `opencode-ai@${VERSAO_OPENCODE}`, '--no-audit', '--no-fund'], { cwd: temporaria });
   const binario = path.join(temporaria, 'node_modules', 'opencode-ai', 'bin', path.basename(c.opencode));
   if (!fs.existsSync(binario)) throw new Error('o pacote opencode-ai não trouxe o binário');
   fs.mkdirSync(path.dirname(c.opencode), { recursive: true });

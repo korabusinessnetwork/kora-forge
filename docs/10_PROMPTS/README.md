@@ -25,6 +25,13 @@ Duas famílias de prompt vivem aqui.
 | `regras-redigir` | 8 | blueprint | regras de negócio por módulo | esqueleto por módulo, sem conteúdo |
 | `blueprint-revisar` | 8 | blueprint completo | lista de incoerências | checklist estático do preset |
 
+### Estado (fusão com o IA Grátis, ADR-013)
+
+`identidade-redigir`, `nome-sugerir` e `personas-derivar` estão implementados na versão 1, com o
+provedor IA Grátis (custo zero), em `shared/copiloto/etapas.js`: prompt, schema de entrada e saída,
+um reparo quando a saída vem fora do formato, e o fallback determinístico da tabela acima. As outras
+três etapas continuam na Fase 4.
+
 ## Prompts de handoff (Fase 1, já úteis)
 
 O Forge gera, ao fim da materialização, um prompt pronto para colar no Claude Code

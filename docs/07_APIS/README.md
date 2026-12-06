@@ -84,7 +84,18 @@ cliente. Os schemas vivem em `shared/schemas/` e são os mesmos no servidor e no
 | POST | `/vault/criar` | `{ senha }` cria o cofre (mínimo 8 caracteres) e já o deixa destrancado. Responde `{ estado }` |
 | POST | `/vault/destrancar` | `{ senha }` destranca o cofre com a senha mestre. Responde `{ estado }` |
 | POST | `/vault/trancar` | tranca o cofre e descarta a chave da memória. Responde `{ estado }` |
-| POST | `/copilot/sugerir` | sugestão do copiloto. `403 FORGE_COPILOT_DISABLED` se desligado |
+| POST | `/copilot/sugerir` | `{ etapa, entrada, projetoId? }`. Sugestão do copiloto com IA Grátis (ADR-013): `{ etapa, versao, origem: copiloto\|fallback, motivo, saida }`. `403 FORGE_COPILOT_DISABLED` se desligado. Motor desligado ou saída inválida devolvem o fallback determinístico |
+| GET/PATCH | `/copilot/config` | `{ ligado, provedor: 'ia-gratis' }`. Desligado por padrão |
+| GET | `/ia/motor` | estado do motor de IA (`sem-runtime`, `parado`, `cofre-trancado`, `sem-chaves`, `iniciando`, `ligado`, `erro`), `pendente` quando há chaves novas |
+| POST | `/ia/motor/iniciar` · `/ia/motor/parar` | sobe ou derruba o motor (capacidade própria, ADR-010). As chaves saem do cofre só para o ambiente do processo |
+| GET | `/ia/provedores` | catálogo de provedores com link, dica, formato e as chaves por alias e status, **nunca o valor** |
+| POST | `/ia/chaves/colar` | `{ texto, provedor? }`. Extrai uma ou várias chaves, reconhece o provedor pelo formato e guarda no cofre. Responde `{ adicionadas, repetidas, desconhecidas }` |
+| POST | `/ia/chaves/:id/testar` · DELETE `/ia/chaves/:id` | testa a chave no provedor e grava o status; remove a chave e o segredo |
+| GET | `/ia/ranking` | ranking ilustrativo de prioridade das chaves, com uso no plano de filas e cota esgotada |
+| GET | `/ia/relatorio` · POST `/ia/relatorio/gerar` | logs agregados (chamadas por provedor, ações por projeto) e o texto do relatório; gerar roda `motor-ia/relatorio.py` |
+| GET | `/chat/modelos` · GET/POST `/chat/conversas` · GET/DELETE `/chat/conversas/:id` | conversas do chat no SQLite, filtráveis por `?projeto=` |
+| POST | `/chat/conversas/:id/mensagens` | `{ conteudo, modelo, imagens? }`. Resposta em `text/event-stream` com eventos `{ delta }`, `{ raciocinio }`, `{ fim }` ou `{ erro }`. A chave do motor fica no servidor |
+| POST | `/projects/:id/ia-codigo` | abre o OpenCode na pasta do projeto, numa janela própria (capacidade própria, ADR-010). Ao fechar, roda o aprendiz e o relatório |
 | GET | `/ideas` / POST `/ideas` | gaveta de ideias |
 | GET | `/events` | log de eventos, com filtro |
 | GET/PATCH | `/settings` | workspace, tema, teto do copiloto |
@@ -230,6 +241,7 @@ inválido, e o front descarta contando, sem derrubar o painel.
 | `FORGE_VAULT_LOCKED` | cofre trancado, ou ainda não criado |
 | `FORGE_VAULT_SENHA` | senha mestre incorreta, ou cofre corrompido. Nunca diz qual dos dois |
 | `FORGE_VAULT_EXISTE` | tentou criar um cofre que já existe |
+| `FORGE_IA_INDISPONIVEL` | o motor de IA está desligado (chat e IA de código) |
 | `FORGE_COPILOT_DISABLED` | copiloto desligado ou sem chave |
 | `FORGE_BUDGET_EXCEEDED` | teto de custo do copiloto atingido |
 | `FORGE_RUN_FAILED` | comando terminou com exit code diferente de zero |

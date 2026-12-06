@@ -38,6 +38,11 @@ quando algo obrigatório falha, as telas de fechamento e a gaveta de ideias.
 de tokens com preview ao vivo, catálogo de regiões e componentes, e o canvas. Próximo: bloco 5, a
 etapa Design no wizard.
 
+**Fusão com o IA Grátis (ADR-013, proposto)**, na branch `feat/fusao-iagratis`: cofre de segredos
+(ADR-006), motor de IA grátis com fila de provedores por área, página **IA** (chaves, ranking,
+relatório), **Chat**, copiloto com IA grátis e **IA de código** por projeto. Plano e estado em
+`docs/09_BACKLOG/fusao-iagratis.md`; instalação em `INSTALACAO.md`.
+
 Fora das fases, entregue a página **Eficiência** (gasto contra o teto, ranking dos modelos por
 sucesso por dólar, recomendação por etapa e simulador) com o motor determinístico em
 `shared/eficiencia/` e a skill de projeto `low-cost-efficiency` (`/custo`).
@@ -56,6 +61,8 @@ Para entender o produto, comece por `docs/00_VISAO/README.md` e siga a numeraç�
 | `presets/` | Os menus, em JSON |
 | `regras/` | O catálogo do motor determinístico, uma regra por arquivo |
 | `templates/` | O que o gerador escreve, um template por pasta |
+| `motor-ia/` | Motor de IA grátis (Python, ADR-013): gera a config do proxy, roteia por área, relatório e aprendiz. Agente de código em `motor-ia/agente/` |
+| `shared/ia/` | Catálogo de provedores e plano de filas por área, fonte única para o motor e para o Forge |
 | `shared/eficiencia/` | Catálogo de modelos e preços, perfis por intenção e motor de custo (dado versionado) |
 | `.claude/skills/` | Skills de projeto. `low-cost-efficiency` decide modelo, esforço e cache pelo menor custo por tarefa |
 | `respostas-intake.md` | As respostas que originaram esta fundação |

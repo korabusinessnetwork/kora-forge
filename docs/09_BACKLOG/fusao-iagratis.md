@@ -32,6 +32,21 @@ Cada bloco tem spec própria em `specs/`, passa pelo loop e só começa com o an
 | F7 | **Logs, relatório e aprendizado no Forge** | log de ações e de chamadas de API no SQLite do Forge, relatório de erros recorrentes, aprendiz pós-sessão, página Eficiência mostrando os provedores grátis | F6 |
 | F8 | **Aposentar o IA Grátis** | conferência do critério de aceite, migração final, README do IA Grátis apontando para o Forge | F1 a F7 |
 
+## Estado (2026-12-05)
+
+Os oito blocos foram construídos na branch `feat/fusao-iagratis`, um commit por tarefa, com testes.
+Só o F1 tem spec própria (`specs/fusao-f1-cofre.md`); os demais seguiram critérios de pronto por
+tarefa, verificados por testes e, quando possível, no produto rodando.
+
+Ficou de fora, de propósito:
+- **Botão do copiloto no wizard**: o `main` tem mudanças sem commit no wizard; mexer aqui criaria conflito.
+- **Etapas `entidades-derivar`, `regras-redigir` e `blueprint-revisar` do copiloto**: dependem do formato do blueprint e do preset (Fase 4).
+- **Provedor Anthropic opcional no copiloto**: exige a chave no cofre e o custo pelo catálogo de eficiência (Fase 4).
+- **IA de código fora do Windows**: abrir o OpenCode numa janela própria só está pronto no Windows.
+
+Não verificado com provedor de verdade (depende das chaves reais do dono): resposta de modelo no
+chat, sugestão do copiloto e uma sessão completa do agente seguida do aprendiz.
+
 ## Fora de escopo desta fusão
 - Portabilidade em pendrive (o Forge exige Node instalado). Reavaliar com o Tauri na Fase 5
 - Reescrever o proxy em Node (ADR-013, alternativa 2)
