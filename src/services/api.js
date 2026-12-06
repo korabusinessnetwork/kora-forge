@@ -65,3 +65,50 @@ export const obter = (caminho, opcoes) => requisitar('GET', caminho, undefined, 
 export const enviar = (caminho, corpo, opcoes) => requisitar('POST', caminho, corpo, opcoes);
 export const alterar = (caminho, corpo, opcoes) => requisitar('PATCH', caminho, corpo, opcoes);
 export const criar = (caminho, corpo, opcoes) => requisitar('POST', caminho, corpo, opcoes);
+
+// Resposta em streaming (text/event-stream), usada só pelo chat. Erro antes do streaming ainda chega
+// no envelope padrão e vira ErroApi; cada evento "data: {...}" vai para onEvento já parseado.
+export async function requisitarStream(caminho, corpo, onEvento, { fetchImpl = globalThis.fetch, base = BASE_PADRAO, sinal } = {}) {
+  const token = obterToken();
+  const cabecalhos = { Accept: 'text/event-stream', 'Content-Type': 'application/json' };
+  if (token) cabecalhos['X-Forge-Token'] = token;
+  let resposta;
+  try {
+    resposta = await fetchImpl(`${base}${caminho}`, { method: 'POST', headers: cabecalhos, body: JSON.stringify(corpo), signal: sinal });
+  } catch (erro) {
+    if (erro?.name === 'AbortError') throw erro;
+    throw new ErroApi('FORGE_OFFLINE', CODIGOS_ERRO.FORGE_OFFLINE.mensagem);
+  }
+  if (!(resposta.headers.get('content-type') ?? '').includes('text/event-stream')) {
+    let json = null;
+    try {
+      json = await resposta.json();
+    } catch {
+      // segue para o erro de contrato
+    }
+    const envelope = envelopeSchema.safeParse(json);
+    if (envelope.success && envelope.data.error) {
+      const { codigo, mensagem, detalhe } = envelope.data.error;
+      throw new ErroApi(codigo, mensagem, detalhe, resposta.status);
+    }
+    throw new ErroApi('FORGE_CONTRACT', CODIGOS_ERRO.FORGE_CONTRACT.mensagem, { motivo: 'resposta não é streaming' }, resposta.status);
+  }
+  const leitor = resposta.body.getReader();
+  const decodificador = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await leitor.read();
+    if (done) break;
+    buffer += decodificador.decode(value, { stream: true });
+    const blocos = buffer.split('\n\n');
+    buffer = blocos.pop();
+    for (const bloco of blocos) {
+      if (!bloco.startsWith('data: ')) continue;
+      try {
+        onEvento(JSON.parse(bloco.slice(6)));
+      } catch {
+        // evento malformado: ignora
+      }
+    }
+  }
+}

@@ -35,6 +35,7 @@ export default function LayoutApp() {
         </p>
         <nav className={estilos.nav} aria-label={mensagens.app.navegacao}>
           <NavLink to="/" end className={classeLink}>{mensagens.menu.projetos}</NavLink>
+          <NavLink to="/chat" className={classeLink}>{mensagens.menu.chat}</NavLink>
           <NavLink to="/ia" className={classeLink}>{mensagens.menu.ia}</NavLink>
           <NavLink to="/eficiencia" className={classeLink}>{mensagens.menu.eficiencia}</NavLink>
           <NavLink to="/config" className={classeLink}>{mensagens.menu.config}</NavLink>
