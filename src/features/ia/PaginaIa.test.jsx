@@ -5,6 +5,8 @@ import { mensagens } from '../../mensagens.js';
 import PaginaIa from './PaginaIa.jsx';
 
 vi.mock('../../services/health.js', () => ({ obterHealth: vi.fn() }));
+vi.mock('../../services/copiloto.js', () => ({ obterConfigCopiloto: vi.fn(), alterarCopiloto: vi.fn() }));
+import { obterConfigCopiloto, alterarCopiloto } from '../../services/copiloto.js';
 vi.mock('../../services/cofre.js', () => ({ criarCofre: vi.fn(), destrancarCofre: vi.fn(), trancarCofre: vi.fn() }));
 vi.mock('../../services/ia.js', () => ({
   obterMotor: vi.fn(),
@@ -36,6 +38,8 @@ beforeEach(() => {
   obterMotor.mockResolvedValue({ estado: 'parado', detalhe: null, pendente: false, url: null });
   obterProvedores.mockResolvedValue(PROVEDORES);
   obterRanking.mockResolvedValue(RANKING);
+  obterConfigCopiloto.mockResolvedValue({ ligado: false, provedor: 'ia-gratis' });
+  alterarCopiloto.mockResolvedValue({ ligado: true, provedor: 'ia-gratis' });
 });
 
 describe('PaginaIa', () => {
@@ -108,5 +112,13 @@ describe('PaginaIa', () => {
     renderizarComProvedores(<PaginaIa />);
     fireEvent.click(await screen.findByRole('button', { name: m.motor.aplicar }));
     await waitFor(() => expect(iniciarMotor).toHaveBeenCalled());
+  });
+
+  it('liga o copiloto do wizard', async () => {
+    obterHealth.mockResolvedValue(health('destrancado'));
+    renderizarComProvedores(<PaginaIa />);
+    fireEvent.click(await screen.findByRole('button', { name: m.copiloto.ligar }));
+    await waitFor(() => expect(alterarCopiloto).toHaveBeenCalledWith(true));
+    expect(await screen.findByRole('button', { name: m.copiloto.desligar })).toBeInTheDocument();
   });
 });

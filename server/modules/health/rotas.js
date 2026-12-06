@@ -1,6 +1,6 @@
 import { healthSchema } from '../../../shared/schemas/health.js';
 
-export default async function rotasHealth(app, { versao, settings, cofre: servicoCofre }) {
+export default async function rotasHealth(app, { versao, settings, cofre: servicoCofre, copiloto }) {
   app.get('/health', { config: { schemaSaida: healthSchema } }, async () => {
     const atual = settings.obter();
     const cofre = servicoCofre.estado();
@@ -8,8 +8,8 @@ export default async function rotasHealth(app, { versao, settings, cofre: servic
       versao,
       workspace: { configurado: atual.workspace !== null, caminho: atual.workspace },
       cofre,
-      // O copiloto só pode ligar com chave no cofre, que chega na Fase 3. Até lá, sempre desligado.
-      copiloto: { ligado: false },
+      // Copiloto com IA Grátis (ADR-013): desligado por padrão, ligado em /copilot/config.
+      copiloto: { ligado: copiloto?.ligado() ?? false },
     };
   });
 }

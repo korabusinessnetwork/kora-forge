@@ -39,6 +39,8 @@ import { caminhosRuntime } from './modules/motorIa/runtime.js';
 import rotasIa from './modules/motorIa/rotas.js';
 import { criarServicoChat } from './modules/chat/servico.js';
 import rotasChat from './modules/chat/rotas.js';
+import { criarServicoCopiloto } from './modules/copiloto/servico.js';
+import rotasCopiloto from './modules/copiloto/rotas.js';
 
 // Nunca logar segredo (C6): o token e headers de autorização saem redigidos.
 const CAMINHOS_REDIGIDOS = ['req.headers["x-forge-token"]', 'req.headers.authorization', 'req.headers.cookie'];
@@ -103,8 +105,9 @@ export function construirApp({ db, tokenSessao, config, versao, logger = false, 
   garantirTemplatesIa(db);
   const motorIa = criarServicoMotorIa({ db, home: config.home, cofre, registrarEvento, ...(config.motorIa ?? {}) });
   const chat = criarServicoChat({ db, acessoIa: config.chat?.acessoIa ?? (() => motorIa.acessoInterno()), fetchFn: config.chat?.fetchFn ?? fetch, registrarEvento });
+  const copiloto = criarServicoCopiloto({ db, acessoIa: config.copiloto?.acessoIa ?? (() => motorIa.acessoInterno()), fetchFn: config.copiloto?.fetchFn ?? fetch, registrarEvento });
   const chavesIa = criarServicoChavesIa({ db, cofre, motorIa, iaHome: caminhosRuntime(config.home).iaHome, fetchFn: config.fetchIa ?? fetch, registrarEvento });
-  app.decorate('servicos', { settings, presets, projetos, regras, catalogo, design, gerador, runner, transmissor, registrarEvento, ideias, eficiencia, cofre, motorIa, chavesIa, chat });
+  app.decorate('servicos', { settings, presets, projetos, regras, catalogo, design, gerador, runner, transmissor, registrarEvento, ideias, eficiencia, cofre, motorIa, chavesIa, chat, copiloto });
   app.addHook('onClose', async () => {
     runner.encerrarTudo();
     motorIa.parar({ silencioso: true });
@@ -143,10 +146,11 @@ export function construirApp({ db, tokenSessao, config, versao, logger = false, 
       return envelopeDeErro(request, erro);
     });
 
-    instancia.register(rotasHealth, { versao, settings, cofre });
+    instancia.register(rotasHealth, { versao, settings, cofre, copiloto });
     instancia.register(rotasCofre, { cofre });
     instancia.register(rotasIa, { motorIa, chavesIa });
     instancia.register(rotasChat, { chat });
+    instancia.register(rotasCopiloto, { copiloto });
     instancia.register(rotasSettings, { settings });
     instancia.register(rotasPresets, { presets });
     instancia.register(rotasProjetos, { projetos, presets, regras, settings });

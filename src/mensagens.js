@@ -243,6 +243,13 @@ export const mensagens = {
       verMenos: 'Mostrar menos',
       imagens: 'imagens',
     },
+    copiloto: {
+      titulo: 'Copiloto do wizard',
+      ligar: 'Ligar o copiloto',
+      desligar: 'Desligar o copiloto',
+      textoDesligado: 'Desligado. O wizard funciona normalmente, com os textos padrão.',
+      textoLigado: 'Ligado, usando a IA grátis (custo zero). Se o motor estiver desligado ou a IA falhar, o wizard usa o caminho padrão.',
+    },
     provedores: {
       titulo: 'Provedores',
       gerar: 'gerar chave',

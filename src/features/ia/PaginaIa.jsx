@@ -9,6 +9,7 @@ import PainelCofre from './PainelCofre.jsx';
 import ColarChaves from './ColarChaves.jsx';
 import RankingChaves from './RankingChaves.jsx';
 import CartaoProvedor from './CartaoProvedor.jsx';
+import PainelCopiloto from './PainelCopiloto.jsx';
 import estilos from './ia.module.css';
 
 const m = mensagens.ia;
@@ -48,6 +49,7 @@ export default function PaginaIa() {
 
       {aberto ? (
         <>
+          <PainelCopiloto />
           <ColarChaves />
           <RankingChaves ranking={ranking.data} onCadastrar={setCadastrar} />
           <section className={estilos.bloco} aria-labelledby="titulo-provedores">
