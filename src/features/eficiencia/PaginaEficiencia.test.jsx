@@ -5,6 +5,7 @@ import { mensagens } from '../../mensagens.js';
 import { recomendarTodas } from '@shared/eficiencia/motor.js';
 import PaginaEficiencia from './PaginaEficiencia.jsx';
 
+vi.mock('../../services/ia.js', () => ({ obterRelatorioIa: vi.fn(async () => ({ chamadas: { total: 0, falhas: 0 }, acoes: { total: 0, falhas: 0 }, porProvedor: [], porProjeto: [], relatorio: null, resumo: null })) }));
 vi.mock('../../services/eficiencia.js', () => ({ obterPainel: vi.fn(), obterRecomendacoes: vi.fn(), registrarChamada: vi.fn() }));
 import { obterPainel, obterRecomendacoes } from '../../services/eficiencia.js';
 

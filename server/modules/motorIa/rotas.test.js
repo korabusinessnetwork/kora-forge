@@ -110,3 +110,26 @@ describe('rotas de IA', () => {
     }
   });
 });
+
+describe('relatório do motor', () => {
+  it('lê os logs gravados e devolve os números e o texto do relatório', async () => {
+    novo();
+    const { caminhosRuntime } = await import('./runtime.js');
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const logs = path.join(caminhosRuntime(ctx.home).iaHome, 'logs');
+    fs.mkdirSync(logs, { recursive: true });
+    fs.writeFileSync(path.join(logs, 'proxy.jsonl'), '{"provedor":"groq","status":"ok","seg":2}\n{"provedor":"groq","status":"erro","tipo":"cota-diaria"}\nlixo\n');
+    fs.writeFileSync(path.join(logs, 'RELATORIO.md'), '# Relatório');
+    const r = (await req('GET', '/ia/relatorio')).json().data;
+    expect(r.chamadas).toEqual({ total: 2, falhas: 1 });
+    expect(r.porProvedor[0]).toMatchObject({ provedor: 'groq', tiposFalha: { 'cota-diaria': 1 } });
+    expect(r.relatorio).toBe('# Relatório');
+    expect(r.acoes).toEqual({ total: 0, falhas: 0 });
+  });
+
+  it('gerar sem runtime instalado devolve FORGE_TOOL_MISSING', async () => {
+    novo();
+    expect((await req('POST', '/ia/relatorio/gerar')).json().error.codigo).toBe('FORGE_TOOL_MISSING');
+  });
+});

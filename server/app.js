@@ -37,6 +37,7 @@ import { garantirTemplatesIa } from './modules/motorIa/conexoes.js';
 import { criarServicoChavesIa } from './modules/motorIa/chaves.js';
 import { caminhosRuntime } from './modules/motorIa/runtime.js';
 import rotasIa from './modules/motorIa/rotas.js';
+import { criarServicoRelatorioIa } from './modules/motorIa/relatorio.js';
 import { criarServicoChat } from './modules/chat/servico.js';
 import rotasChat from './modules/chat/rotas.js';
 import { criarServicoCopiloto } from './modules/copiloto/servico.js';
@@ -109,8 +110,9 @@ export function construirApp({ db, tokenSessao, config, versao, logger = false, 
   const chat = criarServicoChat({ db, acessoIa: config.chat?.acessoIa ?? (() => motorIa.acessoInterno()), fetchFn: config.chat?.fetchFn ?? fetch, registrarEvento });
   const copiloto = criarServicoCopiloto({ db, acessoIa: config.copiloto?.acessoIa ?? (() => motorIa.acessoInterno()), fetchFn: config.copiloto?.fetchFn ?? fetch, registrarEvento });
   const agenteCodigo = criarServicoAgenteCodigo({ home: config.home, acessoIa: config.agenteCodigo?.acessoIa ?? (() => motorIa.acessoInterno()), vault: config.iaVault ?? null, registrarEvento, ...(config.agenteCodigo?.plataforma ? { plataforma: config.agenteCodigo.plataforma } : {}), ...(config.agenteCodigo?.spawnImpl ? { spawnImpl: config.agenteCodigo.spawnImpl } : {}) });
+  const relatorioIa = criarServicoRelatorioIa({ caminhos: caminhosRuntime(config.home), acessoIa: () => motorIa.acessoInterno(), vault: config.iaVault ?? null, ...(config.relatorioIa ?? {}) });
   const chavesIa = criarServicoChavesIa({ db, cofre, motorIa, iaHome: caminhosRuntime(config.home).iaHome, fetchFn: config.fetchIa ?? fetch, registrarEvento });
-  app.decorate('servicos', { settings, presets, projetos, regras, catalogo, design, gerador, runner, transmissor, registrarEvento, ideias, eficiencia, cofre, motorIa, chavesIa, chat, copiloto, agenteCodigo });
+  app.decorate('servicos', { settings, presets, projetos, regras, catalogo, design, gerador, runner, transmissor, registrarEvento, ideias, eficiencia, cofre, motorIa, chavesIa, chat, copiloto, agenteCodigo, relatorioIa });
   app.addHook('onClose', async () => {
     runner.encerrarTudo();
     motorIa.parar({ silencioso: true });
@@ -151,7 +153,7 @@ export function construirApp({ db, tokenSessao, config, versao, logger = false, 
 
     instancia.register(rotasHealth, { versao, settings, cofre, copiloto });
     instancia.register(rotasCofre, { cofre });
-    instancia.register(rotasIa, { motorIa, chavesIa });
+    instancia.register(rotasIa, { motorIa, chavesIa, relatorioIa });
     instancia.register(rotasChat, { chat });
     instancia.register(rotasCopiloto, { copiloto });
     instancia.register(rotasAgenteCodigo, { agenteCodigo, projetos, settings });

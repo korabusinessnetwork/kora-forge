@@ -10,6 +10,7 @@ import ColarChaves from './ColarChaves.jsx';
 import RankingChaves from './RankingChaves.jsx';
 import CartaoProvedor from './CartaoProvedor.jsx';
 import PainelCopiloto from './PainelCopiloto.jsx';
+import RelatorioIa from './RelatorioIa.jsx';
 import estilos from './ia.module.css';
 
 const m = mensagens.ia;
@@ -59,6 +60,7 @@ export default function PaginaIa() {
               {(provedores.data ?? []).map((p) => <CartaoProvedor key={p.id} provedor={p} abrirNova={cadastrar === p.id} />)}
             </div>
           </section>
+          <RelatorioIa />
         </>
       ) : null}
     </section>

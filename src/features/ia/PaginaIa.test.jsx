@@ -16,10 +16,12 @@ vi.mock('../../services/ia.js', () => ({
   colarChaves: vi.fn(),
   testarChave: vi.fn(),
   removerChave: vi.fn(),
+  obterRelatorioIa: vi.fn(),
+  gerarRelatorioIa: vi.fn(),
 }));
 import { obterHealth } from '../../services/health.js';
 import { criarCofre, destrancarCofre } from '../../services/cofre.js';
-import { obterMotor, iniciarMotor, obterProvedores, obterRanking, colarChaves, testarChave } from '../../services/ia.js';
+import { obterMotor, iniciarMotor, obterProvedores, obterRanking, colarChaves, testarChave, obterRelatorioIa } from '../../services/ia.js';
 
 const m = mensagens.ia;
 const health = (cofre) => ({ versao: '1', workspace: { configurado: false, caminho: null }, cofre, copiloto: { ligado: false } });
@@ -38,6 +40,7 @@ beforeEach(() => {
   obterMotor.mockResolvedValue({ estado: 'parado', detalhe: null, pendente: false, url: null });
   obterProvedores.mockResolvedValue(PROVEDORES);
   obterRanking.mockResolvedValue(RANKING);
+  obterRelatorioIa.mockResolvedValue({ chamadas: { total: 3, falhas: 1 }, acoes: { total: 2, falhas: 0 }, porProvedor: [{ provedor: 'groq', chamadas: 3, falhas: 1, tempoMedio: 2.5, tiposFalha: { 'cota-diaria': 1 } }], porProjeto: [{ projeto: 'Loja', acoes: 2, falhas: 0 }], relatorio: '# Relatório de ações', resumo: null });
   obterConfigCopiloto.mockResolvedValue({ ligado: false, provedor: 'ia-gratis' });
   alterarCopiloto.mockResolvedValue({ ligado: true, provedor: 'ia-gratis' });
 });
@@ -120,5 +123,14 @@ describe('PaginaIa', () => {
     fireEvent.click(await screen.findByRole('button', { name: m.copiloto.ligar }));
     await waitFor(() => expect(alterarCopiloto).toHaveBeenCalledWith(true));
     expect(await screen.findByRole('button', { name: m.copiloto.desligar })).toBeInTheDocument();
+  });
+
+  it('mostra o relatório da IA com os números por provedor', async () => {
+    obterHealth.mockResolvedValue(health('destrancado'));
+    renderizarComProvedores(<PaginaIa />);
+    expect(await screen.findByRole('heading', { name: m.relatorio.titulo })).toBeInTheDocument();
+    expect(await screen.findByText(/3 chamadas de API, 1 com falha/)).toBeInTheDocument();
+    expect(screen.getByText('cota-diaria 1')).toBeInTheDocument();
+    expect(screen.getByText('# Relatório de ações')).toBeInTheDocument();
   });
 });

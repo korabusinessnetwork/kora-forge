@@ -250,6 +250,21 @@ export const mensagens = {
       verMenos: 'Mostrar menos',
       imagens: 'imagens',
     },
+    relatorio: {
+      titulo: 'Relatório da IA',
+      texto: 'Tudo que a IA de código fez e cada chamada às APIs grátis. Gerar o relatório com o motor ligado faz a IA analisar os erros que se repetem e gravar lições.',
+      gerar: 'Gerar relatório agora',
+      chamadas: '{total} chamadas de API, {falhas} com falha',
+      acoes: '{total} ações do agente, {falhas} com falha',
+      provedor: 'Provedor',
+      colChamadas: 'Chamadas',
+      colFalhas: 'Falhas',
+      colTempo: 'Tempo médio',
+      colTipos: 'Tipos de falha',
+      porProjeto: 'Ações por projeto',
+      semDados: 'Ainda não há registros. Eles aparecem quando você usa o chat ou a IA de código.',
+      semRelatorio: 'Nenhum relatório gerado ainda.',
+    },
     copiloto: {
       titulo: 'Copiloto do wizard',
       ligar: 'Ligar o copiloto',
@@ -271,6 +286,11 @@ export const mensagens = {
       remover: 'Remover',
       confirmarRemover: 'Remover a chave {alias}? Ela some do cofre.',
     },
+  },
+  eficienciaGratis: {
+    titulo: 'APIs grátis',
+    texto: 'Chamadas feitas pelo motor de IA grátis, por provedor. Custo zero; o limite é a cota de cada provedor.',
+    detalhes: 'Ver o relatório completo na página IA',
   },
   eficiencia: {
     titulo: 'Eficiência',

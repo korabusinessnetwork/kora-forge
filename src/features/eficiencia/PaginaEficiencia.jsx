@@ -12,6 +12,7 @@ import Indicador from './Indicador.jsx';
 import RankingModelos from './RankingModelos.jsx';
 import PainelRecomendacao from './PainelRecomendacao.jsx';
 import SimuladorCusto from './SimuladorCusto.jsx';
+import ProvedoresGratis from './ProvedoresGratis.jsx';
 import estilos from './PaginaEficiencia.module.css';
 
 const m = mensagens.eficiencia;
@@ -121,6 +122,7 @@ export default function PaginaEficiencia() {
       <PainelRecomendacao intencao={intencaoRecomendacao} consulta={recomendacoes} />
 
       <SimuladorCusto tetoUsd={dados?.tetoUsd ?? null} />
+      <ProvedoresGratis />
     </section>
   );
 }

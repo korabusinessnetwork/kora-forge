@@ -5,12 +5,13 @@ import {
   okSchema,
   provedoresIaSchema,
   rankingIaSchema,
+  relatorioIaSchema,
   testeChaveSchema,
 } from '../../../shared/schemas/ia.js';
 import { validar } from '../../lib/validar.js';
 
 // Rotas de IA (ADR-013): chaves dos provedores (valor só no cofre) e o motor auxiliar.
-export default async function rotasIa(app, { motorIa, chavesIa }) {
+export default async function rotasIa(app, { motorIa, chavesIa, relatorioIa }) {
   app.get('/ia/motor', { config: { schemaSaida: motorEstadoSchema } }, async () => motorIa.estado());
   app.post('/ia/motor/iniciar', { config: { schemaSaida: motorEstadoSchema } }, async () => motorIa.iniciar());
   app.post('/ia/motor/parar', { config: { schemaSaida: motorEstadoSchema } }, async () => motorIa.parar());
@@ -24,4 +25,7 @@ export default async function rotasIa(app, { motorIa, chavesIa }) {
   });
   app.post('/ia/chaves/:id/testar', { config: { schemaSaida: testeChaveSchema } }, async (request) => chavesIa.testar(request.params.id));
   app.delete('/ia/chaves/:id', { config: { schemaSaida: okSchema } }, async (request) => chavesIa.remover(request.params.id));
+
+  app.get('/ia/relatorio', { config: { schemaSaida: relatorioIaSchema } }, async () => relatorioIa.obter());
+  app.post('/ia/relatorio/gerar', { config: { schemaSaida: relatorioIaSchema } }, async () => relatorioIa.gerar());
 }

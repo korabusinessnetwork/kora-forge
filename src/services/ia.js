@@ -4,6 +4,7 @@ import {
   okSchema,
   provedoresIaSchema,
   rankingIaSchema,
+  relatorioIaSchema,
   testeChaveSchema,
 } from '@shared/schemas/ia.js';
 import { enviar, obter, requisitar, validarContrato } from './api.js';
@@ -29,4 +30,10 @@ export async function testarChave(id) {
 }
 export async function removerChave(id) {
   return validarContrato(okSchema, await requisitar('DELETE', `/ia/chaves/${encodeURIComponent(id)}`));
+}
+export async function obterRelatorioIa() {
+  return validarContrato(relatorioIaSchema, await obter('/ia/relatorio'));
+}
+export async function gerarRelatorioIa() {
+  return validarContrato(relatorioIaSchema, await enviar('/ia/relatorio/gerar', {}));
 }
