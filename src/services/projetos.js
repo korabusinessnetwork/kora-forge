@@ -3,6 +3,7 @@ import { listaProjetosSchema, projetoComBlueprintSchema } from '@shared/schemas/
 import { listaVersoesBlueprintSchema } from '@shared/schemas/blueprint.js';
 import { obter, enviar, alterar, validarContrato } from './api.js';
 
+const aberturaIaSchema = z.strictObject({ aberto: z.literal(true) });
 const aberturaSchema = z.strictObject({ aberto: z.boolean() });
 
 export function montarQueryProjetos({ status, busca } = {}) {
@@ -41,4 +42,9 @@ export async function listarVersoesBlueprint(id) {
 // é o servidor: o front manda só o id.
 export async function abrirPastaDoProjeto(id) {
   return validarContrato(aberturaSchema, await enviar(`/projects/${encodeURIComponent(id)}/abrir`, {}));
+}
+
+// IA de código (ADR-013): abre o OpenCode numa janela própria, na pasta do projeto.
+export async function abrirIaDeCodigo(id) {
+  return validarContrato(aberturaIaSchema, await enviar(`/projects/${encodeURIComponent(id)}/ia-codigo`, {}));
 }

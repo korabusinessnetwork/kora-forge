@@ -106,6 +106,7 @@ def renderizar_modelos() -> int:
         "{{IA_HOME}}": str(IA_HOME).replace("\\", "/"),
         "{{PYTHON}}": str(PY).replace("\\", "/"),
         "{{VAULT}}": str(vault()).replace("\\", "/"),
+        "{{PROXY}}": PROXY_URL,
     }
     n = 0
     for arq in origem.rglob("*"):

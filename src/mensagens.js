@@ -92,6 +92,13 @@ export const mensagens = {
     voltar: 'Voltar para projetos',
   },
   projeto: {
+    ia: {
+      abrir: 'Abrir IA de código',
+      conversar: 'Conversar sobre o projeto',
+      aberto: 'A IA de código abriu numa janela própria. Ao fechar, ela registra o que aprendeu.',
+      micro: 'Agente de programação grátis na pasta do projeto, com o ciclo spec, build, review e aprender.',
+      irParaIa: 'Abrir a página IA',
+    },
     naoEncontrado: 'Projeto não encontrado.',
     voltar: 'Voltar para projetos',
     preset: 'Menu',

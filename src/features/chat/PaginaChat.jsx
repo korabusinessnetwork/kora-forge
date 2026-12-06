@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { criarConversa, enviarMensagem, listarConversas, listarModelosChat, obterConversa, removerConversa } from '../../services/chat.js';
 import { listarProjetos } from '../../services/projetos.js';
@@ -17,7 +17,8 @@ const m = mensagens.chat;
 // streaming vinda do servidor (que fala com o motor), imagens e escolha do modelo por área.
 export default function PaginaChat() {
   const cliente = useQueryClient();
-  const [projetoId, setProjetoId] = useState('');
+  const [parametros] = useSearchParams();
+  const [projetoId, setProjetoId] = useState(parametros.get('projeto') ?? '');
   const [conversaId, setConversaId] = useState(null);
   const [modelo, setModelo] = useState('auto');
   const [emAndamento, setEmAndamento] = useState(null);

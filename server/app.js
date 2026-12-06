@@ -41,6 +41,8 @@ import { criarServicoChat } from './modules/chat/servico.js';
 import rotasChat from './modules/chat/rotas.js';
 import { criarServicoCopiloto } from './modules/copiloto/servico.js';
 import rotasCopiloto from './modules/copiloto/rotas.js';
+import { criarServicoAgenteCodigo } from './modules/agenteCodigo/servico.js';
+import rotasAgenteCodigo from './modules/agenteCodigo/rotas.js';
 
 // Nunca logar segredo (C6): o token e headers de autorização saem redigidos.
 const CAMINHOS_REDIGIDOS = ['req.headers["x-forge-token"]', 'req.headers.authorization', 'req.headers.cookie'];
@@ -106,8 +108,9 @@ export function construirApp({ db, tokenSessao, config, versao, logger = false, 
   const motorIa = criarServicoMotorIa({ db, home: config.home, cofre, registrarEvento, ...(config.motorIa ?? {}) });
   const chat = criarServicoChat({ db, acessoIa: config.chat?.acessoIa ?? (() => motorIa.acessoInterno()), fetchFn: config.chat?.fetchFn ?? fetch, registrarEvento });
   const copiloto = criarServicoCopiloto({ db, acessoIa: config.copiloto?.acessoIa ?? (() => motorIa.acessoInterno()), fetchFn: config.copiloto?.fetchFn ?? fetch, registrarEvento });
+  const agenteCodigo = criarServicoAgenteCodigo({ home: config.home, acessoIa: config.agenteCodigo?.acessoIa ?? (() => motorIa.acessoInterno()), vault: config.iaVault ?? null, registrarEvento, ...(config.agenteCodigo?.plataforma ? { plataforma: config.agenteCodigo.plataforma } : {}), ...(config.agenteCodigo?.spawnImpl ? { spawnImpl: config.agenteCodigo.spawnImpl } : {}) });
   const chavesIa = criarServicoChavesIa({ db, cofre, motorIa, iaHome: caminhosRuntime(config.home).iaHome, fetchFn: config.fetchIa ?? fetch, registrarEvento });
-  app.decorate('servicos', { settings, presets, projetos, regras, catalogo, design, gerador, runner, transmissor, registrarEvento, ideias, eficiencia, cofre, motorIa, chavesIa, chat, copiloto });
+  app.decorate('servicos', { settings, presets, projetos, regras, catalogo, design, gerador, runner, transmissor, registrarEvento, ideias, eficiencia, cofre, motorIa, chavesIa, chat, copiloto, agenteCodigo });
   app.addHook('onClose', async () => {
     runner.encerrarTudo();
     motorIa.parar({ silencioso: true });
@@ -151,6 +154,7 @@ export function construirApp({ db, tokenSessao, config, versao, logger = false, 
     instancia.register(rotasIa, { motorIa, chavesIa });
     instancia.register(rotasChat, { chat });
     instancia.register(rotasCopiloto, { copiloto });
+    instancia.register(rotasAgenteCodigo, { agenteCodigo, projetos, settings });
     instancia.register(rotasSettings, { settings });
     instancia.register(rotasPresets, { presets });
     instancia.register(rotasProjetos, { projetos, presets, regras, settings });

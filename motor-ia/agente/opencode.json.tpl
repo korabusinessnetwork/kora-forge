@@ -13,7 +13,7 @@
       "npm": "@ai-sdk/openai-compatible",
       "name": "IA Gratis (LiteLLM)",
       "options": {
-        "baseURL": "http://localhost:4000/v1",
+        "baseURL": "{{PROXY}}/v1",
         "apiKey": "{env:LITELLM_MASTER_KEY}"
       },
       "models": {

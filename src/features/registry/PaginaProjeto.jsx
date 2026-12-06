@@ -11,6 +11,7 @@ import Selo from '../../components/shared/Selo/Selo.jsx';
 import { ESTADO_SELO_POR_STATUS } from '../../components/registry/CartaoProjeto/CartaoProjeto.jsx';
 import { formatarData } from '../../utils/formatarData.js';
 import { mensagens } from '../../mensagens.js';
+import AcaoIaCodigo from './AcaoIaCodigo.jsx';
 import estilos from './PaginaProjeto.module.css';
 
 const m = mensagens.projeto;
@@ -110,6 +111,8 @@ export default function PaginaProjeto() {
         <Link to={`/projetos/${projeto.id}/studio`}>{mensagens.studio.abrir}</Link>
         <span className={estilos.estado}>{mensagens.studio.micro}</span>
       </p>
+
+      {projeto.caminhoDisco && !arquivado ? <AcaoIaCodigo projeto={projeto} /> : null}
 
       <section aria-labelledby="titulo-versoes" className={estilos.versoes}>
         <h2 id="titulo-versoes">{m.versoes}</h2>

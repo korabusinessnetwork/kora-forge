@@ -19,6 +19,8 @@ const envSchema = z.object({
   // Abrir o browser no fim do boot, com o link que carrega o token. Desligue para subir o Forge
   // sem janela nova, por exemplo em teste ou quando o browser já está aberto no link.
   FORGE_ABRIR_BROWSER: z.enum(['on', 'off']).default('on'),
+  // Pasta do Obsidian onde a IA de código grava as lições (ADR-013). Vazio: ~/.kora-forge/ia/memoria.
+  FORGE_IA_VAULT: z.string().default(''),
 });
 
 // Parser mínimo de KEY=VALUE, sem dependência (restrição T-03).
@@ -70,5 +72,6 @@ export function carregarConfig({ env = process.env, raiz = process.cwd() } = {})
     copilotoLigado: c.FORGE_COPILOT === 'on',
     copilotoTetoUsdPadrao: c.FORGE_COPILOT_BUDGET_USD,
     abrirBrowser: c.FORGE_ABRIR_BROWSER === 'on',
+    iaVault: c.FORGE_IA_VAULT ? expandirHome(c.FORGE_IA_VAULT) : null,
   });
 }
