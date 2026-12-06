@@ -1,0 +1,57 @@
+import { z } from 'zod';
+
+// Contrato do chat (ADR-013). O streaming de resposta não passa por envelope: é text/event-stream
+// com eventos { delta } | { raciocinio } | { fim, mensagemId, modelo } | { erro }.
+const MAX_IMAGENS = 6;
+const imagemSchema = z.string().regex(/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/).max(8_000_000);
+
+export const MODELOS_CHAT = Object.freeze([
+  { id: 'auto', nome: 'Automático (escolhe pelo assunto)' },
+  { id: 'inteligente', nome: 'Inteligente' },
+  { id: 'rapido', nome: 'Rápido' },
+  { id: 'codigo', nome: 'Código' },
+  { id: 'visao', nome: 'Visão (imagens)' },
+  { id: 'frontend', nome: 'Front-end' },
+  { id: 'design', nome: 'Design/UX' },
+  { id: 'backend', nome: 'Back-end' },
+  { id: 'dados', nome: 'Dados/SQL' },
+  { id: 'revisao', nome: 'Revisão/Debug' },
+  { id: 'docs', nome: 'Documentação' },
+]);
+const idsModelos = MODELOS_CHAT.map((m) => m.id);
+
+export const modelosChatSchema = z.array(z.strictObject({ id: z.string(), nome: z.string() }));
+
+export const conversaSchema = z.strictObject({
+  id: z.string(),
+  titulo: z.string(),
+  projetoId: z.string().nullable(),
+  modelo: z.string(),
+  criadoEm: z.string(),
+  atualizadoEm: z.string(),
+});
+export const conversasSchema = z.array(conversaSchema);
+
+export const mensagemSchema = z.strictObject({
+  id: z.string(),
+  papel: z.enum(['user', 'assistant']),
+  conteudo: z.string(),
+  imagens: z.array(z.string()),
+  raciocinio: z.string().nullable(),
+  modelo: z.string().nullable(),
+  erro: z.string().nullable(),
+  criadoEm: z.string(),
+});
+export const conversaComMensagensSchema = conversaSchema.extend({ mensagens: z.array(mensagemSchema) });
+
+export const novaConversaSchema = z.strictObject({
+  titulo: z.string().trim().min(1).max(120),
+  modelo: z.enum(idsModelos),
+  projetoId: z.string().min(1).nullable().optional(),
+});
+
+export const novaMensagemSchema = z.strictObject({
+  conteudo: z.string().max(100_000),
+  modelo: z.enum(idsModelos),
+  imagens: z.array(imagemSchema).max(MAX_IMAGENS).optional(),
+}).refine((m) => m.conteudo.trim() || (m.imagens?.length ?? 0) > 0, { message: 'Mande um texto ou uma imagem.', path: ['conteudo'] });

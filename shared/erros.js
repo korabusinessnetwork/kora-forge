@@ -12,6 +12,7 @@ export const CODIGOS_ERRO = Object.freeze({
   FORGE_VAULT_LOCKED: { status: 423, mensagem: 'Cofre trancado.' },
   FORGE_VAULT_SENHA: { status: 401, mensagem: 'Senha mestre incorreta, ou cofre corrompido.' },
   FORGE_VAULT_EXISTE: { status: 409, mensagem: 'O cofre já foi criado.' },
+  FORGE_IA_INDISPONIVEL: { status: 409, mensagem: 'O motor de IA está desligado. Ligue-o na página IA.' },
   FORGE_COPILOT_DISABLED: { status: 403, mensagem: 'Copiloto desligado.' },
   FORGE_BUDGET_EXCEEDED: { status: 402, mensagem: 'Teto de custo do copiloto atingido.' },
   FORGE_RUN_FAILED: { status: 500, mensagem: 'Comando terminou com erro.' },

@@ -37,6 +37,8 @@ import { garantirTemplatesIa } from './modules/motorIa/conexoes.js';
 import { criarServicoChavesIa } from './modules/motorIa/chaves.js';
 import { caminhosRuntime } from './modules/motorIa/runtime.js';
 import rotasIa from './modules/motorIa/rotas.js';
+import { criarServicoChat } from './modules/chat/servico.js';
+import rotasChat from './modules/chat/rotas.js';
 
 // Nunca logar segredo (C6): o token e headers de autorização saem redigidos.
 const CAMINHOS_REDIGIDOS = ['req.headers["x-forge-token"]', 'req.headers.authorization', 'req.headers.cookie'];
@@ -100,8 +102,9 @@ export function construirApp({ db, tokenSessao, config, versao, logger = false, 
   const cofre = criarServicoCofre({ db, home: config.home, registrarEvento });
   garantirTemplatesIa(db);
   const motorIa = criarServicoMotorIa({ db, home: config.home, cofre, registrarEvento, ...(config.motorIa ?? {}) });
+  const chat = criarServicoChat({ db, acessoIa: config.chat?.acessoIa ?? (() => motorIa.acessoInterno()), fetchFn: config.chat?.fetchFn ?? fetch, registrarEvento });
   const chavesIa = criarServicoChavesIa({ db, cofre, motorIa, iaHome: caminhosRuntime(config.home).iaHome, fetchFn: config.fetchIa ?? fetch, registrarEvento });
-  app.decorate('servicos', { settings, presets, projetos, regras, catalogo, design, gerador, runner, transmissor, registrarEvento, ideias, eficiencia, cofre, motorIa, chavesIa });
+  app.decorate('servicos', { settings, presets, projetos, regras, catalogo, design, gerador, runner, transmissor, registrarEvento, ideias, eficiencia, cofre, motorIa, chavesIa, chat });
   app.addHook('onClose', async () => {
     runner.encerrarTudo();
     motorIa.parar({ silencioso: true });
@@ -143,6 +146,7 @@ export function construirApp({ db, tokenSessao, config, versao, logger = false, 
     instancia.register(rotasHealth, { versao, settings, cofre });
     instancia.register(rotasCofre, { cofre });
     instancia.register(rotasIa, { motorIa, chavesIa });
+    instancia.register(rotasChat, { chat });
     instancia.register(rotasSettings, { settings });
     instancia.register(rotasPresets, { presets });
     instancia.register(rotasProjetos, { projetos, presets, regras, settings });
