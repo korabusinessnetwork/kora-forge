@@ -32,6 +32,11 @@ import rotasIdeias from './modules/ideias/rotas.js';
 import rotasEficiencia from './modules/eficiencia/rotas.js';
 import { criarServicoCofre } from './modules/cofre/servico.js';
 import rotasCofre from './modules/cofre/rotas.js';
+import { criarServicoMotorIa } from './modules/motorIa/servico.js';
+import { garantirTemplatesIa } from './modules/motorIa/conexoes.js';
+import { criarServicoChavesIa } from './modules/motorIa/chaves.js';
+import { caminhosRuntime } from './modules/motorIa/runtime.js';
+import rotasIa from './modules/motorIa/rotas.js';
 
 // Nunca logar segredo (C6): o token e headers de autorização saem redigidos.
 const CAMINHOS_REDIGIDOS = ['req.headers["x-forge-token"]', 'req.headers.authorization', 'req.headers.cookie'];
@@ -93,8 +98,14 @@ export function construirApp({ db, tokenSessao, config, versao, logger = false, 
   const ideias = criarServicoIdeias({ db, registrarEvento });
   const eficiencia = criarServicoEficiencia({ db, settings, registrarEvento });
   const cofre = criarServicoCofre({ db, home: config.home, registrarEvento });
-  app.decorate('servicos', { settings, presets, projetos, regras, catalogo, design, gerador, runner, transmissor, registrarEvento, ideias, eficiencia, cofre });
-  app.addHook('onClose', async () => runner.encerrarTudo());
+  garantirTemplatesIa(db);
+  const motorIa = criarServicoMotorIa({ db, home: config.home, cofre, registrarEvento, ...(config.motorIa ?? {}) });
+  const chavesIa = criarServicoChavesIa({ db, cofre, motorIa, iaHome: caminhosRuntime(config.home).iaHome, fetchFn: config.fetchIa ?? fetch, registrarEvento });
+  app.decorate('servicos', { settings, presets, projetos, regras, catalogo, design, gerador, runner, transmissor, registrarEvento, ideias, eficiencia, cofre, motorIa, chavesIa });
+  app.addHook('onClose', async () => {
+    runner.encerrarTudo();
+    motorIa.parar({ silencioso: true });
+  });
 
   app.register(fastifyWebsocket);
 
@@ -131,6 +142,7 @@ export function construirApp({ db, tokenSessao, config, versao, logger = false, 
 
     instancia.register(rotasHealth, { versao, settings, cofre });
     instancia.register(rotasCofre, { cofre });
+    instancia.register(rotasIa, { motorIa, chavesIa });
     instancia.register(rotasSettings, { settings });
     instancia.register(rotasPresets, { presets });
     instancia.register(rotasProjetos, { projetos, presets, regras, settings });
