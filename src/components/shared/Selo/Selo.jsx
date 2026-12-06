@@ -13,6 +13,7 @@ const TOM_POR_ESTADO = {
   frontier: 'neutro',
   amostra_pequena: 'aviso',
   recomendado: 'acento',
+  pendente: 'neutro',
 };
 
 export const ESTADOS_SELO = Object.keys(TOM_POR_ESTADO);

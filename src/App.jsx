@@ -8,6 +8,7 @@ import PaginaProjeto from './features/registry/PaginaProjeto.jsx';
 import PaginaWizard from './features/wizard/PaginaWizard.jsx';
 import PaginaStudio from './features/studio/PaginaStudio.jsx';
 import PaginaConfig from './features/config/PaginaConfig.jsx';
+import PaginaIa from './features/ia/PaginaIa.jsx';
 import PaginaEficiencia from './features/eficiencia/PaginaEficiencia.jsx';
 import { obterToken } from './services/sessao.js';
 
@@ -32,6 +33,7 @@ export default function App() {
             <Route path="projetos/:id/wizard/:etapa" element={<PaginaWizard />} />
             <Route path="projetos/:id/studio" element={<PaginaStudio />} />
             <Route path="eficiencia" element={<PaginaEficiencia />} />
+            <Route path="ia" element={<PaginaIa />} />
             <Route path="config" element={<PaginaConfig />} />
           </Route>
         </Routes>

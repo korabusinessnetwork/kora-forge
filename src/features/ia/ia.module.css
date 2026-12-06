@@ -1,0 +1,39 @@
+.pagina { display: flex; flex-direction: column; gap: var(--forge-space-5); }
+.cabecalho { display: flex; flex-direction: column; gap: var(--forge-space-1); }
+.bloco { display: flex; flex-direction: column; gap: var(--forge-space-3); padding: var(--forge-space-4); border: 1px solid var(--forge-border); border-radius: var(--forge-radius-md); background: var(--forge-surface); }
+.linha { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--forge-space-3); }
+.muted { color: var(--forge-text-muted); font-size: var(--forge-text-sm); margin: 0; }
+.mono { font-family: var(--forge-font-mono); font-size: var(--forge-text-xs); color: var(--forge-text-muted); margin: 0; }
+.codigo { font-family: var(--forge-font-mono); background: var(--forge-surface-2); padding: var(--forge-space-1) var(--forge-space-2); border-radius: var(--forge-radius-sm); }
+.ok { color: var(--forge-success); }
+.ruim { color: var(--forge-danger); }
+.aviso { color: var(--forge-warning); font-size: var(--forge-text-xs); }
+.neutro { color: var(--forge-text); }
+.erro { display: flex; flex-direction: column; align-items: flex-start; gap: var(--forge-space-3); padding: var(--forge-space-4); border: 1px solid var(--forge-danger); border-radius: var(--forge-radius-md); background: var(--forge-surface); }
+.cofre { display: flex; flex-direction: column; gap: var(--forge-space-3); max-width: 420px; }
+.motor { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--forge-space-3); padding: var(--forge-space-3); border-radius: var(--forge-radius-sm); background: var(--forge-surface-2); }
+.textarea { width: 100%; font-family: var(--forge-font-mono); font-size: var(--forge-text-sm); background: var(--forge-bg); color: var(--forge-text); border: 1px solid var(--forge-border); border-radius: var(--forge-radius-sm); padding: var(--forge-space-2); resize: vertical; }
+.textarea:focus { outline: none; box-shadow: var(--forge-focus-ring); }
+.resultado { margin: 0; padding-left: var(--forge-space-4); font-size: var(--forge-text-sm); }
+.ranking { list-style: none; margin: 0; padding: 0; }
+.rk { display: grid; grid-template-columns: 24px 28px 1fr auto; gap: var(--forge-space-3); align-items: center; padding: var(--forge-space-2) 0; border-top: 1px solid var(--forge-border); }
+.rk:first-child { border-top: 0; }
+.posicao { color: var(--forge-text-muted); text-align: right; font-weight: 600; }
+.categoria { width: 28px; height: 28px; border-radius: var(--forge-radius-sm); display: grid; place-items: center; font-weight: 700; color: var(--forge-bg); }
+.catS { background: var(--forge-accent); }
+.catA { background: var(--forge-info); }
+.catB { background: var(--forge-success); }
+.catC { background: var(--forge-text-muted); }
+.rkNome { display: flex; flex-wrap: wrap; gap: var(--forge-space-2); align-items: center; font-weight: 500; }
+.rkAcao { display: flex; flex-direction: column; align-items: flex-end; gap: var(--forge-space-1); font-size: var(--forge-text-sm); }
+.barra { height: 4px; max-width: 320px; margin-top: var(--forge-space-1); border-radius: 4px; background: var(--forge-border); overflow: hidden; }
+.barra i { display: block; height: 100%; background: var(--forge-accent); }
+.etiqueta { font-size: var(--forge-text-xs); padding: 0 var(--forge-space-2); border-radius: 999px; background: var(--forge-accent-weak); color: var(--forge-text); }
+.linkBotao { background: none; border: 0; color: var(--forge-accent); cursor: pointer; padding: 0; font: inherit; }
+.cartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--forge-space-3); }
+.cartao { display: flex; flex-direction: column; gap: var(--forge-space-2); padding: var(--forge-space-3); border: 1px solid var(--forge-border); border-radius: var(--forge-radius-md); background: var(--forge-surface-2); }
+.cartao h3 { margin: 0; font-size: var(--forge-text-md); }
+.linkProvedor { color: var(--forge-accent); font-size: var(--forge-text-sm); word-break: break-all; }
+.chaves { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--forge-space-1); }
+.chave { display: flex; flex-wrap: wrap; align-items: center; gap: var(--forge-space-2); }
+.nova { display: flex; flex-direction: column; gap: var(--forge-space-2); }
