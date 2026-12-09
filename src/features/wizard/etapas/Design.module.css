@@ -1,0 +1,41 @@
+.bloco {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--forge-space-3);
+}
+
+.texto,
+.erro,
+.sucesso {
+  margin: 0;
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+  color: var(--forge-text-muted);
+}
+
+.acao {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--forge-space-4);
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-md);
+  background: var(--forge-surface-2);
+  color: var(--forge-text);
+  font-size: var(--forge-text-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.acao:hover {
+  border-color: var(--forge-text-muted);
+}
+
+.erro {
+  color: var(--forge-danger);
+}
+
+.sucesso {
+  color: var(--forge-success);
+}

@@ -35,8 +35,9 @@ aplica esse plano no disco e executa os comandos com `spawn` sem shell, log ao v
 quando algo obrigatório falha, as telas de fechamento e a gaveta de ideias.
 
 **Fase 2, o Studio, em andamento**, blocos 1 a 4 entregues: documento de design versionado, painel
-de tokens com preview ao vivo, catálogo de regiões e componentes, e o canvas. Próximo: bloco 5, a
-etapa Design no wizard.
+de tokens com preview ao vivo, catálogo de regiões e componentes, o canvas, a etapa Design no
+wizard e a exportação de tokens, rotas e esqueletos para o gerador. Próximo: bloco 7, o diff de
+design para projeto já materializado.
 
 **Fusão com o IA Grátis (ADR-013, proposto)**, na branch `feat/fusao-iagratis`: cofre de segredos
 (ADR-006), motor de IA grátis com fila de provedores por área, página **IA** (chaves, ranking,

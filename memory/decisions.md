@@ -470,6 +470,21 @@ Forge roda offline (T-01) e a recomendação precisa reproduzir (princípio nº 
 hora muda a resposta sem ninguém decidir. Atualização é edição de JSON com `versao` nova, teste
 verde e entrada aqui.
 
+### 2026-09-17, a etapa Design consulta o Studio; ela não duplica o documento no blueprint
+
+O `design_document` já é versionado e tem serviço próprio. A etapa do wizard só consulta se ele
+existe: com documento salvo, marca Design como concluída; sem documento, o botão principal segue
+com o padrão Kora e marca a etapa como assumida. Motivo: copiar tokens e páginas para
+`blueprint.respostas.design` criaria duas fontes de verdade e deixaria a decisão de qual versão
+gerar ambígua. O bloco 6 é o único que passa a consumir esse documento no gerador.
+
+### 2026-09-17, o gerador escreve o design como arquivos explícitos
+
+Cada página vira `src/pages/<id>.jsx` e seu CSS Module, e `src/App.jsx` recebe as rotas na ordem
+do documento. O `tokens.css` continua sendo o template versionado, com os valores do Studio
+substituindo apenas suas variáveis canônicas. Motivo: o plano continua mostrando cada arquivo e
+conflito antes de escrever no disco; código JSX nunca vem do front nem é executado no Forge.
+
 ### 2026-09-03, eficiência mede sucessos por dólar, não preço por token
 O painel Eficiência ranqueia modelos por sucessos por dólar relativo ao melhor (100), com aviso
 de amostra pequena abaixo de 5 chamadas. Motivo: modelo barato que falha na validação custa a

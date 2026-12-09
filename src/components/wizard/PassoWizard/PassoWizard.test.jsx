@@ -49,4 +49,10 @@ describe('PassoWizard', () => {
     fireEvent.click(screen.getByRole('button', { name: mensagens.estados.tentarDeNovo }));
     expect(onTentarDeNovo).toHaveBeenCalled();
   });
+
+  it('aceita desabilitar o avanço sem tirar o caminho de pular', () => {
+    render(<PassoWizard {...base} podePular avancarDesabilitado />);
+    expect(screen.getByRole('button', { name: m.avancar })).toBeDisabled();
+    expect(screen.getByRole('button', { name: m.pular })).toBeEnabled();
+  });
 });

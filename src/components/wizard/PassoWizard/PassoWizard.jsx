@@ -6,7 +6,7 @@ import estilos from './PassoWizard.module.css';
 // A região de avisos existe desde já; o motor de regras (bloco 5) a preenche.
 export default function PassoWizard({
   titulo, microtexto, indice, total, avisos = [], podePular, salvando, erro,
-  onVoltar, onAvancar, onPular, onTentarDeNovo, children,
+  onVoltar, onAvancar, onPular, onTentarDeNovo, avancarDesabilitado = false, rotuloAvancar, children,
 }) {
   const m = mensagens.wizard;
   const ultima = indice === total - 1;
@@ -38,7 +38,7 @@ export default function PassoWizard({
           {onVoltar ? <Botao variante="fantasma" onClick={onVoltar} desabilitado={salvando}>{m.voltar}</Botao> : null}
           {podePular ? <Botao variante="fantasma" onClick={onPular} desabilitado={salvando}>{m.pular}</Botao> : null}
         </div>
-        <Botao onClick={onAvancar} carregando={salvando}>{ultima ? m.concluir : m.avancar}</Botao>
+        <Botao onClick={onAvancar} carregando={salvando} desabilitado={avancarDesabilitado}>{ultima ? m.concluir : (rotuloAvancar ?? m.avancar)}</Botao>
       </footer>
       <p className={estilos.nota}>{m.notaSalvamento}</p>
     </section>
