@@ -288,6 +288,8 @@ export function criarServicoAutoForge({
   }
 
   async function limpar(id, branch) {
+    // No Windows o junction node_modules impede o git de apagar a pasta da worktree.
+    try { fs.rmdirSync(path.join(caminhoDaWorktree(id), 'node_modules')); } catch { /* sem junction */ }
     await git(['worktree', 'remove', '--force', barra(caminhoDaWorktree(id))]);
     await git(['branch', '-D', branch]);
   }
