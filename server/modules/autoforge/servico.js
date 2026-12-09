@@ -54,7 +54,8 @@ export function formatarLog(texto) {
     try {
       evento = JSON.parse(limpa);
     } catch {
-      return [linha];
+      // Linha cortada no meio da leitura ao vivo: some até chegar inteira.
+      return [];
     }
     const parte = evento.part ?? {};
     switch (evento.type) {
