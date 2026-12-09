@@ -37,7 +37,7 @@ export const mensagens = {
   autoforge: {
     titulo: 'AutoForge',
     subtitulo: 'A IA melhora o próprio Forge em Full Automático, numa worktree isolada, com o loop spec, build e review. Testes e build são a porteira, e nada entra na main sem o seu ok.',
-    aviso: 'A IA decide sozinha e roda com aprovação automática de ferramentas, presa à worktree. Cada rodada pode levar vários minutos e o Forge continua funcionando enquanto ela trabalha.',
+    aviso: 'A IA decide sozinha e roda com aprovação automática de ferramentas, presa à worktree. Cada rodada pode demorar, e o Forge continua funcionando enquanto ela trabalha.',
     nova: 'Nova rodada',
     criando: 'Preparando a rodada...',
     vazio: 'Nenhuma rodada ainda. A primeira pode começar pelo que mais te incomoda na tela.',

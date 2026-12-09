@@ -45,6 +45,7 @@ const barra = (caminho) => String(caminho).replace(/\\/g, '/');
 
 export function iniciarAgentePadrao({ opencode, cwd, env, arquivoLog }) {
   return new Promise((resolver) => {
+    // shortcut: sem teto de tempo na sessão da IA, quando travar só reiniciando o Forge
     let fd;
     try {
       fd = fs.openSync(arquivoLog, 'w');
