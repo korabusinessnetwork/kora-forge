@@ -173,6 +173,11 @@ export const mensagens = {
       micro: 'Quando o consumo bate o teto, o copiloto desliga sozinho.',
       invalido: 'Informe um número maior ou igual a zero.',
     },
+    motor: {
+      titulo: 'Motor de IA',
+      micro: 'Destrancar o cofre, ligar o motor e cuidar das chaves ficam na página IA.',
+      abrir: 'Ir para a página IA',
+    },
   },
   campo: {
     padrao: 'Padrão',

@@ -8,6 +8,40 @@
   color: var(--forge-text-muted);
 }
 
+.motor {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--forge-space-2);
+  max-width: 560px;
+  padding: var(--forge-space-4);
+  background: var(--forge-surface);
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-lg);
+}
+
+.motorTitulo {
+  margin: 0;
+  font-size: var(--forge-text-md);
+}
+
+.motorTexto {
+  margin: 0;
+  color: var(--forge-text-muted);
+  font-size: var(--forge-text-sm);
+}
+
+.motorLink {
+  color: var(--forge-accent);
+  font-size: var(--forge-text-sm);
+}
+
+.motorLink:focus-visible {
+  outline: none;
+  box-shadow: var(--forge-focus-ring);
+  border-radius: var(--forge-radius-sm);
+}
+
 .erroPainel {
   display: flex;
   flex-direction: column;

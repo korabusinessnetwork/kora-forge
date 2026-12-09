@@ -74,4 +74,11 @@ describe('PaginaConfig', () => {
     fireEvent.click(screen.getByRole('button', { name: mensagens.estados.tentarDeNovo }));
     expect(await screen.findByLabelText(m.workspace.rotulo)).toBeInTheDocument();
   });
+
+  it('atalho leva para a página IA, onde o motor é ligado', async () => {
+    renderizarComProvedores(<PaginaConfig />);
+    const link = await screen.findByRole('link', { name: m.motor.abrir });
+    expect(link).toHaveAttribute('href', '/ia');
+    expect(screen.getByText(m.motor.micro)).toBeInTheDocument();
+  });
 });
