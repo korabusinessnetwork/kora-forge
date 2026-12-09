@@ -1,6 +1,6 @@
 # ADR-013, Fusão com o IA Grátis: motor de IA local, gratuito e com fila de provedores
 
-**Status**: Proposto
+**Status**: Aceito em 2026-12-09, quando o dono pediu para unificar e rodar como um app só
 **Data**: 2026-12-05
 **Decisores**: Matheus Bonato
 **Supersede**: nenhum. Complementa o ADR-004 (copiloto opcional), o ADR-006 (cofre) e o ADR-008

@@ -32,7 +32,15 @@ Cada bloco tem spec própria em `specs/`, passa pelo loop e só começa com o an
 | F7 | **Logs, relatório e aprendizado no Forge** | log de ações e de chamadas de API no SQLite do Forge, relatório de erros recorrentes, aprendiz pós-sessão, página Eficiência mostrando os provedores grátis | F6 |
 | F8 | **Aposentar o IA Grátis** | conferência do critério de aceite, migração final, README do IA Grátis apontando para o Forge | F1 a F7 |
 
-## Estado (2026-12-05)
+## Estado (2026-12-09)
+
+F8 concluído: a branch foi mergeada na `main` (com o WIP da Fase 2 preservado), as três chaves reais
+(groq, gemini, openrouter) foram migradas do `.env` do IA Grátis para o cofre, a memória aponta para
+`D:\Vault\kora` e o Forge passou a ser a entrada única. A branch de trabalho foi
+`full-auto/unificar-iagratis-forge`. A pasta `D:\projetos\iagratis` continua no disco só até o dono
+confirmar o chat e apagá-la (PENDENCIAS-DO-MATHEUS, itens 1 e 2).
+
+### Histórico da construção (2026-12-05)
 
 Os oito blocos foram construídos na branch `feat/fusao-iagratis`, um commit por tarefa, com testes.
 Só o F1 tem spec própria (`specs/fusao-f1-cofre.md`); os demais seguiram critérios de pronto por
