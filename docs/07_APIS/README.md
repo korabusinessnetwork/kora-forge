@@ -98,7 +98,7 @@ cliente. Os schemas vivem em `shared/schemas/` e são os mesmos no servidor e no
 | POST | `/projects/:id/ia-codigo` | abre o OpenCode na pasta do projeto, numa janela própria (capacidade própria, ADR-010). Ao fechar, roda o aprendiz e o relatório |
 | GET | `/autoforge` | rodadas do AutoForge (ADR-014), mais recentes primeiro |
 | POST | `/autoforge/rodadas` | cria uma worktree `autoforge/<id>` e dispara a IA nela. Recusa se já existe rodada em andamento. Responde a rodada em `trabalhando` |
-| GET | `/autoforge/rodadas/:id/log` | últimas linhas do log da sessão da IA (cortado no começo quando passa do limite) |
+| GET | `/autoforge/rodadas/:id/log` | log da rodada em texto legível: o que a IA pensou, cada ferramenta usada, os testes e o build (cortado no começo quando passa do limite) |
 | POST | `/autoforge/rodadas/:id/aprovar` | só em `revisao` com testes e build verdes; mescla na `main` e responde `{ rodada, reiniciar: true }` |
 | POST | `/autoforge/rodadas/:id/descartar` | remove worktree e branch da rodada |
 | GET | `/ideas` / POST `/ideas` | gaveta de ideias |

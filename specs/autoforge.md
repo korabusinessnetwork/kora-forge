@@ -23,9 +23,10 @@ servidor, não a palavra da IA. O merge é um clique do dono.
    pelo loop spec, build e review do projeto (`.claude/commands/spec.md`, `build.md`, `review.md`),
    corrigindo a própria construção até aprovar sem ressalvas. Um ganho por rodada.
 3. Ao terminar, o servidor roda `npm test` e `npm run build` na worktree. Só com os dois verdes e
-   pelo menos um commit a rodada vira `revisao`.
-4. O dono vê resumo do commit, diff e log. Aprovar faz o merge na `main` e pede reinício. Descartar
-   remove worktree e branch.
+   pelo menos um commit a rodada vira `revisao`. A saída dos portões entra no mesmo log da sessão.
+4. O dono vê resumo do commit, diff e log, com a rodada em andamento mostrando o log sozinha e
+   atualizando a cada 2 segundos. Aprovar faz o merge na `main` e pede reinício. Descartar remove
+   worktree e branch.
 
 ## Estados
 

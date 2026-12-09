@@ -56,6 +56,16 @@ describe('PaginaAutoForge', () => {
     expect(obterLog).toHaveBeenCalledWith('r1');
   });
 
+  it('abre o log da rodada em andamento sem clique, para acompanhar ao vivo', async () => {
+    obterRodadas.mockResolvedValue({
+      rodadas: [{ ...RODADA, status: 'trabalhando', commitResumo: null, diffEstatistica: null, testes: null, build: null }],
+    });
+    obterLog.mockResolvedValue({ texto: 'bash: npm test' });
+    renderizarComProvedores(<PaginaAutoForge />);
+    expect(await screen.findByText('bash: npm test')).toBeTruthy();
+    expect(obterLog).toHaveBeenCalledWith('r1');
+  });
+
   it('aprovar pede confirmação do servidor e avisa que precisa reiniciar', async () => {
     renderizarComProvedores(<PaginaAutoForge />);
     fireEvent.click(await screen.findByRole('button', { name: m.aprovar }));

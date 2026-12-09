@@ -23,7 +23,8 @@ do app em execução pode quebrar o produto que ele está usando.
    A rodada roda em **Full Automático**, com o estado em `.full-auto/` (fora do commit) e o loop
    **spec, build e review** do próprio projeto (`.claude/commands/`), até aprovar sem ressalvas.
 3. O servidor, não a IA, roda `npm test` e `npm run build` depois da sessão. Um commit sem os dois
-   verdes não chega à revisão.
+   verdes não chega à revisão. A saída dos portões entra no mesmo log da sessão, e a tela acompanha
+   a rodada em andamento ao vivo.
 4. O merge na `main` é **aprovação explícita do dono** na tela. Descartar remove worktree e branch.
 5. Uma rodada por vez. O que ficou `trabalhando` num boot anterior vira `interrompida`.
 

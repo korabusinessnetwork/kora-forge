@@ -43,31 +43,78 @@ function erroCampo(caminho, mensagem) {
 // Caminho com barra normal: a allowlist de argumento do processo recusa barra invertida.
 const barra = (caminho) => String(caminho).replace(/\\/g, '/');
 
-export function iniciarAgentePadrao({ opencode, cwd, env, arquivoLog }) {
+// O OpenCode em modo json escreve um evento por linha. Para o dono acompanhar a rodada isso vira
+// texto curto e legível: o que a IA pensou, qual ferramenta usou e em quê. O arquivo cru continua
+// no disco para depurar. Evento desconhecido some, para não poluir a tela.
+export function formatarLog(texto) {
+  const linhas = texto.split('\n').flatMap((linha) => {
+    const limpa = linha.trim();
+    if (!limpa || !limpa.startsWith('{')) return [linha];
+    let evento;
+    try {
+      evento = JSON.parse(limpa);
+    } catch {
+      return [linha];
+    }
+    const parte = evento.part ?? {};
+    switch (evento.type) {
+      case 'text':
+        return [parte.text ?? ''];
+      case 'reasoning':
+        return [parte.text ? `pensando: ${parte.text}` : ''];
+      case 'tool_use': {
+        const entrada = parte.state?.input ?? {};
+        const alvo = entrada.command ?? entrada.filePath ?? entrada.pattern ?? entrada.description ?? parte.state?.title ?? '';
+        return [`${parte.tool ?? 'ferramenta'}: ${alvo}`.trim()];
+      }
+      case 'step_finish':
+        return [parte.reason ? `(passo concluído: ${parte.reason})` : '(passo concluído)'];
+      case 'error':
+        return [`erro: ${evento.error?.message ?? parte.text ?? 'falha na IA'}`];
+      case 'retry':
+        return ['(tentando de novo)'];
+      case 'background_wait':
+        return ['(esperando tarefa em segundo plano)'];
+      default:
+        return [];
+    }
+  });
+  return linhas.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+export function iniciarAgentePadrao({ opencode, cwd, env, arquivoLog, spawnImpl = spawn }) {
   return new Promise((resolver) => {
     // shortcut: sem teto de tempo na sessão da IA, quando travar só reiniciando o Forge
-    let fd;
     try {
-      fd = fs.openSync(arquivoLog, 'w');
+      fs.writeFileSync(arquivoLog, '');
     } catch {
       resolver({ codigo: null });
       return;
     }
+    // A saída vem por pipe, não pelo arquivo direto: com stdout apontando para arquivo o processo
+    // segura os eventos no buffer e o log só aparece no fim, que é o contrário de acompanhar.
+    const anexar = (pedaco) => {
+      try {
+        fs.appendFileSync(arquivoLog, pedaco);
+      } catch {
+        // sem espaço ou arquivo travado: o estado da rodada já conta a história
+      }
+    };
     let processo;
     try {
-      processo = spawn(opencode, ['run', '--auto', '--format', 'json', BRIEF], {
-        cwd, env, shell: false, stdio: ['ignore', fd, fd], windowsHide: true,
+      processo = spawnImpl(opencode, ['run', '--auto', '--format', 'json', BRIEF], {
+        cwd, env, shell: false, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
       });
     } catch {
-      fs.closeSync(fd);
       resolver({ codigo: null });
       return;
     }
+    processo.stdout?.on('data', anexar);
+    processo.stderr?.on('data', anexar);
     let respondido = false;
     const responder = (codigo) => {
       if (respondido) return;
       respondido = true;
-      try { fs.closeSync(fd); } catch { /* já fechado pelo filho */ }
       resolver({ codigo });
     };
     processo.on('error', () => responder(null));
@@ -142,11 +189,14 @@ export function criarServicoAutoForge({
     return paraDto(stmts.obter.get(id));
   }
 
-  async function rodar({ cmd, args, cwd, timeoutMs }) {
+  async function rodar({ cmd, args, cwd, timeoutMs, aoLinha = null }) {
     const linhas = [];
     const { terminou } = executarCmd({
       cmd, args, cwd, timeoutMs,
-      onLinha: (fluxo, linha) => linhas.push(linha),
+      onLinha: (fluxo, linha) => {
+        linhas.push(linha);
+        aoLinha?.(linha);
+      },
     });
     const resultado = await terminou;
     return { ...resultado, saida: linhas.join('\n').trim() };
@@ -186,29 +236,40 @@ export function criarServicoAutoForge({
         env: ambiente(acesso, caminhos),
         arquivoLog: caminhoDoLog(rodada.id),
       });
+      // O agente abriu o log com "w"; daqui em diante o servidor só acrescenta, para a rodada
+      // inteira, comandos da IA e portões, ficar num lugar só. Síncrono de propósito: cada linha
+      // já sai pronta para a tela que acompanha a rodada.
+      const anotar = (linha) => fs.appendFileSync(caminhoDoLog(rodada.id), `${linha}\n`);
       if (codigo !== 0) {
+        anotar('== a IA não terminou a rodada ==');
         registrarEvento('autoforge.falhou', null, null);
         return atualizar(rodada.id, { status: 'falhou', erro: 'A IA não terminou a rodada. Veja o log.' });
       }
 
-      const testes = await rodar({ cmd: 'npm', args: ['test'], cwd: worktree, timeoutMs: TIMEOUT_TESTES_MS });
+      anotar('\n== npm test ==');
+      const testes = await rodar({ cmd: 'npm', args: ['test'], cwd: worktree, timeoutMs: TIMEOUT_TESTES_MS, aoLinha: anotar });
       if (testes.estado !== 'sucesso') {
+        anotar('== testes falharam ==');
         registrarEvento('autoforge.falhou', null, null);
         return atualizar(rodada.id, { status: 'falhou', testes: 'falhou', erro: 'Os testes falharam nesta rodada. Veja o log.' });
       }
-      const build = await rodar({ cmd: 'npm', args: ['run', 'build'], cwd: worktree, timeoutMs: TIMEOUT_BUILD_MS });
+      anotar('\n== npm run build ==');
+      const build = await rodar({ cmd: 'npm', args: ['run', 'build'], cwd: worktree, timeoutMs: TIMEOUT_BUILD_MS, aoLinha: anotar });
       if (build.estado !== 'sucesso') {
+        anotar('== build falhou ==');
         registrarEvento('autoforge.falhou', null, null);
         return atualizar(rodada.id, { status: 'falhou', testes: 'ok', build: 'falhou', erro: 'O build falhou nesta rodada. Veja o log.' });
       }
 
       const commits = await git(['rev-list', '--count', `main..${rodada.branch}`]);
       if (commits.saida === '0') {
+        anotar('== a IA não commitou nenhuma mudança ==');
         registrarEvento('autoforge.falhou', null, null);
         return atualizar(rodada.id, { status: 'falhou', testes: 'ok', build: 'ok', erro: 'A IA não commitou nenhuma mudança.' });
       }
       const resumo = await git(['log', '-1', '--pretty=%s', rodada.branch]);
       const diff = await git(['diff', '--stat', `main...${rodada.branch}`]);
+      anotar('\n== pronto: testes e build verdes, aguardando sua revisão ==');
       registrarEvento('autoforge.concluido', null, null);
       return atualizar(rodada.id, {
         status: 'revisao',
@@ -329,12 +390,12 @@ export function criarServicoAutoForge({
     const arquivo = caminhoDoLog(rodada.id);
     if (!fs.existsSync(arquivo)) return { texto: 'A IA ainda não escreveu nada.' };
     const tamanho = fs.statSync(arquivo).size;
-    if (tamanho <= LIMITE_LOG) return { texto: fs.readFileSync(arquivo, 'utf8') };
+    if (tamanho <= LIMITE_LOG) return { texto: formatarLog(fs.readFileSync(arquivo, 'utf8')) };
     const fd = fs.openSync(arquivo, 'r');
     try {
       const buffer = Buffer.alloc(LIMITE_LOG);
       fs.readSync(fd, buffer, 0, LIMITE_LOG, tamanho - LIMITE_LOG);
-      return { texto: `[...começo do log cortado...]\n${buffer.toString('utf8')}` };
+      return { texto: `[...começo do log cortado...]\n${formatarLog(buffer.toString('utf8'))}` };
     } finally {
       fs.closeSync(fd);
     }

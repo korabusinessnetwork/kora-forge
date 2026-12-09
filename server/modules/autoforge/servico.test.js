@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { criarAppDeTeste } from '../../testes/apoio.js';
+import { formatarLog } from './servico.js';
 
 let ctx;
 afterEach(async () => {
@@ -19,8 +20,8 @@ function comandosFalsos({ commits = '1', testes = 'sucesso', build = 'sucesso' }
     if (cmd === 'git' && args.includes('rev-list')) saida = commits;
     if (cmd === 'git' && args.includes('log')) saida = 'feat(ui): clareia o botao principal';
     if (cmd === 'git' && args.includes('diff')) saida = ' src/App.jsx | 2 +-';
-    if (cmd === 'npm' && args[0] === 'test') estado = testes;
-    if (cmd === 'npm' && args.join(' ') === 'run build') estado = build;
+    if (cmd === 'npm' && args[0] === 'test') { estado = testes; saida = 'Test Files  1 passed'; }
+    if (cmd === 'npm' && args.join(' ') === 'run build') { estado = build; saida = 'built in 1s'; }
     if (saida && onLinha) onLinha('stdout', saida);
     return { terminou: Promise.resolve({ estado, exitCode: estado === 'sucesso' ? 0 : 1, erro: null }) };
   };
@@ -68,6 +69,25 @@ describe('autoforge', () => {
     expect(pronta.diffEstatistica).toContain('src/App.jsx');
     expect(chamadas).toContain('npm test');
     expect(chamadas).toContain('npm run build');
+
+    // O log da rodada cobre a IA e os portões, do começo ao fim.
+    const { texto } = servico().log(rodada.id);
+    expect(texto).toContain('== npm test ==');
+    expect(texto).toContain('Test Files  1 passed');
+    expect(texto).toContain('aguardando sua revisão');
+  });
+
+  it('o log traduz os eventos JSON da IA para texto legível', () => {
+    const cru = [
+      JSON.stringify({ type: 'tool_use', part: { tool: 'bash', state: { input: { command: 'npm test' } } } }),
+      JSON.stringify({ type: 'text', part: { text: 'mudei o botão principal' } }),
+      '== npm test ==',
+    ].join('\n');
+    const texto = formatarLog(cru);
+    expect(texto).toContain('bash: npm test');
+    expect(texto).toContain('mudei o botão principal');
+    expect(texto).toContain('== npm test ==');
+    expect(texto).not.toContain('"type"');
   });
 
   it('dois pedidos simultâneos não criam duas rodadas', async () => {

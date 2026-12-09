@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Botao from '../../components/shared/Botao/Botao.jsx';
 import { mensagens } from '../../mensagens.js';
@@ -13,8 +13,26 @@ export default function PaginaAutoForge() {
   const cliente = useQueryClient();
   const [logAberto, setLogAberto] = useState(null);
   const [aviso, setAviso] = useState(null);
+  const logRef = useRef(null);
   const rodadas = useQuery({ queryKey: ['autoforge'], queryFn: obterRodadas, refetchInterval: 4000 });
-  const log = useQuery({ queryKey: ['autoforge', 'log', logAberto], queryFn: () => obterLog(logAberto), enabled: Boolean(logAberto) });
+  const ativa = (rodadas.data?.rodadas ?? []).find((rodada) => rodada.status === 'trabalhando');
+  // Rodada em andamento já abre o log, para o dono ver do começo ao fim sem clicar em nada.
+  useEffect(() => {
+    if (ativa?.id) setLogAberto((atual) => atual ?? ativa.id);
+  }, [ativa?.id]);
+  const log = useQuery({
+    queryKey: ['autoforge', 'log', logAberto],
+    queryFn: () => obterLog(logAberto),
+    enabled: Boolean(logAberto),
+    refetchInterval: ativa && logAberto === ativa.id ? 2000 : false,
+  });
+  useEffect(() => {
+    const elemento = logRef.current;
+    if (!elemento) return;
+    // Rola junto, mas para de arrastar se o dono subiu para ler o começo.
+    const noFim = elemento.scrollTop === 0 || elemento.scrollHeight - elemento.scrollTop - elemento.clientHeight < 80;
+    if (noFim) elemento.scrollTop = elemento.scrollHeight;
+  }, [log.data?.texto, logAberto]);
 
   const atualizar = () => cliente.invalidateQueries({ queryKey: ['autoforge'] });
   const criar = useMutation({ mutationFn: () => criarRodada(), onSuccess: atualizar });
@@ -71,7 +89,7 @@ export default function PaginaAutoForge() {
             </div>
 
             {logAberto === rodada.id ? (
-              <pre className={estilos.log}>{log.isPending ? mensagens.estados.carregando : log.data?.texto ?? ''}</pre>
+              <pre ref={logRef} className={estilos.log}>{log.isPending ? mensagens.estados.carregando : log.data?.texto ?? ''}</pre>
             ) : null}
           </li>
         ))}
