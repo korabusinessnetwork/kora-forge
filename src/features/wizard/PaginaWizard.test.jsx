@@ -9,12 +9,14 @@ import PaginaWizard from './PaginaWizard.jsx';
 vi.mock('../../services/projetos.js', () => ({ obterProjeto: vi.fn(), salvarBlueprint: vi.fn(), atualizarProjeto: vi.fn() }));
 vi.mock('../../services/presets.js', () => ({ obterPreset: vi.fn() }));
 vi.mock('../../services/regras.js', () => ({ avaliarRegras: vi.fn(), decidirSobreHit: vi.fn() }));
+vi.mock('../../services/design.js', () => ({ obterDesign: vi.fn() }));
 vi.mock('../../services/plano.js', () => ({ gerarPlano: vi.fn() }));
 vi.mock('../../services/materializacao.js', () => ({ materializar: vi.fn(), obterMaterializacao: vi.fn(), decidirMaterializacao: vi.fn(), pararRun: vi.fn() }));
 vi.mock('../../services/logDeRun.js', () => ({ assinarLogDoRun: vi.fn(() => () => {}), urlDoRun: vi.fn(), MARCADOR_DE_TOKEN: 'forge-token' }));
 import { obterProjeto, salvarBlueprint, atualizarProjeto } from '../../services/projetos.js';
 import { obterPreset } from '../../services/presets.js';
 import { avaliarRegras, decidirSobreHit } from '../../services/regras.js';
+import { obterDesign } from '../../services/design.js';
 import { gerarPlano } from '../../services/plano.js';
 import { materializar, obterMaterializacao, decidirMaterializacao, pararRun } from '../../services/materializacao.js';
 import { assinarLogDoRun } from '../../services/logDeRun.js';
@@ -67,6 +69,8 @@ beforeEach(() => {
   obterPreset.mockReset();
   avaliarRegras.mockReset();
   decidirSobreHit.mockReset();
+  obterDesign.mockReset();
+  obterDesign.mockResolvedValue(null);
   obterPreset.mockResolvedValue(preset);
   avaliarRegras.mockResolvedValue({ hits: [], bloqueios: 0, podeMaterializar: true });
   gerarPlano.mockReset();
@@ -223,13 +227,25 @@ describe('trilha e volta', () => {
     expect(await screen.findByRole('heading', { level: 1, name: m.passos.identidade.titulo })).toBeInTheDocument();
   });
 
-  it('etapa futura só oferece continuar e é marcada como assumida', async () => {
+  it('etapa Design oferece o Studio e avançar sem documento salvo assume o padrão Kora', async () => {
     obterProjeto.mockResolvedValue({ projeto: projeto(), blueprint: blueprint({ etapaAtual: 'design' }) });
     renderizar('/projetos/p1/wizard/design');
-    expect(await screen.findByText(m.passos.futura.design.texto)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: m.pular }));
+    expect(await screen.findByRole('link', { name: m.passos.design.abrir })).toHaveAttribute('href', '/projetos/p1/studio');
+    expect(await screen.findByText(m.passos.design.padrao)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: m.passos.design.usarPadrao }));
     await waitFor(() => expect(salvarBlueprint).toHaveBeenCalledTimes(1));
     expect(salvarBlueprint.mock.calls[0][1].assumidas).toEqual(['design']);
+  });
+
+  it('etapa Design salva como concluída quando o Studio já tem documento', async () => {
+    obterDesign.mockResolvedValue({ versao: 3, payload: {} });
+    obterProjeto.mockResolvedValue({ projeto: projeto(), blueprint: blueprint({ etapaAtual: 'design' }) });
+    renderizar('/projetos/p1/wizard/design');
+    expect(await screen.findByText(m.passos.design.salvo(3))).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: m.avancar }));
+    await waitFor(() => expect(salvarBlueprint).toHaveBeenCalledTimes(1));
+    expect(salvarBlueprint.mock.calls[0][1].etapasConcluidas).toEqual(['design']);
+    expect(salvarBlueprint.mock.calls[0][1].assumidas).toEqual([]);
   });
 });
 

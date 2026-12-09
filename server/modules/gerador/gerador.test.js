@@ -193,6 +193,33 @@ describe('POST /projects/:id/plano', () => {
     expect(depois.arquivos.find((a) => a.caminho === 'memory/identity.md').conteudo).toContain('Outra coisa.');
   });
 
+  it('documento do Studio troca tokens e gera rota e esqueleto de cada página', async () => {
+    const ctx = novo();
+    const projeto = await projetoPronto(ctx, { ws: workspace() });
+    const design = {
+      catalogo: { versao: 1 },
+      tokens: { cor: { acento: '#123456' } },
+      paginas: [{
+        id: 'inicio', nome: 'Início', rota: '/', regioes: [{
+          id: 'secao-inicio', tipo: 'secao', props: { espacamento: 'amplo' }, filhos: [
+            { id: 'titulo-inicio', tipo: 'titulo', props: { texto: 'Olá <Kora>', nivel: '1' }, filhos: [] },
+          ],
+        }],
+      }, {
+        id: 'contato', nome: 'Contato', rota: '/contato', regioes: [{ id: 'rodape-contato', tipo: 'rodape', props: {}, filhos: [{ id: 'texto-contato', tipo: 'texto', props: { conteudo: 'Fale conosco' }, filhos: [] }] }],
+      }],
+    };
+    expect((await post(ctx, `/api/projects/${projeto.id}/design`, design)).statusCode).toBe(200);
+    const plano = (await gerarPlano(ctx, projeto.id)).json().data;
+    const tokens = plano.arquivos.find((arquivo) => arquivo.caminho === 'src/styles/tokens.css').conteudo;
+    expect(tokens).toContain('--cor-acento: #123456;');
+    expect(plano.arquivos.find((arquivo) => arquivo.caminho === 'src/pages/inicio.jsx').conteudo).toContain('Olá &lt;Kora&gt;');
+    expect(plano.arquivos.find((arquivo) => arquivo.caminho === 'src/pages/contato.jsx').conteudo).toContain('Fale conosco');
+    const app = plano.arquivos.find((arquivo) => arquivo.caminho === 'src/App.jsx').conteudo;
+    expect(app).toContain('path="/contato"');
+    expect(plano.arquivos.find((arquivo) => arquivo.caminho === 'src/pages/inicio.module.css').template).toBe('studio-design');
+  });
+
   it('arquivo idêntico vira pular, diferente vira sobrescrever', async () => {
     const ctx = novo();
     const ws = workspace();

@@ -18,9 +18,9 @@ não desenha.
 | 2, painel de tokens com preview | **entregue** | [`fase2-bloco2-painel-de-tokens.md`](../../specs/fase2-bloco2-painel-de-tokens.md) |
 | 3, catálogo de regiões e componentes | **entregue** | [`fase2-bloco3-catalogo.md`](../../specs/fase2-bloco3-catalogo.md) |
 | 4, canvas | **entregue** | [`fase2-bloco4-canvas.md`](../../specs/fase2-bloco4-canvas.md) |
-| 5, etapa Design no wizard | próximo | |
-| 6, exportação para o gerador | a fazer | |
-| 7, diff de design em projeto materializado | a fazer | |
+| 5, etapa Design no wizard | **entregue** | [`fase2-bloco5-etapa-design.md`](../../specs/fase2-bloco5-etapa-design.md) |
+| 6, exportação para o gerador | **entregue** | [`fase2-bloco6-exportacao-para-gerador.md`](../../specs/fase2-bloco6-exportacao-para-gerador.md) |
+| 7, diff de design em projeto materializado | próximo | |
 
 ## Critério de aceite da fase inteira
 

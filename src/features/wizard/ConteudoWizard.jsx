@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { etapaEstaCompleta, podePular, proximaEtapa, etapaAnterior } from '@shared/etapas.js';
 import { salvarBlueprint, atualizarProjeto } from '../../services/projetos.js';
 import { decidirSobreHit } from '../../services/regras.js';
+import { obterDesign } from '../../services/design.js';
 import PassoWizard from '../../components/wizard/PassoWizard/PassoWizard.jsx';
 import TrilhaEtapas from '../../components/wizard/TrilhaEtapas/TrilhaEtapas.jsx';
 import AvisosDoCampo from '../../components/wizard/AvisosDoCampo/AvisosDoCampo.jsx';
@@ -17,10 +18,11 @@ import Seguranca from './etapas/Seguranca.jsx';
 import Fundacao from './etapas/Fundacao.jsx';
 import Materializar from './etapas/Materializar.jsx';
 import EtapaFutura from './etapas/EtapaFutura.jsx';
+import Design from './etapas/Design.jsx';
 import { mensagens } from '../../mensagens.js';
 import estilos from './PaginaWizard.module.css';
 
-const COMPONENTE_POR_ETAPA = { identidade: Identidade, escopo: Escopo, arquitetura: Arquitetura, dados: Dados, seguranca: Seguranca, fundacao: Fundacao, materializar: Materializar };
+const COMPONENTE_POR_ETAPA = { identidade: Identidade, escopo: Escopo, arquitetura: Arquitetura, design: Design, dados: Dados, seguranca: Seguranca, fundacao: Fundacao, materializar: Materializar };
 
 const semDuplicar = (lista, etapa) => lista.filter((item) => item !== etapa);
 
@@ -32,6 +34,9 @@ export default function ConteudoWizard({ projeto, blueprint, preset, etapa, aval
   const [assumidas, setAssumidas] = useState(blueprint.payload.assumidas);
   const [erroNome, setErroNome] = useState(null);
   const [erroBloqueio, setErroBloqueio] = useState(null);
+  // A etapa Design não grava uma cópia do documento no blueprint: o Studio é seu dono. Esta
+  // leitura só decide se "avançar" conclui a etapa ou assume o padrão Kora.
+  const design = useQuery({ queryKey: ['design', projeto.id], queryFn: () => obterDesign(projeto.id), enabled: etapa === 'design' });
 
   const etapas = preset.etapas;
   const indice = etapas.indexOf(etapa);
@@ -114,12 +119,13 @@ export default function ConteudoWizard({ projeto, blueprint, preset, etapa, aval
     }
     setErroBloqueio(null);
     const completa = etapaEstaCompleta(etapa, respostas);
+    const usouPadraoDeDesign = etapa === 'design' && design.isSuccess && design.data === null;
     const novasConcluidas = completa ? [...semDuplicar(concluidas, etapa), etapa] : semDuplicar(concluidas, etapa);
     const seguinte = proximaEtapa(etapas, etapa);
     comitar({
       etapaDestino: seguinte ?? etapa,
-      novasConcluidas,
-      novasAssumidas: semDuplicar(assumidas, etapa),
+      novasConcluidas: usouPadraoDeDesign ? semDuplicar(concluidas, etapa) : novasConcluidas,
+      novasAssumidas: usouPadraoDeDesign ? [...semDuplicar(assumidas, etapa), etapa] : semDuplicar(assumidas, etapa),
       rota: seguinte ? undefined : `/projetos/${projeto.id}`,
     });
   }
@@ -154,6 +160,8 @@ export default function ConteudoWizard({ projeto, blueprint, preset, etapa, aval
         total={etapas.length}
         podePular={podePular(etapa)}
         salvando={salvar.isPending}
+        avancarDesabilitado={etapa === 'design' && design.isPending}
+        rotuloAvancar={etapa === 'design' && design.isSuccess && design.data === null ? m.passos.design.usarPadrao : undefined}
         avisos={avisosDoTopo.map((hit) => (
           <AvisosDoCampo key={hit.id} avisos={[hit]} onDecidir={decidirSobre} salvando={decidir.isPending} erro={decidir.isError ? decidir.error?.detalhe?.issues?.[0]?.mensagem : null} />
         ))}
@@ -178,6 +186,7 @@ export default function ConteudoWizard({ projeto, blueprint, preset, etapa, aval
             onDecidirAviso={decidirSobre}
             decidindo={decidir.isPending}
             erroAviso={decidir.isError ? (decidir.error?.detalhe?.issues?.[0]?.mensagem ?? decidir.error?.message) : null}
+            estadoDesign={etapa === 'design' ? design : undefined}
           />
         ) : <EtapaFutura etapa={etapa} />}
       </PassoWizard>

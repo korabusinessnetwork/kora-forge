@@ -13,9 +13,59 @@ import { ErroForge } from '../../lib/erro.js';
 import { formatarIssues } from '../../lib/validar.js';
 import { resolverNoWorkspace, inspecionar } from '../../lib/caminhos.js';
 import { compararTexto } from '../../../shared/ordenar.js';
+import { listarTokens } from '../../../shared/schemas/design.js';
+import { chaveDaProp } from '../../../shared/schemas/catalogo.js';
+import { valorParaJsx } from '../../../shared/jsx.js';
 
 export const PASTA_TEMPLATES_BUILTIN = fileURLToPath(new URL('../../../templates/', import.meta.url));
 const TIMEOUT_PADRAO_MS = 600000;
+
+// O layout é dado do Studio; só estes três templates determinísticos o transformam em arquivos.
+// Nunca compilamos JSX nem executamos fragmento: `renderizar` apenas substitui chaves conhecidas.
+const CSS_DA_PAGINA = `.pagina { max-width: 72rem; margin: 0 auto; padding: var(--espaco-6); font-family: var(--fonte-ui); color: var(--cor-texto); background: var(--cor-fundo); }\n.cabecalho, .secao, .rodape { display: flex; flex-direction: column; gap: var(--espaco-3); padding: var(--espaco-5); }\n.secao { border-top: 1px solid var(--cor-borda); }\n.titulo { margin: 0; }\n.texto, .micro { margin: 0; color: var(--cor-texto-secundario); }\n.botao { width: fit-content; border: 0; border-radius: var(--raio-md); padding: var(--espaco-2) var(--espaco-4); background: var(--cor-acento); color: var(--cor-fundo); }\n.imagem { max-width: 100%; border-radius: var(--raio-md); }\n.cartao { display: flex; flex-direction: column; gap: var(--espaco-3); padding: var(--espaco-4); border: 1px solid var(--cor-borda); border-radius: var(--raio-lg); background: var(--cor-superficie); }\n.campo { display: flex; flex-direction: column; gap: var(--espaco-1); }\n.rotulo { display: flex; flex-direction: column; gap: var(--espaco-1); }\n.entrada { min-height: 2.5rem; border: 1px solid var(--cor-borda); border-radius: var(--raio-sm); background: var(--cor-fundo); color: var(--cor-texto); }\n`;
+
+function renderizarNo(no, catalogo) {
+  const item = catalogo.obter(no.tipo);
+  if (!item) throw erroCampo('design', `O item "${no.tipo}" não existe mais no catálogo.`);
+  const valores = { FILHOS: (no.filhos ?? []).map((filho) => renderizarNo(filho, catalogo)).join('\n') };
+  for (const prop of item.props) valores[chaveDaProp(prop.id)] = valorParaJsx(no.props[prop.id] ?? prop.padrao);
+  return renderizar(item.fragmento, valores, `catalogo/${item.id}/fragmento.jsx`);
+}
+
+function tokensComDesign(conteudo, tokens) {
+  const claros = listarTokens(tokens).filter((token) => !token.escuro);
+  const escuros = listarTokens(tokens).filter((token) => token.escuro);
+  let resultado = conteudo;
+  for (const token of claros) resultado = resultado.replace(new RegExp(`(${token.variavel}:)\\s*[^;]+;`), `$1 ${token.valor};`);
+  const inicioEscuro = resultado.indexOf('@media (prefers-color-scheme: dark)');
+  if (inicioEscuro >= 0) {
+    const antes = resultado.slice(0, inicioEscuro);
+    let depois = resultado.slice(inicioEscuro);
+    for (const token of escuros) depois = depois.replace(new RegExp(`(${token.variavel}:)\\s*[^;]+;`), `$1 ${token.valor};`);
+    resultado = antes + depois;
+  }
+  return resultado;
+}
+
+function arquivosDoDesign(design, catalogo) {
+  // A ordem das rotas é a ordem declarada no documento. Ela já é determinística e é parte do que
+  // a pessoa desenhou; ordenar por id aqui mudaria a navegação sem mudar o Studio.
+  const paginas = design.payload.paginas;
+  const arquivos = paginas.flatMap((pagina) => {
+    const corpo = pagina.regioes.map((regiao) => renderizarNo(regiao, catalogo)).join('\n');
+    return [{ destino: `src/pages/${pagina.id}.jsx`, conteudo: `import estilos from './${pagina.id}.module.css';\n\nexport default function ${pagina.id.replace(/-([a-z])/g, (_, letra) => letra.toUpperCase()).replace(/^./, (letra) => letra.toUpperCase())}() {\n  return <main className={estilos.pagina}>\n${corpo}\n  </main>;\n}\n` }, { destino: `src/pages/${pagina.id}.module.css`, conteudo: CSS_DA_PAGINA }];
+  });
+  const imports = paginas.map((pagina) => {
+    const nome = pagina.id.replace(/-([a-z])/g, (_, letra) => letra.toUpperCase()).replace(/^./, (letra) => letra.toUpperCase());
+    return `import ${nome} from './pages/${pagina.id}.jsx';`;
+  }).join('\n');
+  const rotas = paginas.map((pagina) => {
+    const nome = pagina.id.replace(/-([a-z])/g, (_, letra) => letra.toUpperCase()).replace(/^./, (letra) => letra.toUpperCase());
+    return `      <Route path="${pagina.rota}" element={<${nome} />} />`;
+  }).join('\n');
+  arquivos.push({ destino: 'src/App.jsx', conteudo: `import { BrowserRouter, Routes, Route } from 'react-router-dom';\n${imports}\n\nexport default function App() {\n  return <BrowserRouter><Routes>\n${rotas}\n  </Routes></BrowserRouter>;\n}\n` });
+  return arquivos;
+}
 
 function erroCampo(caminho, mensagem) {
   return new ErroForge('FORGE_VALIDATION', mensagem, { issues: [{ caminho, mensagem }] });
@@ -62,7 +112,7 @@ export function carregarTemplatesBuiltin(pasta = PASTA_TEMPLATES_BUILTIN) {
 
 const tamanhoEm = (texto) => Buffer.byteLength(texto, 'utf8');
 
-export function criarServicoGerador({ regras, templates = carregarTemplatesBuiltin() }) {
+export function criarServicoGerador({ regras, catalogo, templates = carregarTemplatesBuiltin() }) {
   const porId = new Map(templates.map((template) => [template.id, template]));
 
   // Templates do preset mais os que as regras pedem, menos os que elas removem. Hit dispensado
@@ -139,6 +189,15 @@ export function criarServicoGerador({ regras, templates = carregarTemplatesBuilt
           });
         }
         porDestino.set(arquivo.destino, { template: template.id, conteudo: renderizar(arquivo.conteudo, valores, `${template.id}/${arquivo.destino}`) });
+      }
+    }
+
+    if (design) {
+      const tokens = porDestino.get('src/styles/tokens.css');
+      if (tokens) tokens.conteudo = tokensComDesign(tokens.conteudo, design.payload.tokens);
+      for (const arquivo of arquivosDoDesign(design, catalogo)) {
+        if (porDestino.has(arquivo.destino) && arquivo.destino !== 'src/App.jsx') throw new ErroForge('FORGE_CONFLICT', `Design tenta escrever arquivo já usado: ${arquivo.destino}.`);
+        porDestino.set(arquivo.destino, { template: 'studio-design', conteudo: arquivo.conteudo });
       }
     }
 
