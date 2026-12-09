@@ -108,19 +108,25 @@ export function criarServicoMotorIa({
       }
       const saida = fs.openSync(path.join(caminhos.iaHome, 'logs', 'proxy.out'), 'w');
       const config = path.join(caminhos.iaHome, 'config.yaml');
-      processo = criarProcesso(
+      const novoProcesso = criarProcesso(
         caminhos.python,
         ['-m', 'litellm.proxy.proxy_cli', '--config', config, '--port', String(porta), '--host', '127.0.0.1'],
         { cwd: caminhos.iaHome, env, shell: false, windowsHide: true, stdio: ['ignore', saida, saida] },
       );
-      processo.on?.('exit', () => {
+      processo = novoProcesso;
+      // Só o processo atual manda no estado. Sem essa comparação, o evento de saída do
+      // processo antigo (morto no reinício) chegava depois e clobberava o estado do novo,
+      // deixando o painel em "erro" com o proxy no ar e a porta ocupada por um órfão.
+      novoProcesso.on?.('exit', () => {
+        if (processo !== novoProcesso) return;
         if (estado === 'ligado' || estado === 'iniciando') {
           estado = 'erro';
           detalhe = 'O motor parou sozinho. Veja ~/.kora-forge/ia/logs/proxy.out.';
         }
         processo = null;
       });
-      processo.on?.('error', () => {
+      novoProcesso.on?.('error', () => {
+        if (processo !== novoProcesso) return;
         estado = 'erro';
         detalhe = 'Não consegui iniciar o Python do runtime.';
       });

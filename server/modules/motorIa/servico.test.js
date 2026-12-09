@@ -139,6 +139,36 @@ describe('motor de IA, estados', () => {
     s.parar();
     expect(s.estado().estado).toBe('parado');
   });
+
+  it('a saída do processo antigo não derruba o estado do processo novo', async () => {
+    instalarRuntimeFalso(home);
+    cofre.criar('senha-mestre-forte');
+    criarConexaoIa(db, cofre, 'groq', 'gsk_um');
+    const processos = [];
+    const s = criarServicoMotorIa({
+      db,
+      home,
+      cofre,
+      criarProcesso: () => {
+        const p = processoFalso();
+        processos.push(p);
+        return p;
+      },
+      gerarConfig: () => 0,
+      verificarSaude: async () => true,
+      pararProcesso: () => true,
+      esperaMs: 1,
+    });
+    await s.iniciar();
+    expect(s.estado().estado).toBe('ligado');
+    await s.iniciar();
+    expect(s.estado().estado).toBe('ligado');
+    expect(processos).toHaveLength(2);
+    processos[0].emit('exit');
+    expect(s.estado().estado).toBe('ligado');
+    processos[1].emit('exit');
+    expect(s.estado().estado).toBe('erro');
+  });
 });
 
 // Integração de verdade: sobe o LiteLLM com uma chave falsa e confere que ele responde.
