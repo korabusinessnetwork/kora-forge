@@ -262,13 +262,25 @@ describe('o design entra no hash do plano', () => {
     expect(redesenhado.hashBlueprint).not.toBe(comDesign.hashBlueprint);
   });
 
-  it('os arquivos do plano ainda não mudam com o design: exportar é o bloco 6', async () => {
+  it('o design passa a mudar os arquivos do plano: tokens, página e rota', async () => {
     const ctx = novo();
     const projeto = await projetoPronto(ctx, workspace());
     const antes = await gerarPlano(ctx, projeto.id);
     await post(ctx, `/api/projects/${projeto.id}/design`, documento({ tokens: { cor: { acento: '#ff0055' } } }));
     const depois = await gerarPlano(ctx, projeto.id);
-    expect(depois.arquivos.map((a) => [a.caminho, a.conteudo])).toEqual(antes.arquivos.map((a) => [a.caminho, a.conteudo]));
+
+    // Bloco 6 da Fase 2: o documento do Studio vira arquivo. Antes deste bloco o teste aqui era o
+    // contrário (o plano não mudava); agora é o guarda de que a exportação de fato acontece.
+    const novos = depois.arquivos.map((arquivo) => arquivo.caminho).filter((caminho) => !antes.arquivos.some((arquivo) => arquivo.caminho === caminho));
+    expect(novos).toEqual(expect.arrayContaining(['src/pages/inicio.jsx', 'src/pages/inicio.module.css']));
+    expect(depois.arquivos.find((arquivo) => arquivo.caminho === 'src/styles/tokens.css').conteudo).toContain('--cor-acento: #ff0055;');
+    // `src/App.jsx` já vem do preset; com design ele passa a declarar a rota da página desenhada.
+    expect(depois.arquivos.find((arquivo) => arquivo.caminho === 'src/App.jsx').conteudo).toContain('path="/"');
+    expect(depois.arquivos.find((arquivo) => arquivo.caminho === 'src/App.jsx').conteudo).not.toBe(antes.arquivos.find((arquivo) => arquivo.caminho === 'src/App.jsx').conteudo);
+
+    // O mesmo design gera sempre o mesmo arquivo, sem depender de relógio nem de ordem de leitura.
+    const deNovo = await gerarPlano(ctx, projeto.id);
+    expect(deNovo.arquivos.map((a) => [a.caminho, a.conteudo])).toEqual(depois.arquivos.map((a) => [a.caminho, a.conteudo]));
   });
 
   it('aprovar o plano e depois salvar design faz materializar responder FORGE_PLAN_STALE sem escrever nada', async () => {
