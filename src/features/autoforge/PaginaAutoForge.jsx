@@ -1,0 +1,81 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import Botao from '../../components/shared/Botao/Botao.jsx';
+import { mensagens } from '../../mensagens.js';
+import { aprovarRodada, criarRodada, descartarRodada, obterLog, obterRodadas } from '../../services/autoforge.js';
+import estilos from './autoforge.module.css';
+
+const m = mensagens.autoforge;
+
+// AutoForge (ADR-014). O dono cria a rodada, lê o que a IA fez e decide: aprovar mescla na main,
+// descartar joga a worktree fora. Nada acontece sem esses dois cliques.
+export default function PaginaAutoForge() {
+  const cliente = useQueryClient();
+  const [logAberto, setLogAberto] = useState(null);
+  const [aviso, setAviso] = useState(null);
+  const rodadas = useQuery({ queryKey: ['autoforge'], queryFn: obterRodadas, refetchInterval: 4000 });
+  const log = useQuery({ queryKey: ['autoforge', 'log', logAberto], queryFn: () => obterLog(logAberto), enabled: Boolean(logAberto) });
+
+  const atualizar = () => cliente.invalidateQueries({ queryKey: ['autoforge'] });
+  const criar = useMutation({ mutationFn: () => criarRodada(), onSuccess: atualizar });
+  const aprovar = useMutation({ mutationFn: (id) => aprovarRodada(id), onSuccess: () => { setAviso(m.aprovada); atualizar(); } });
+  const descartar = useMutation({ mutationFn: (id) => descartarRodada(id), onSuccess: atualizar });
+  const erro = criar.error ?? aprovar.error ?? descartar.error;
+  const trabalhando = (rodadas.data?.rodadas ?? []).some((rodada) => rodada.status === 'trabalhando');
+
+  return (
+    <section className={estilos.pagina} aria-labelledby="titulo-autoforge">
+      <header className={estilos.cabecalho}>
+        <h1 id="titulo-autoforge">{m.titulo}</h1>
+        <p className={estilos.muted}>{m.subtitulo}</p>
+      </header>
+
+      <div className={estilos.barra}>
+        <Botao onClick={() => criar.mutate()} carregando={criar.isPending} desabilitado={trabalhando}>
+          {criar.isPending ? m.criando : m.nova}
+        </Botao>
+        <p className={estilos.muted}>{m.aviso}</p>
+      </div>
+
+      {aviso ? <p role="status" className={estilos.ok}>{aviso}</p> : null}
+      {erro ? <p role="alert" className={estilos.erro}>{erro.message}</p> : null}
+      {rodadas.isPending ? <p role="status">{mensagens.estados.carregando}</p> : null}
+      {rodadas.isError ? <p role="alert" className={estilos.erro}>{mensagens.estados.erroGenerico}</p> : null}
+      {rodadas.data && rodadas.data.rodadas.length === 0 ? <p className={estilos.muted}>{m.vazio}</p> : null}
+
+      <ul className={estilos.lista}>
+        {(rodadas.data?.rodadas ?? []).map((rodada) => (
+          <li key={rodada.id} className={estilos.cartao}>
+            <div className={estilos.linha}>
+              <strong className={`${estilos.status} ${estilos[rodada.status]}`}>{m.status[rodada.status]}</strong>
+              <span className={estilos.muted}>{new Date(rodada.criadoEm).toLocaleString('pt-BR')}</span>
+            </div>
+            <p className={estilos.muted}>{m.rotulos.branch}: <code>{rodada.branch}</code></p>
+            {rodada.commitResumo ? <p>{m.rotulos.commit}: {rodada.commitResumo}</p> : null}
+            {rodada.erro ? <p className={estilos.erro}>{rodada.erro}</p> : null}
+            {rodada.diffEstatistica ? <pre className={estilos.diff}>{rodada.diffEstatistica}</pre> : null}
+            {rodada.testes || rodada.build ? (
+              <p className={estilos.muted}>{m.rotulos.testes}: {rodada.testes ?? '...'} | {m.rotulos.build}: {rodada.build ?? '...'}</p>
+            ) : null}
+
+            <div className={estilos.acoes}>
+              <Botao variante="secundario" onClick={() => setLogAberto(logAberto === rodada.id ? null : rodada.id)}>
+                {logAberto === rodada.id ? m.fecharLog : m.verLog}
+              </Botao>
+              {rodada.status === 'revisao' ? (
+                <Botao onClick={() => aprovar.mutate(rodada.id)} carregando={aprovar.isPending}>{m.aprovar}</Botao>
+              ) : null}
+              {['revisao', 'falhou', 'interrompida'].includes(rodada.status) ? (
+                <Botao variante="destrutivo" onClick={() => descartar.mutate(rodada.id)} carregando={descartar.isPending}>{m.descartar}</Botao>
+              ) : null}
+            </div>
+
+            {logAberto === rodada.id ? (
+              <pre className={estilos.log}>{log.isPending ? mensagens.estados.carregando : log.data?.texto ?? ''}</pre>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

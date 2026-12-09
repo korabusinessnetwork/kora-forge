@@ -96,6 +96,11 @@ cliente. Os schemas vivem em `shared/schemas/` e são os mesmos no servidor e no
 | GET | `/chat/modelos` · GET/POST `/chat/conversas` · GET/DELETE `/chat/conversas/:id` | conversas do chat no SQLite, filtráveis por `?projeto=` |
 | POST | `/chat/conversas/:id/mensagens` | `{ conteudo, modelo, imagens? }`. Resposta em `text/event-stream` com eventos `{ delta }`, `{ raciocinio }`, `{ fim }` ou `{ erro }`. A chave do motor fica no servidor |
 | POST | `/projects/:id/ia-codigo` | abre o OpenCode na pasta do projeto, numa janela própria (capacidade própria, ADR-010). Ao fechar, roda o aprendiz e o relatório |
+| GET | `/autoforge` | rodadas do AutoForge (ADR-014), mais recentes primeiro |
+| POST | `/autoforge/rodadas` | cria uma worktree `autoforge/<id>` e dispara a IA nela. Recusa se já existe rodada em andamento. Responde a rodada em `trabalhando` |
+| GET | `/autoforge/rodadas/:id/log` | últimas linhas do log da sessão da IA (cortado no começo quando passa do limite) |
+| POST | `/autoforge/rodadas/:id/aprovar` | só em `revisao` com testes e build verdes; mescla na `main` e responde `{ rodada, reiniciar: true }` |
+| POST | `/autoforge/rodadas/:id/descartar` | remove worktree e branch da rodada |
 | GET | `/ideas` / POST `/ideas` | gaveta de ideias |
 | GET | `/events` | log de eventos, com filtro |
 | GET/PATCH | `/settings` | workspace, tema, teto do copiloto |

@@ -212,3 +212,19 @@ CREATE TABLE chat_mensagens (
   criado_em     TEXT NOT NULL
 );
 CREATE INDEX idx_chat_mensagens_conversa ON chat_mensagens(conversa_id, criado_em);
+
+-- AutoForge (ADR-014, migration 20261209_autoforge)
+CREATE TABLE autoforge_rodadas (
+  id            TEXT PRIMARY KEY,
+  branch        TEXT NOT NULL,
+  status        TEXT NOT NULL CHECK (status IN ('trabalhando','revisao','falhou','aprovada','descartada','interrompida')),
+  commit_resumo TEXT,
+  diff_estatistica TEXT,
+  testes        TEXT CHECK (testes IN ('ok','falhou')),
+  build         TEXT CHECK (build IN ('ok','falhou')),
+  erro          TEXT,
+  log_caminho   TEXT NOT NULL,
+  criado_em     TEXT NOT NULL,
+  atualizado_em TEXT NOT NULL
+);
+CREATE INDEX idx_autoforge_criado ON autoforge_rodadas(criado_em DESC);

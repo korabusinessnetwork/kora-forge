@@ -20,6 +20,12 @@ Detalhe da Fase 1 em `mvp.md`, entregue. Detalhe da Fase 2 em `fase2.md`, em and
 | **F** | Fusão com o IA Grátis (ADR-013), oito blocos em `fusao-iagratis.md` | dá para usar IA grátis no chat, no copiloto e na IA de código, com chaves no cofre |
 | **6** | Harness executado pelo Forge e painel de relatórios (ADR-008, proposto) | dá para despachar um build por modelo, acompanhar todos ao mesmo tempo e ver o que falta, a estimativa e o ciclo de aprendizado |
 
+## AutoForge (ADR-014)
+
+Fora das fases, construído sobre a Fase F: a IA melhora o próprio Forge em rodadas isoladas numa
+worktree, com teste e build como porteira e merge só com aprovação do dono. Spec em
+[`autoforge.md`](../../specs/autoforge.md).
+
 ## Fase 2, Studio
 
 Quebrada em sete blocos em `fase2.md`, com critério de aceite da fase e ordem de construção.

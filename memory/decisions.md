@@ -496,3 +496,11 @@ Nenhum perfil recomenda nem escala para `claude-fable-5-1`; o teste do motor blo
 cinco vezes o preço do Sonnet 5 para enriquecer texto curto, dentro de um teto de 5 USD por mês.
 Padrão Kora é Sonnet 5; Haiku 4.5 em nomeação; Opus 5 em esforço baixo só na revisão de
 blueprint de aplicação web e API, onde o erro vai para o disco.
+
+### 2026-12-09, AutoForge isola a rodada e exige aprovação
+A IA que melhora o próprio Forge trabalha numa worktree com branch própria, nunca na main, e o
+merge é um clique do dono. A rodada roda em Full Automático, com o estado em `.full-auto/` fora do
+commit e o loop spec, build e review do projeto, corrigindo até aprovar sem ressalvas. Testes e
+build rodam no servidor, não são aceitos da IA. Motivo: um agente com aprovação automática dentro
+do app em uso pode derrubar o produto; a worktree e a porteira limitam o estrago e mantêm a decisão
+final humana. ADR-014.

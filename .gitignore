@@ -26,6 +26,9 @@ Thumbs.db
 .idea/
 .vscode/
 
+# Estado do Full Automático: local da rodada, nunca commitado
+.full-auto/
+
 # Claude Code, configuração local da máquina
 .claude/settings.local.json
 

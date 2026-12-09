@@ -1,0 +1,347 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { spawn } from 'node:child_process';
+import { ErroForge } from '../../lib/erro.js';
+import { executar as executarPadrao } from '../../lib/processo.js';
+import { prepararAgente } from '../agenteCodigo/servico.js';
+import { caminhosRuntime } from '../motorIa/runtime.js';
+
+// AutoForge (ADR-014). A IA melhora o próprio Forge, mas nunca na main: cada rodada é uma worktree
+// com branch própria, `npm test` e `npm run build` são a porteira, e o merge é um clique do dono.
+// Os segredos do cofre nunca viram argumento nem log. O binário é o OpenCode do runtime, spawn sem
+// shell e cwd preso à worktree (ADR-002, ADR-010).
+const RAIZ = fileURLToPath(new URL('../../../', import.meta.url));
+const LIMITE_LOG = 12_000;
+const TIMEOUT_TESTES_MS = 900_000;
+const TIMEOUT_BUILD_MS = 300_000;
+
+const BRIEF = `Você é o AutoForge, o agente que melhora o próprio Kora Forge. Rode em Full Automático,
+sem perguntar nada ao dono: decida, registre e siga. Trabalhe só nesta pasta, que é uma worktree
+isolada, e faça no máximo uma melhoria por rodada, a de maior ganho real (bug, UX, performance,
+acessibilidade ou uma feature pequena).
+
+Leia CLAUDE.md, memory/ e os docs antes de escolher. Toda tarefa passa pelo loop spec, build e
+review descrito em CLAUDE.md e nos comandos .claude/commands/spec.md, build.md e review.md:
+siga os três. Guarde o estado em .full-auto/ (ESTADO, TAREFAS, DECISOES e LOG), como manda o Full
+Automático, e responda você mesmo o que o dono responderia. Não instale hooks de continuidade.
+
+Escreva a spec em specs/<slug>.md, construa o menor diff completo, audite item a item do critério
+de aceite e corrija até aprovar sem ressalvas. Escreva ou ajuste um teste que cubra a mudança e
+rode npm test e npm run build até passar. Em texto em português, sem travessão, use vírgula.
+
+Não mexa em .env, .env.local, ~/.kora-forge, dist ou node_modules, e não commite .full-auto/.
+Não rode git push, não faça merge e não altere versões do package.json.
+Faça um único commit em português com prefixo convencional (feat, fix, refactor, test ou docs).
+No fim, responda em três linhas: o que mudou, por quê e como você verificou.`;
+
+function erroCampo(caminho, mensagem) {
+  return new ErroForge('FORGE_VALIDATION', mensagem, { issues: [{ caminho, mensagem }] });
+}
+
+// Caminho com barra normal: a allowlist de argumento do processo recusa barra invertida.
+const barra = (caminho) => String(caminho).replace(/\\/g, '/');
+
+export function iniciarAgentePadrao({ opencode, cwd, env, arquivoLog }) {
+  return new Promise((resolver) => {
+    let fd;
+    try {
+      fd = fs.openSync(arquivoLog, 'w');
+    } catch {
+      resolver({ codigo: null });
+      return;
+    }
+    let processo;
+    try {
+      processo = spawn(opencode, ['run', '--auto', '--format', 'json', BRIEF], {
+        cwd, env, shell: false, stdio: ['ignore', fd, fd], windowsHide: true,
+      });
+    } catch {
+      fs.closeSync(fd);
+      resolver({ codigo: null });
+      return;
+    }
+    let respondido = false;
+    const responder = (codigo) => {
+      if (respondido) return;
+      respondido = true;
+      try { fs.closeSync(fd); } catch { /* já fechado pelo filho */ }
+      resolver({ codigo });
+    };
+    processo.on('error', () => responder(null));
+    processo.on('exit', (codigo) => responder(codigo));
+  });
+}
+
+export function criarServicoAutoForge({
+  db,
+  home,
+  vault = null,
+  acessoIa = () => null,
+  executarCmd = executarPadrao,
+  iniciarAgente = null,
+  prepararAmbiente = null,
+  registrarEvento = () => true,
+}) {
+  const stmts = {
+    inserir: db.prepare(`
+      INSERT INTO autoforge_rodadas (id, branch, status, commit_resumo, diff_estatistica, testes, build, erro, log_caminho, criado_em, atualizado_em)
+      VALUES (@id, @branch, 'trabalhando', NULL, NULL, NULL, NULL, NULL, @logCaminho, @agora, @agora)
+    `),
+    listar: db.prepare('SELECT * FROM autoforge_rodadas ORDER BY criado_em DESC LIMIT 30'),
+    obter: db.prepare('SELECT * FROM autoforge_rodadas WHERE id = ?'),
+    contarTrabalhando: db.prepare("SELECT COUNT(*) AS n FROM autoforge_rodadas WHERE status = 'trabalhando'"),
+    atualizar: db.prepare(`
+      UPDATE autoforge_rodadas SET
+        status = @status,
+        commit_resumo = COALESCE(@commitResumo, commit_resumo),
+        diff_estatistica = COALESCE(@diffEstatistica, diff_estatistica),
+        testes = COALESCE(@testes, testes),
+        build = COALESCE(@build, build),
+        erro = @erro,
+        atualizado_em = @agora
+      WHERE id = @id
+    `),
+    interromper: db.prepare("UPDATE autoforge_rodadas SET status = 'interrompida', erro = ?, atualizado_em = ? WHERE status = 'trabalhando'"),
+  };
+
+  // Rodada que ficou "trabalhando" quando o Forge caiu não tem processo dono. Marcar é mais honesto
+  // do que deixar a tela girando para sempre.
+  stmts.interromper.run('O Forge reiniciou no meio da rodada.', new Date().toISOString());
+
+  const pastaBase = path.join(home, 'autoforge');
+  const paraDto = (linha) => linha && ({
+    id: linha.id,
+    branch: linha.branch,
+    status: linha.status,
+    commitResumo: linha.commit_resumo,
+    diffEstatistica: linha.diff_estatistica,
+    testes: linha.testes,
+    build: linha.build,
+    erro: linha.erro,
+    criadoEm: linha.criado_em,
+    atualizadoEm: linha.atualizado_em,
+  });
+
+  const caminhoDaWorktree = (id) => path.join(pastaBase, id);
+  const caminhoDoLog = (id) => path.join(pastaBase, `${id}.log`);
+
+  function atualizar(id, campos) {
+    stmts.atualizar.run({
+      id,
+      status: campos.status,
+      commitResumo: campos.commitResumo ?? null,
+      diffEstatistica: campos.diffEstatistica ?? null,
+      testes: campos.testes ?? null,
+      build: campos.build ?? null,
+      erro: campos.erro ?? null,
+      agora: new Date().toISOString(),
+    });
+    return paraDto(stmts.obter.get(id));
+  }
+
+  async function rodar({ cmd, args, cwd, timeoutMs }) {
+    const linhas = [];
+    const { terminou } = executarCmd({
+      cmd, args, cwd, timeoutMs,
+      onLinha: (fluxo, linha) => linhas.push(linha),
+    });
+    const resultado = await terminou;
+    return { ...resultado, saida: linhas.join('\n').trim() };
+  }
+
+  const git = (args, timeoutMs = 120_000) => rodar({ cmd: 'git', args: ['-C', barra(RAIZ), ...args], cwd: RAIZ, timeoutMs });
+
+  function ambiente(acesso, caminhos) {
+    const dados = path.join(caminhos.iaHome, 'data');
+    return {
+      ...process.env,
+      LITELLM_MASTER_KEY: acesso.chave,
+      OPENCODE_CONFIG_DIR: path.join(caminhos.iaHome, 'agente'),
+      OPENCODE_CONFIG: path.join(caminhos.iaHome, 'agente', 'opencode.json'),
+      OPENCODE_DISABLE_CLAUDE_CODE: '1',
+      XDG_DATA_HOME: path.join(dados, 'share'),
+      XDG_CONFIG_HOME: path.join(dados, 'config'),
+      XDG_CACHE_HOME: path.join(dados, 'cache'),
+      XDG_STATE_HOME: path.join(dados, 'state'),
+      FORGE_HOME: home,
+      IA_HOME: caminhos.iaHome,
+      IA_RUNTIME: caminhos.runtime,
+      IA_PROXY_URL: acesso.url,
+      IA_PROJETO: 'Kora Forge (AutoForge)',
+      PYTHONIOENCODING: 'utf-8',
+      PATH: [path.dirname(caminhos.opencode), path.dirname(caminhos.python), process.env.PATH ?? ''].join(path.delimiter),
+    };
+  }
+
+  async function processar(rodada, acesso, worktree) {
+    try {
+      const caminhos = caminhosRuntime(home);
+      const agente = iniciarAgente ?? iniciarAgentePadrao;
+      const { codigo } = await agente({
+        opencode: caminhos.opencode,
+        cwd: worktree,
+        env: ambiente(acesso, caminhos),
+        arquivoLog: caminhoDoLog(rodada.id),
+      });
+      if (codigo !== 0) {
+        registrarEvento('autoforge.falhou', null, null);
+        return atualizar(rodada.id, { status: 'falhou', erro: 'A IA não terminou a rodada. Veja o log.' });
+      }
+
+      const testes = await rodar({ cmd: 'npm', args: ['test'], cwd: worktree, timeoutMs: TIMEOUT_TESTES_MS });
+      if (testes.estado !== 'sucesso') {
+        registrarEvento('autoforge.falhou', null, null);
+        return atualizar(rodada.id, { status: 'falhou', testes: 'falhou', erro: 'Os testes falharam nesta rodada. Veja o log.' });
+      }
+      const build = await rodar({ cmd: 'npm', args: ['run', 'build'], cwd: worktree, timeoutMs: TIMEOUT_BUILD_MS });
+      if (build.estado !== 'sucesso') {
+        registrarEvento('autoforge.falhou', null, null);
+        return atualizar(rodada.id, { status: 'falhou', testes: 'ok', build: 'falhou', erro: 'O build falhou nesta rodada. Veja o log.' });
+      }
+
+      const commits = await git(['rev-list', '--count', `main..${rodada.branch}`]);
+      if (commits.saida === '0') {
+        registrarEvento('autoforge.falhou', null, null);
+        return atualizar(rodada.id, { status: 'falhou', testes: 'ok', build: 'ok', erro: 'A IA não commitou nenhuma mudança.' });
+      }
+      const resumo = await git(['log', '-1', '--pretty=%s', rodada.branch]);
+      const diff = await git(['diff', '--stat', `main...${rodada.branch}`]);
+      registrarEvento('autoforge.concluido', null, null);
+      return atualizar(rodada.id, {
+        status: 'revisao',
+        testes: 'ok',
+        build: 'ok',
+        commitResumo: resumo.saida || null,
+        diffEstatistica: diff.saida || null,
+      });
+    } catch (erro) {
+      return atualizar(rodada.id, { status: 'falhou', erro: erro?.message ?? 'Erro inesperado no AutoForge.' });
+    }
+  }
+
+  // Dois cliques rápidos chegam antes da linha existir no banco; a trava em memória cobre essa
+  // janela, e a contagem no banco cobre o resto da rodada.
+  let criando = false;
+
+  async function criar() {
+    if (criando) throw new ErroForge('FORGE_CONFLICT', 'Já existe uma rodada em andamento. Espere ela terminar.');
+    criando = true;
+    try {
+      return await criarInterno();
+    } finally {
+      criando = false;
+    }
+  }
+
+  async function criarInterno() {
+    if (stmts.contarTrabalhando.get().n > 0) {
+      throw new ErroForge('FORGE_CONFLICT', 'Já existe uma rodada em andamento. Espere ela terminar.');
+    }
+    if (!fs.existsSync(path.join(RAIZ, '.git'))) {
+      throw erroCampo('raiz', 'Esta cópia do Forge não é um repositório git, então o AutoForge não pode isolar a rodada.');
+    }
+    const acesso = acessoIa();
+    if (!acesso) throw new ErroForge('FORGE_IA_INDISPONIVEL');
+    const caminhos = caminhosRuntime(home);
+    // Prepara o OpenCode do runtime a cada rodada. Separado para o teste não copiar arquivos reais.
+    const preparar = prepararAmbiente ?? ((c, a) => {
+      if (!fs.existsSync(c.opencode)) {
+        throw new ErroForge('FORGE_TOOL_MISSING', 'O OpenCode não está instalado. Rode "npm run ia:instalar".', { ferramentas: [{ nome: 'opencode', versao: null }] });
+      }
+      prepararAgente(c, vault, a.url);
+    });
+    preparar(caminhos, acesso);
+
+    const id = randomUUID().slice(0, 12);
+    const branch = `autoforge/${id}`;
+    const worktree = caminhoDaWorktree(id);
+    fs.mkdirSync(pastaBase, { recursive: true });
+
+    const criada = await git(['worktree', 'add', '-b', branch, barra(worktree)]);
+    if (criada.estado !== 'sucesso') {
+      throw new ErroForge('FORGE_RUN_FAILED', 'Não consegui criar a worktree da rodada.', { saida: criada.saida });
+    }
+    // Worktree nova não tem node_modules. Um junction no Windows dá as dependências instaladas sem
+    // copiar gigabytes e sem tocar no original.
+    const nodeModules = path.join(RAIZ, 'node_modules');
+    if (fs.existsSync(nodeModules)) {
+      try { fs.symlinkSync(nodeModules, path.join(worktree, 'node_modules'), 'junction'); } catch { /* sem deps, os gates explicam */ }
+    }
+
+    const agora = new Date().toISOString();
+    stmts.inserir.run({ id, branch, logCaminho: caminhoDoLog(id), agora });
+    const rodada = paraDto(stmts.obter.get(id));
+    registrarEvento('autoforge.iniciado', null, null);
+    const execucao = processar(rodada, acesso, worktree);
+    // O chamador (rota) não espera a rodada. Sem este catch, uma falha no meio viraria rejeição
+    // não tratada; o estado da rodada já é gravado dentro de processar.
+    execucao.catch(() => {});
+    return { rodada, execucao };
+  }
+
+  function obterOuFalhar(id) {
+    const rodada = paraDto(stmts.obter.get(id));
+    if (!rodada) throw new ErroForge('FORGE_NOT_FOUND', 'Rodada do AutoForge não encontrada.');
+    return rodada;
+  }
+
+  async function limpar(id, branch) {
+    await git(['worktree', 'remove', '--force', barra(caminhoDaWorktree(id))]);
+    await git(['branch', '-D', branch]);
+  }
+
+  async function aprovar(id) {
+    const rodada = obterOuFalhar(id);
+    if (rodada.status !== 'revisao') throw new ErroForge('FORGE_CONFLICT', 'Esta rodada não está aguardando revisão.');
+    if (rodada.testes !== 'ok' || rodada.build !== 'ok') throw new ErroForge('FORGE_CONFLICT', 'Testes e build precisam estar verdes para aprovar.');
+
+    const ff = await git(['merge', '--ff-only', rodada.branch]);
+    if (ff.estado !== 'sucesso') {
+      const noFf = await git(['merge', '--no-ff', '-m', `autoforge/${id}`, rodada.branch]);
+      if (noFf.estado !== 'sucesso') {
+        throw new ErroForge('FORGE_RUN_FAILED', 'O merge falhou. O worktree continua lá para você revisar.', { saida: noFf.saida });
+      }
+    }
+    // Depois do merge a worktree não serve mais. Se a limpeza falhar, o merge já aconteceu e o dono
+    // não perde nada; a rodada fica aprovada do mesmo jeito.
+    await limpar(id, rodada.branch);
+    const atualizada = atualizar(id, { status: 'aprovada' });
+    registrarEvento('autoforge.aprovado', null, null);
+    return { rodada: atualizada, reiniciar: true };
+  }
+
+  async function descartar(id) {
+    const rodada = obterOuFalhar(id);
+    if (rodada.status === 'trabalhando') throw new ErroForge('FORGE_CONFLICT', 'Espere a rodada terminar antes de descartar.');
+    await limpar(id, rodada.branch);
+    const atualizada = atualizar(id, { status: 'descartada' });
+    registrarEvento('autoforge.descartado', null, null);
+    return atualizada;
+  }
+
+  function log(id) {
+    const rodada = obterOuFalhar(id);
+    const arquivo = caminhoDoLog(rodada.id);
+    if (!fs.existsSync(arquivo)) return { texto: 'A IA ainda não escreveu nada.' };
+    const tamanho = fs.statSync(arquivo).size;
+    if (tamanho <= LIMITE_LOG) return { texto: fs.readFileSync(arquivo, 'utf8') };
+    const fd = fs.openSync(arquivo, 'r');
+    try {
+      const buffer = Buffer.alloc(LIMITE_LOG);
+      fs.readSync(fd, buffer, 0, LIMITE_LOG, tamanho - LIMITE_LOG);
+      return { texto: `[...começo do log cortado...]\n${buffer.toString('utf8')}` };
+    } finally {
+      fs.closeSync(fd);
+    }
+  }
+
+  return {
+    criar,
+    listar: () => ({ rodadas: stmts.listar.all().map(paraDto) }),
+    aprovar,
+    descartar,
+    log,
+  };
+}

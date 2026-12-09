@@ -19,7 +19,8 @@ descartada e consequência de longo prazo mora aqui.
 | [010](adr-010-capacidades-proprias-do-forge.md) | Capacidades próprias do Forge, fora da whitelist de preset | Proposto | 2026-09-08 |
 | [011](adr-011-motor-de-design-externo.md) | Motor de design externo, o caso do Open Design, **não integrar** | Aceito | 2026-09-10 |
 | [012](adr-012-serializacao-de-layout.md) | Serialização de layout do Studio | Supersedido por ADR-009 | 2026-09-09 |
-| [013](adr-013-fusao-com-ia-gratis.md) | Fusão com o IA Grátis: motor de IA local, gratuito e com fila de provedores | Proposto | 2026-12-05 |
+| [013](adr-013-fusao-com-ia-gratis.md) | Fusão com o IA Grátis: motor de IA local, gratuito e com fila de provedores | Aceito | 2026-12-05 |
+| [014](adr-014-autoforge.md) | AutoForge: a IA melhora o próprio Forge, numa worktree e com aprovação | Aceito | 2026-12-09 |
 
 > **Sobre a numeração do 010 ao 012.** O projeto seguiu por um tempo em duas linhas de trabalho
 > paralelas, e as duas escreveram ADR ao mesmo tempo. Na reconciliação, o ADR-009 desta linha,

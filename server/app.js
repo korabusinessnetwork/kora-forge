@@ -44,6 +44,8 @@ import { criarServicoCopiloto } from './modules/copiloto/servico.js';
 import rotasCopiloto from './modules/copiloto/rotas.js';
 import { criarServicoAgenteCodigo } from './modules/agenteCodigo/servico.js';
 import rotasAgenteCodigo from './modules/agenteCodigo/rotas.js';
+import { criarServicoAutoForge } from './modules/autoforge/servico.js';
+import rotasAutoForge from './modules/autoforge/rotas.js';
 
 // Nunca logar segredo (C6): o token e headers de autorização saem redigidos.
 const CAMINHOS_REDIGIDOS = ['req.headers["x-forge-token"]', 'req.headers.authorization', 'req.headers.cookie'];
@@ -112,7 +114,17 @@ export function construirApp({ db, tokenSessao, config, versao, logger = false, 
   const agenteCodigo = criarServicoAgenteCodigo({ home: config.home, acessoIa: config.agenteCodigo?.acessoIa ?? (() => motorIa.acessoInterno()), vault: config.iaVault ?? null, registrarEvento, ...(config.agenteCodigo?.plataforma ? { plataforma: config.agenteCodigo.plataforma } : {}), ...(config.agenteCodigo?.spawnImpl ? { spawnImpl: config.agenteCodigo.spawnImpl } : {}) });
   const relatorioIa = criarServicoRelatorioIa({ caminhos: caminhosRuntime(config.home), acessoIa: () => motorIa.acessoInterno(), vault: config.iaVault ?? null, ...(config.relatorioIa ?? {}) });
   const chavesIa = criarServicoChavesIa({ db, cofre, motorIa, iaHome: caminhosRuntime(config.home).iaHome, fetchFn: config.fetchIa ?? fetch, registrarEvento });
-  app.decorate('servicos', { settings, presets, projetos, regras, catalogo, design, gerador, runner, transmissor, registrarEvento, ideias, eficiencia, cofre, motorIa, chavesIa, chat, copiloto, agenteCodigo, relatorioIa });
+  const autoforge = criarServicoAutoForge({
+    db,
+    home: config.home,
+    vault: config.iaVault ?? null,
+    acessoIa: config.autoforge?.acessoIa ?? (() => motorIa.acessoInterno()),
+    ...(config.autoforge?.executarCmd ? { executarCmd: config.autoforge.executarCmd } : {}),
+    ...(config.autoforge?.iniciarAgente ? { iniciarAgente: config.autoforge.iniciarAgente } : {}),
+    ...(config.autoforge?.prepararAmbiente ? { prepararAmbiente: config.autoforge.prepararAmbiente } : {}),
+    registrarEvento,
+  });
+  app.decorate('servicos', { settings, presets, projetos, regras, catalogo, design, gerador, runner, transmissor, registrarEvento, ideias, eficiencia, cofre, motorIa, chavesIa, chat, copiloto, agenteCodigo, relatorioIa, autoforge });
   app.addHook('onClose', async () => {
     runner.encerrarTudo();
     motorIa.parar({ silencioso: true });
@@ -157,6 +169,7 @@ export function construirApp({ db, tokenSessao, config, versao, logger = false, 
     instancia.register(rotasChat, { chat });
     instancia.register(rotasCopiloto, { copiloto });
     instancia.register(rotasAgenteCodigo, { agenteCodigo, projetos, settings });
+    instancia.register(rotasAutoForge, { autoforge });
     instancia.register(rotasSettings, { settings });
     instancia.register(rotasPresets, { presets });
     instancia.register(rotasProjetos, { projetos, presets, regras, settings });
