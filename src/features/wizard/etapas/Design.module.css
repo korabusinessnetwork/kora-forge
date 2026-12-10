@@ -39,3 +39,86 @@
 .sucesso {
   color: var(--forge-success);
 }
+
+/* Preview visual do design na etapa Design */
+.preview {
+  width: 100%;
+  max-width: 480px;
+  background: var(--preview-cor-superficie);
+  color: var(--preview-cor-texto);
+  border: 1px solid var(--preview-cor-borda, var(--forge-border));
+  border-radius: var(--preview-raio-md);
+  box-shadow: var(--preview-sombra-2);
+  padding: var(--preview-espaco-4);
+  font-family: var(--preview-fonte-ui);
+}
+
+.previewCabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--preview-espaco-3);
+}
+
+.previewTitulo {
+  margin: 0;
+  font-size: var(--forge-text-lg);
+  line-height: var(--forge-leading-lg);
+  font-weight: 600;
+  color: var(--forge-text);
+}
+
+.previewReset {
+  padding: var(--forge-space-1) var(--forge-space-3);
+  font-size: var(--forge-text-xs);
+  line-height: var(--forge-leading-xs);
+  color: var(--forge-text-muted);
+  background: transparent;
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-sm);
+  cursor: pointer;
+  transition: border-color var(--forge-motion-rapido), color var(--forge-motion-rapido);
+}
+
+.previewReset:hover {
+  border-color: var(--forge-text-muted);
+  color: var(--forge-text);
+}
+
+.previewAmostra {
+  display: flex;
+  flex-direction: column;
+  gap: var(--preview-espaco-3);
+}
+
+.previewCores {
+  display: flex;
+  gap: var(--forge-space-2);
+}
+
+.previewCor {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--forge-radius-sm);
+  border: 1px solid var(--forge-border);
+  flex-shrink: 0;
+  transition: transform var(--forge-motion-rapido);
+}
+
+.previewCor:hover {
+  transform: scale(1.1);
+}
+
+.previewTexto {
+  margin: 0;
+  font-size: var(--preview-texto-md);
+  line-height: var(--preview-altura-md);
+  color: var(--preview-cor-texto);
+}
+
+.previewInfo {
+  margin: 0;
+  font-size: var(--forge-text-xs);
+  line-height: var(--forge-leading-xs);
+  color: var(--preview-cor-texto-secundario);
+}
