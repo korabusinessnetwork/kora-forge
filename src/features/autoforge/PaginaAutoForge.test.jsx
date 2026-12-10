@@ -73,7 +73,7 @@ describe('PaginaAutoForge', () => {
     fireEvent.click(await screen.findByRole('button', { name: m.carta.abrir }));
     const carta = await screen.findByRole('region', { name: m.carta.oQueFoi });
     expect(within(carta).getByText(/clareia o botao/)).toBeTruthy();
-    expect(within(carta).getByText('linha do log')).toBeTruthy();
+    expect(within(carta).getByText(/src\/App.jsx/)).toBeTruthy();
   });
 
   it('aprovar pede confirmação do servidor e avisa que precisa reiniciar', async () => {

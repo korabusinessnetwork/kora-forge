@@ -328,6 +328,23 @@
   white-space: pre-wrap;
 }
 
+.cartaDiff {
+  margin: 0;
+  padding: var(--forge-space-3);
+  overflow-x: auto;
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-sm);
+  background: var(--forge-bg);
+  color: var(--forge-text-muted);
+  font-family: var(--forge-font-mono);
+  font-size: var(--forge-text-xs);
+}
+
+/* Escritório vazio: os bonequinhos continuam no lugar, só apagados, sem animação. */
+.sala:not(.ativo) .boneco {
+  opacity: 0.35;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .boneco,
   .ativo .monitor {
