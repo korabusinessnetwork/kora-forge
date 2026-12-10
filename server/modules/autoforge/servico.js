@@ -34,15 +34,11 @@ rode npm test e npm run build até passar. Em texto em português, sem travessã
 Não mexa em .env, .env.local, ~/.kora-forge, dist ou node_modules, e não commite .full-auto/.
 Não rode git push, não faça merge e não altere versões do package.json.
 Faça um único commit em português com prefixo convencional (feat, fix, refactor, test ou docs).
-No fim, responda em três linhas: o que mudou, por quê e como você verificou. Depois dessa resposta,
-sem nada depois, escreva um parágrafo de 2 a 4 frases em português simples, começando com uma linha
-exatamente assim:
-
-RESUMO PARA O DONO:
-
-Esse parágrafo é o que o dono lê primeiro: diga o que mudou na tela ou no uso, como era antes e o
-que fica melhor para quem usa. Sem nome de arquivo, sem termo técnico, sem jargão. Por exemplo:
-"a tela de login ficou mais intuitiva, os campos agora explicam o que esperam".`;
+No fim, responda em três linhas: o que mudou, por quê e como você verificou. Escreva também o
+arquivo .full-auto/RESUMO-DO-DONO.md, com 2 a 4 frases em português simples: é o texto que o dono
+lê primeiro. Diga o que mudou na tela ou no uso, como era antes e o que fica melhor para quem usa.
+Sem nome de arquivo, sem termo técnico, sem jargão. Por exemplo: "a tela de login ficou mais
+intuitiva, os campos agora explicam o que esperam". Esse arquivo não entra no commit.`;
 
 function erroCampo(caminho, mensagem) {
   return new ErroForge('FORGE_VALIDATION', mensagem, { issues: [{ caminho, mensagem }] });
@@ -54,32 +50,30 @@ const barra = (caminho) => String(caminho).replace(/\\/g, '/');
 // O OpenCode em modo json escreve um evento por linha. Para o dono acompanhar a rodada isso vira
 // texto curto e legível: o que a IA pensou, qual ferramenta usou e em quê. O arquivo cru continua
 // no disco para depurar. Evento desconhecido some, para não poluir a tela.
-// O recado em palavras simples fica no fim da resposta da IA, marcado. Só evento de texto da IA
-// conta: o código que ela lê também cai no log, e não pode virar a carta do dono.
-const MARCADOR_RESUMO = 'RESUMO PARA O DONO:';
+// O recado em palavras simples a IA deixa num arquivo da worktree (que o git ignora) e o servidor
+// copia para o log: pedir no texto da resposta se perde no meio dos outros formatos que ela segue.
+const MARCADOR_RESUMO = '== o que mudou, em palavras simples ==';
 
-export function extrairResumo(bruto) {
-  const daIa = String(bruto)
-    .split('\n')
-    .flatMap((linha) => {
-      const limpa = linha.trim();
-      if (!limpa.startsWith('{')) return [];
-      try {
-        const evento = JSON.parse(limpa);
-        return evento.type === 'text' ? [evento.part?.text ?? ''] : [];
-      } catch {
-        return [];
-      }
-    })
-    .join('\n\n');
-  const inicio = daIa.lastIndexOf(MARCADOR_RESUMO);
+export function extrairResumo(texto = '') {
+  const linhas = String(texto).split('\n');
+  const inicio = linhas.findLastIndex((linha) => linha.trim() === MARCADOR_RESUMO);
   if (inicio === -1) return null;
-  const paragrafo = daIa
-    .slice(inicio + MARCADOR_RESUMO.length)
-    .split(/\n\s*\n/)
-    .map((pedaco) => pedaco.trim())
-    .find(Boolean);
-  return paragrafo ? paragrafo.replace(/\s+/g, ' ') : null;
+  const bloco = [];
+  for (const linha of linhas.slice(inicio + 1)) {
+    if (linha.startsWith('== ')) break;
+    bloco.push(linha);
+  }
+  const resumo = bloco.join('\n').trim().replace(/\s+/g, ' ');
+  return resumo || null;
+}
+
+export function lerResumoDaWorktree(worktree) {
+  try {
+    const bruto = fs.readFileSync(path.join(worktree, '.full-auto', 'RESUMO-DO-DONO.md'), 'utf8');
+    return bruto.trim().replace(/\s+/g, ' ').slice(0, 1200) || null;
+  } catch {
+    return null;
+  }
 }
 
 // Quando a IA morre no meio (rede, provedor), a mensagem crua dela é mais útil que "não terminou".
@@ -304,6 +298,11 @@ export function criarServicoAutoForge({
         });
       }
 
+      // O resumo em palavras simples entra no log antes dos portões, para a carta poder lê-lo
+      // mesmo quando a saída do npm test empurra tudo para longe do fim do arquivo.
+      const recado = lerResumoDaWorktree(worktree);
+      if (recado) anotar(`${MARCADOR_RESUMO}\n${recado}`);
+
       anotar('\n== npm test ==');
       const testes = await rodar({ cmd: 'npm', args: ['test'], cwd: worktree, timeoutMs: TIMEOUT_TESTES_MS, aoLinha: anotar });
       if (testes.estado !== 'sucesso') {
@@ -450,12 +449,13 @@ export function criarServicoAutoForge({
     const rodada = obterOuFalhar(id);
     const arquivo = caminhoDoLog(rodada.id);
     if (!fs.existsSync(arquivo)) return { texto: 'A IA ainda não escreveu nada.', resumo: null };
-    // A cauda serve ao texto ao vivo, mas o resumo fica antes dos portões e a saída do npm test
-    // empurra ele para fora da janela. Depois que a rodada fecha, o arquivo inteiro é lido.
-    const resumo = rodada.status === 'trabalhando' ? null : extrairResumo(fs.readFileSync(arquivo, 'utf8'));
     const tamanho = fs.statSync(arquivo).size;
+    // A cauda serve ao texto ao vivo. O resumo fica antes dos portões, e a saída do npm test o
+    // empurra para fora da janela: quando a rodada fecha, o arquivo inteiro é lido para achá-lo.
+    const inteiro = rodada.status === 'trabalhando' ? null : fs.readFileSync(arquivo, 'utf8');
+    const resumo = inteiro ? extrairResumo(formatarLog(inteiro)) : null;
     if (tamanho <= LIMITE_LOG) {
-      return { texto: formatarLog(fs.readFileSync(arquivo, 'utf8')), resumo };
+      return { texto: formatarLog(inteiro ?? fs.readFileSync(arquivo, 'utf8')), resumo };
     }
     const fd = fs.openSync(arquivo, 'r');
     try {

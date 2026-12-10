@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';
+import path from 'node:path';
 import { criarAppDeTeste } from '../../testes/apoio.js';
 import { formatarLog, extrairResumo, ultimoErroDaIa } from './servico.js';
 
@@ -91,25 +92,18 @@ describe('autoforge', () => {
     expect(texto).not.toContain('"type"');
   });
 
-  it('o resumo da carta sai só do que a IA escreveu, não do código que ela leu', () => {
-    const cru = [
-      JSON.stringify({ type: 'tool_use', part: { tool: 'read', state: { input: { filePath: 'servico.js' } } } }),
-      'RESUMO PARA O DONO:',
-      'Esse parágrafo é o que o dono lê primeiro: diga o que mudou na tela ou no uso.',
-      JSON.stringify({
-        type: 'text',
-        part: {
-          text: 'Fiz a mudança.\n\nRESUMO PARA O DONO:\n\nA tela de login ficou mais intuitiva,\nos campos agora explicam o que esperam.',
-        },
-      }),
+  it('o resumo sai do bloco que o servidor escreve no log, não do texto da IA', () => {
+    const texto = [
+      'bash: npm test',
+      'o dono clicou e viu o código com RESUMO PARA O DONO: dentro',
+      '== o que mudou, em palavras simples ==',
+      'A tela de login ficou mais intuitiva,',
+      'os campos agora explicam o que esperam.',
       '== npm test ==',
+      'Test Files  1 passed',
     ].join('\n');
-    expect(extrairResumo(cru)).toBe('A tela de login ficou mais intuitiva, os campos agora explicam o que esperam.');
-  });
-
-  it('sem o bloco marcado, o resumo é nulo', () => {
-    expect(extrairResumo('')).toBeNull();
-    expect(extrairResumo(JSON.stringify({ type: 'text', part: { text: 'terminei' } }))).toBeNull();
+    expect(extrairResumo(texto)).toBe('A tela de login ficou mais intuitiva, os campos agora explicam o que esperam.');
+    expect(extrairResumo('bash: npm test')).toBeNull();
   });
 
   it('quando a IA morre, o motivo dela vira a mensagem da rodada', () => {
@@ -128,12 +122,13 @@ describe('autoforge', () => {
   it('o resumo sai mesmo quando a saída dos testes empurra o texto para fora da cauda', async () => {
     let arquivoLog;
     novo({
-      iniciarAgente: async ({ arquivoLog: caminho }) => {
+      iniciarAgente: async ({ cwd, arquivoLog: caminho }) => {
         arquivoLog = caminho;
-        fs.writeFileSync(caminho, `${JSON.stringify({
-          type: 'text',
-          part: { text: 'Feito.\n\nRESUMO PARA O DONO:\n\nA tela de login ficou mais intuitiva.' },
-        })}\n`);
+        fs.mkdirSync(path.join(cwd, '.full-auto'), { recursive: true });
+        fs.writeFileSync(
+          path.join(cwd, '.full-auto', 'RESUMO-DO-DONO.md'),
+          'A tela de login ficou mais intuitiva.\n',
+        );
         return { codigo: 0 };
       },
     });
