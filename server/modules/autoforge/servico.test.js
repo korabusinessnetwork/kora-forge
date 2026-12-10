@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { criarAppDeTeste } from '../../testes/apoio.js';
-import { formatarLog } from './servico.js';
+import { formatarLog, extrairResumo, ultimoErroDaIa } from './servico.js';
 
 let ctx;
 afterEach(async () => {
@@ -88,6 +88,40 @@ describe('autoforge', () => {
     expect(texto).toContain('mudei o botão principal');
     expect(texto).toContain('== npm test ==');
     expect(texto).not.toContain('"type"');
+  });
+
+  it('o resumo da carta sai só do que a IA escreveu, não do código que ela leu', () => {
+    const cru = [
+      JSON.stringify({ type: 'tool_use', part: { tool: 'read', state: { input: { filePath: 'servico.js' } } } }),
+      'RESUMO PARA O DONO:',
+      'Esse parágrafo é o que o dono lê primeiro: diga o que mudou na tela ou no uso.',
+      JSON.stringify({
+        type: 'text',
+        part: {
+          text: 'Fiz a mudança.\n\nRESUMO PARA O DONO:\n\nA tela de login ficou mais intuitiva,\nos campos agora explicam o que esperam.',
+        },
+      }),
+      '== npm test ==',
+    ].join('\n');
+    expect(extrairResumo(cru)).toBe('A tela de login ficou mais intuitiva, os campos agora explicam o que esperam.');
+  });
+
+  it('sem o bloco marcado, o resumo é nulo', () => {
+    expect(extrairResumo('')).toBeNull();
+    expect(extrairResumo(JSON.stringify({ type: 'text', part: { text: 'terminei' } }))).toBeNull();
+  });
+
+  it('quando a IA morre, o motivo dela vira a mensagem da rodada', () => {
+    const cru = [
+      JSON.stringify({ type: 'step_finish', part: { reason: 'tool-calls' } }),
+      JSON.stringify({
+        type: 'error',
+        error: { name: 'APIError', data: { message: 'Provider response headers timed out after 300000ms' } },
+      }),
+      '== a IA não terminou a rodada ==',
+    ].join('\n');
+    expect(ultimoErroDaIa(cru)).toBe('Provider response headers timed out after 300000ms');
+    expect(ultimoErroDaIa('== a IA não terminou a rodada ==')).toBeNull();
   });
 
   it('dois pedidos simultâneos não criam duas rodadas', async () => {

@@ -15,17 +15,19 @@ const RODADA = {
 
 describe('Carta', () => {
   it('começa pelo resumo em palavras simples e desce para o detalhe', () => {
-    const log = 'RESUMO PARA O DONO:\nO botão principal ficou mais claro e mais fácil de acertar.\n\n== npm test ==\nok';
-    renderizarComProvedores(<Carta rodada={RODADA} textoLog={log} />);
+    renderizarComProvedores(
+      <Carta rodada={RODADA} resumo="O botão principal ficou mais claro e mais fácil de acertar." />,
+    );
     const carta = screen.getByRole('region', { name: m.carta.oQueFoi });
     expect(within(carta).getByText('O botão principal ficou mais claro e mais fácil de acertar.')).toBeTruthy();
     expect(within(carta).getByText(m.carta.detalhes)).toBeTruthy();
+    expect(within(carta).getByText('feat(ui): clareia o botao')).toBeTruthy();
     expect(within(carta).getByText(/src\/App.jsx/)).toBeTruthy();
     expect(within(carta).getByText('Testes: ok | Build: ok')).toBeTruthy();
   });
 
-  it('sem resumo da IA, usa o commit como o que foi feito, sem repetir', () => {
-    renderizarComProvedores(<Carta rodada={RODADA} textoLog="bash: npm test" />);
+  it('sem resumo, usa o commit como o que foi feito, sem repetir', () => {
+    renderizarComProvedores(<Carta rodada={RODADA} />);
     const carta = screen.getByRole('region', { name: m.carta.oQueFoi });
     expect(within(carta).getAllByText('feat(ui): clareia o botao').length).toBe(1);
   });

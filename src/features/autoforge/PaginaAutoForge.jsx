@@ -121,7 +121,7 @@ export default function PaginaAutoForge() {
             {logAberto === rodada.id ? (
               <div className={estilos.logContainer}>
                 {rodada.status !== 'trabalhando' && log.data ? (
-                  <Carta rodada={rodada} textoLog={log.data.texto} />
+                  <Carta rodada={rodada} resumo={log.data.resumo ?? ''} />
                 ) : null}
                 <pre
                   ref={logRef}

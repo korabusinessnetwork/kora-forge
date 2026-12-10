@@ -23,4 +23,4 @@ export const aprovacaoAutoForgeSchema = z.strictObject({
   reiniciar: z.boolean(),
 });
 
-export const logAutoForgeSchema = z.strictObject({ texto: z.string() });
+export const logAutoForgeSchema = z.strictObject({ texto: z.string(), resumo: z.string().nullable() });

@@ -54,6 +54,50 @@ const barra = (caminho) => String(caminho).replace(/\\/g, '/');
 // O OpenCode em modo json escreve um evento por linha. Para o dono acompanhar a rodada isso vira
 // texto curto e legível: o que a IA pensou, qual ferramenta usou e em quê. O arquivo cru continua
 // no disco para depurar. Evento desconhecido some, para não poluir a tela.
+// O recado em palavras simples fica no fim da resposta da IA, marcado. Só evento de texto da IA
+// conta: o código que ela lê também cai no log, e não pode virar a carta do dono.
+const MARCADOR_RESUMO = 'RESUMO PARA O DONO:';
+
+export function extrairResumo(bruto) {
+  const daIa = String(bruto)
+    .split('\n')
+    .flatMap((linha) => {
+      const limpa = linha.trim();
+      if (!limpa.startsWith('{')) return [];
+      try {
+        const evento = JSON.parse(limpa);
+        return evento.type === 'text' ? [evento.part?.text ?? ''] : [];
+      } catch {
+        return [];
+      }
+    })
+    .join('\n\n');
+  const inicio = daIa.lastIndexOf(MARCADOR_RESUMO);
+  if (inicio === -1) return null;
+  const paragrafo = daIa
+    .slice(inicio + MARCADOR_RESUMO.length)
+    .split(/\n\s*\n/)
+    .map((pedaco) => pedaco.trim())
+    .find(Boolean);
+  return paragrafo ? paragrafo.replace(/\s+/g, ' ') : null;
+}
+
+// Quando a IA morre no meio (rede, provedor), a mensagem crua dela é mais útil que "não terminou".
+export function ultimoErroDaIa(bruto) {
+  const linhas = String(bruto).trim().split('\n').reverse();
+  for (const linha of linhas) {
+    if (!linha.includes('"error"')) continue;
+    try {
+      const erro = JSON.parse(linha.trim()).error ?? {};
+      const mensagem = erro.data?.message ?? erro.message ?? erro.name;
+      if (mensagem) return mensagem;
+    } catch {
+      // linha cortada ao ler o arquivo: tenta a anterior
+    }
+  }
+  return null;
+}
+
 export function formatarLog(texto) {
   const linhas = texto.split('\n').flatMap((linha) => {
     const limpa = linha.trim();
@@ -252,7 +296,12 @@ export function criarServicoAutoForge({
       if (codigo !== 0) {
         anotar('== a IA não terminou a rodada ==');
         registrarEvento('autoforge.falhou', null, null);
-        return atualizar(rodada.id, { status: 'falhou', erro: 'A IA não terminou a rodada. Veja o log.' });
+        let motivo = null;
+        try { motivo = ultimoErroDaIa(fs.readFileSync(caminhoDoLog(rodada.id), 'utf8')); } catch { /* sem log */ }
+        return atualizar(rodada.id, {
+          status: 'falhou',
+          erro: motivo ? `A IA parou no meio: ${motivo}` : 'A IA não terminou a rodada. Veja o log.',
+        });
       }
 
       anotar('\n== npm test ==');
@@ -400,14 +449,18 @@ export function criarServicoAutoForge({
   function log(id) {
     const rodada = obterOuFalhar(id);
     const arquivo = caminhoDoLog(rodada.id);
-    if (!fs.existsSync(arquivo)) return { texto: 'A IA ainda não escreveu nada.' };
+    if (!fs.existsSync(arquivo)) return { texto: 'A IA ainda não escreveu nada.', resumo: null };
     const tamanho = fs.statSync(arquivo).size;
-    if (tamanho <= LIMITE_LOG) return { texto: formatarLog(fs.readFileSync(arquivo, 'utf8')) };
+    if (tamanho <= LIMITE_LOG) {
+      const bruto = fs.readFileSync(arquivo, 'utf8');
+      return { texto: formatarLog(bruto), resumo: extrairResumo(bruto) };
+    }
     const fd = fs.openSync(arquivo, 'r');
     try {
       const buffer = Buffer.alloc(LIMITE_LOG);
       fs.readSync(fd, buffer, 0, LIMITE_LOG, tamanho - LIMITE_LOG);
-      return { texto: `[...começo do log cortado...]\n${formatarLog(buffer.toString('utf8'))}` };
+      const bruto = buffer.toString('utf8');
+      return { texto: `[...começo do log cortado...]\n${formatarLog(bruto)}`, resumo: extrairResumo(bruto) };
     } finally {
       fs.closeSync(fd);
     }

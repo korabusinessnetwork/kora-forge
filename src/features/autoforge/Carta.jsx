@@ -1,12 +1,10 @@
 import { mensagens } from '../../mensagens.js';
-import { resumoDoLog } from './resumo.js';
 import estilos from './escritorio.module.css';
 
 const m = mensagens.autoforge;
 
 // A carta da caixa de correio: primeiro o que mudou em palavras simples, depois o detalhe técnico.
-export default function Carta({ rodada, textoLog = '' }) {
-  const resumo = resumoDoLog(textoLog);
+export default function Carta({ rodada, resumo = '' }) {
   const verificacao = [rodada.testes && `Testes: ${rodada.testes}`, rodada.build && `Build: ${rodada.build}`]
     .filter(Boolean)
     .join(' | ');
