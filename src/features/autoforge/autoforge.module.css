@@ -94,6 +94,30 @@
   max-height: 26rem;
 }
 
+.log:focus-visible {
+  outline: none;
+  box-shadow: var(--forge-focus-ring);
+}
+
+.logContainer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-2);
+}
+
+.trava {
+  display: flex;
+  align-items: center;
+  gap: var(--forge-space-3);
+  flex-wrap: wrap;
+}
+
+.microtexto {
+  margin: 0;
+  font-size: var(--forge-text-sm);
+  color: var(--forge-text-muted);
+}
+
 .ok {
   margin: 0;
   color: var(--forge-success);

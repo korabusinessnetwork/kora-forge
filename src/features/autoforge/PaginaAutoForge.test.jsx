@@ -78,4 +78,43 @@ describe('PaginaAutoForge', () => {
     renderizarComProvedores(<PaginaAutoForge />);
     expect(await screen.findByText(m.vazio)).toBeTruthy();
   });
+
+  it('o log tem atributos de acessibilidade (role, aria-live, tabIndex)', async () => {
+    renderizarComProvedores(<PaginaAutoForge />);
+    fireEvent.click(await screen.findByRole('button', { name: m.verLog }));
+    const logArea = await screen.findByRole('log');
+    expect(logArea).toBeTruthy();
+    expect(logArea.getAttribute('aria-live')).toBe('polite');
+    expect(logArea.getAttribute('tabIndex')).toBe('0');
+  });
+
+  it('mostra botão de seguir o fim quando usuário rola para cima durante execução', async () => {
+    obterRodadas.mockResolvedValue({
+      rodadas: [{ ...RODADA, status: 'trabalhando' }],
+    });
+    obterLog.mockResolvedValue({ texto: 'linha 1\nlinha 2\nlinha 3' });
+    renderizarComProvedores(<PaginaAutoForge />);
+    const logArea = await screen.findByRole('log');
+
+    // Simula rolagem para cima (não no fim)
+    let scrollTopValor = 100;
+    Object.defineProperty(logArea, 'scrollHeight', { value: 1000, configurable: true });
+    Object.defineProperty(logArea, 'clientHeight', { value: 200, configurable: true });
+    Object.defineProperty(logArea, 'scrollTop', {
+      get: () => scrollTopValor,
+      set: (val) => { scrollTopValor = val; },
+      configurable: true,
+    });
+    fireEvent.scroll(logArea);
+
+    expect(await screen.findByRole('button', { name: mensagens.log.seguirOFim })).toBeTruthy();
+    expect(screen.getByText(mensagens.log.travado)).toBeTruthy();
+
+    // Clica para voltar ao fim
+    fireEvent.click(screen.getByRole('button', { name: mensagens.log.seguirOFim }));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: mensagens.log.seguirOFim })).toBeNull();
+    });
+    expect(scrollTopValor).toBe(1000);
+  });
 });

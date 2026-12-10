@@ -6,6 +6,7 @@ import { aprovarRodada, criarRodada, descartarRodada, obterLog, obterRodadas } f
 import estilos from './autoforge.module.css';
 
 const m = mensagens.autoforge;
+const ml = mensagens.log;
 
 // AutoForge (ADR-014). O dono cria a rodada, lê o que a IA fez e decide: aprovar mescla na main,
 // descartar joga a worktree fora. Nada acontece sem esses dois cliques.
@@ -13,6 +14,7 @@ export default function PaginaAutoForge() {
   const cliente = useQueryClient();
   const [logAberto, setLogAberto] = useState(null);
   const [aviso, setAviso] = useState(null);
+  const [seguindo, setSeguindo] = useState(true);
   const logRef = useRef(null);
   const rodadas = useQuery({ queryKey: ['autoforge'], queryFn: obterRodadas, refetchInterval: 4000 });
   const ativa = (rodadas.data?.rodadas ?? []).find((rodada) => rodada.status === 'trabalhando');
@@ -26,13 +28,27 @@ export default function PaginaAutoForge() {
     enabled: Boolean(logAberto),
     refetchInterval: ativa && logAberto === ativa.id ? 2000 : false,
   });
+
+  // Autoscroll com trava: acompanha o fim enquanto a pessoa está no fim. Se ela subiu para ler,
+  // a rolagem para de puxar a tela e a ação de voltar aparece.
+  const FOLGA_DO_FIM = 24;
   useEffect(() => {
-    const elemento = logRef.current;
-    if (!elemento) return;
-    // Rola junto, mas para de arrastar se o dono subiu para ler o começo.
-    const noFim = elemento.scrollTop === 0 || elemento.scrollHeight - elemento.scrollTop - elemento.clientHeight < 80;
-    if (noFim) elemento.scrollTop = elemento.scrollHeight;
-  }, [log.data?.texto, logAberto]);
+    const area = logRef.current;
+    if (!area || !seguindo) return;
+    area.scrollTop = area.scrollHeight;
+  }, [log.data?.texto, logAberto, seguindo]);
+
+  function aoRolar(evento) {
+    const area = evento.currentTarget;
+    const noFim = area.scrollHeight - area.scrollTop - area.clientHeight <= FOLGA_DO_FIM;
+    setSeguindo(noFim);
+  }
+
+  function voltarParaOFim() {
+    const area = logRef.current;
+    if (area) area.scrollTop = area.scrollHeight;
+    setSeguindo(true);
+  }
 
   const atualizar = () => cliente.invalidateQueries({ queryKey: ['autoforge'] });
   const criar = useMutation({ mutationFn: () => criarRodada(), onSuccess: atualizar });
@@ -89,7 +105,25 @@ export default function PaginaAutoForge() {
             </div>
 
             {logAberto === rodada.id ? (
-              <pre ref={logRef} className={estilos.log}>{log.isPending ? mensagens.estados.carregando : log.data?.texto ?? ''}</pre>
+              <div className={estilos.logContainer}>
+                <pre
+                  ref={logRef}
+                  className={estilos.log}
+                  role="log"
+                  aria-live="polite"
+                  aria-label={`${m.verLog} - ${rodada.branch}`}
+                  tabIndex={0}
+                  onScroll={aoRolar}
+                >
+                  {log.isPending ? mensagens.estados.carregando : log.data?.texto ?? ''}
+                </pre>
+                {!seguindo && rodada.status === 'trabalhando' ? (
+                  <div className={estilos.trava}>
+                    <p className={estilos.microtexto}>{ml.travado}</p>
+                    <Botao variante="secundario" onClick={voltarParaOFim}>{ml.seguirOFim}</Botao>
+                  </div>
+                ) : null}
+              </div>
             ) : null}
           </li>
         ))}
