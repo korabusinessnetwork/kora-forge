@@ -884,6 +884,17 @@ export const mensagens = {
         carregando: 'Conferindo se este projeto já tem um design salvo.',
         erro: 'Não foi possível conferir o design salvo. Você ainda pode pular esta etapa e usar o padrão Kora.',
         usarPadrao: 'Usar o padrão Kora',
+        preview: {
+          titulo: 'Preview do design',
+          usarPadrao: 'Usar o padrão Kora',
+          corFundo: 'Cor de fundo',
+          corSuperficie: 'Cor de superfície',
+          corTexto: 'Cor do texto',
+          corAcento: 'Cor de acento',
+          textoAmostra: 'Amostra do texto com a tipografia do projeto.',
+          usandoPadrao: 'Usando o padrão Kora. Abra o Studio para personalizar.',
+          versaoSalva: (versao) => `Design personalizado salvo (versão ${versao}).`,
+        },
       },
       futura: {
         design: { titulo: 'Design', micro: 'O design do projeto se edita no Studio.', texto: 'Esta versão do Forge ainda não tem a etapa Design ativa neste preset.' },
