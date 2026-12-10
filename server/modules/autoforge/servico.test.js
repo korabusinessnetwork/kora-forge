@@ -18,7 +18,7 @@ function comandosFalsos({ commits = '1', testes = 'sucesso', build = 'sucesso' }
     let estado = 'sucesso';
     let saida = '';
     if (cmd === 'git' && args.includes('rev-list')) saida = commits;
-    if (cmd === 'git' && args.includes('log')) saida = 'feat(ui): clareia o botao principal';
+    if (cmd === 'git' && args.includes('log')) saida = '6851154 feat(ui): clareia o botao principal';
     if (cmd === 'git' && args.includes('diff')) saida = ' src/App.jsx | 2 +-';
     if (cmd === 'npm' && args[0] === 'test') { estado = testes; saida = 'Test Files  1 passed'; }
     if (cmd === 'npm' && args.join(' ') === 'run build') { estado = build; saida = 'built in 1s'; }
@@ -65,7 +65,7 @@ describe('autoforge', () => {
     expect(pronta.status).toBe('revisao');
     expect(pronta.testes).toBe('ok');
     expect(pronta.build).toBe('ok');
-    expect(pronta.commitResumo).toContain('botao principal');
+    expect(pronta.commitResumo).toBe('feat(ui): clareia o botao principal');
     expect(pronta.diffEstatistica).toContain('src/App.jsx');
     expect(chamadas).toContain('npm test');
     expect(chamadas).toContain('npm run build');

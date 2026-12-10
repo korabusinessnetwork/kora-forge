@@ -268,15 +268,18 @@ export function criarServicoAutoForge({
         registrarEvento('autoforge.falhou', null, null);
         return atualizar(rodada.id, { status: 'falhou', testes: 'ok', build: 'ok', erro: 'A IA não commitou nenhuma mudança.' });
       }
-      const resumo = await git(['log', '-1', '--pretty=%s', rodada.branch]);
+      const resumo = await git(['log', '-1', '--oneline', rodada.branch]);
       const diff = await git(['diff', '--stat', `main...${rodada.branch}`]);
+      // --oneline devolve "hash assunto"; o hash não interessa ao dono. O `%` que o formato
+      // clássico usaria é recusado pela allowlist de argumento, e a rodada falhava no último passo.
+      const commitResumo = resumo.saida.replace(/^[0-9a-f]{7,40}\s+/i, '').trim() || null;
       anotar('\n== pronto: testes e build verdes, aguardando sua revisão ==');
       registrarEvento('autoforge.concluido', null, null);
       return atualizar(rodada.id, {
         status: 'revisao',
         testes: 'ok',
         build: 'ok',
-        commitResumo: resumo.saida || null,
+        commitResumo,
         diffEstatistica: diff.saida || null,
       });
     } catch (erro) {
