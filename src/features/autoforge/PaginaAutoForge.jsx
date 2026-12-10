@@ -4,6 +4,9 @@ import Botao from '../../components/shared/Botao/Botao.jsx';
 import { mensagens } from '../../mensagens.js';
 import { aprovarRodada, criarRodada, descartarRodada, obterLog, obterRodadas } from '../../services/autoforge.js';
 import estilos from './autoforge.module.css';
+import Carta from './Carta.jsx';
+import Escritorio from './Escritorio.jsx';
+import estilosEscritorio from './escritorio.module.css';
 
 const m = mensagens.autoforge;
 const ml = mensagens.log;
@@ -71,11 +74,20 @@ export default function PaginaAutoForge() {
         <p className={estilos.muted}>{m.aviso}</p>
       </div>
 
+      <Escritorio rodada={ativa} />
+
       {aviso ? <p role="status" className={estilos.ok}>{aviso}</p> : null}
       {erro ? <p role="alert" className={estilos.erro}>{erro.message}</p> : null}
       {rodadas.isPending ? <p role="status">{mensagens.estados.carregando}</p> : null}
       {rodadas.isError ? <p role="alert" className={estilos.erro}>{mensagens.estados.erroGenerico}</p> : null}
       {rodadas.data && rodadas.data.rodadas.length === 0 ? <p className={estilos.muted}>{m.vazio}</p> : null}
+
+      {rodadas.data?.rodadas.length ? (
+        <h2 className={estilosEscritorio.inbox}>
+          <span className={estilosEscritorio.envelope} aria-hidden="true" />
+          {m.inbox}
+        </h2>
+      ) : null}
 
       <ul className={estilos.lista}>
         {(rodadas.data?.rodadas ?? []).map((rodada) => (
@@ -94,7 +106,9 @@ export default function PaginaAutoForge() {
 
             <div className={estilos.acoes}>
               <Botao variante="secundario" onClick={() => setLogAberto(logAberto === rodada.id ? null : rodada.id)}>
-                {logAberto === rodada.id ? m.fecharLog : m.verLog}
+                {logAberto === rodada.id
+                  ? (rodada.status === 'trabalhando' ? m.fecharLog : m.carta.fechar)
+                  : (rodada.status === 'trabalhando' ? m.verLog : m.carta.abrir)}
               </Botao>
               {rodada.status === 'revisao' ? (
                 <Botao onClick={() => aprovar.mutate(rodada.id)} carregando={aprovar.isPending}>{m.aprovar}</Botao>
@@ -106,6 +120,9 @@ export default function PaginaAutoForge() {
 
             {logAberto === rodada.id ? (
               <div className={estilos.logContainer}>
+                {rodada.status !== 'trabalhando' && log.data ? (
+                  <Carta rodada={rodada} textoLog={log.data.texto} />
+                ) : null}
                 <pre
                   ref={logRef}
                   className={estilos.log}

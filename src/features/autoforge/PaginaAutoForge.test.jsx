@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { renderizarComProvedores } from '../../testes/renderizar.jsx';
 import { mensagens } from '../../mensagens.js';
 
@@ -51,8 +51,8 @@ describe('PaginaAutoForge', () => {
     renderizarComProvedores(<PaginaAutoForge />);
     fireEvent.click(await screen.findByRole('button', { name: m.nova }));
     await waitFor(() => expect(criarRodada).toHaveBeenCalled());
-    fireEvent.click(screen.getByRole('button', { name: m.verLog }));
-    expect(await screen.findByText('linha do log')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: m.carta.abrir }));
+    expect(await screen.findAllByText('linha do log')).toBeTruthy();
     expect(obterLog).toHaveBeenCalledWith('r1');
   });
 
@@ -64,6 +64,16 @@ describe('PaginaAutoForge', () => {
     renderizarComProvedores(<PaginaAutoForge />);
     expect(await screen.findByText('bash: npm test')).toBeTruthy();
     expect(obterLog).toHaveBeenCalledWith('r1');
+    expect(screen.getByText(/trabalhando há/)).toBeTruthy();
+  });
+
+  it('abrir a mensagem da caixa de correio mostra o que foi feito e o recado', async () => {
+    renderizarComProvedores(<PaginaAutoForge />);
+    expect(await screen.findByText(m.escritorio.vazio)).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: m.carta.abrir }));
+    const carta = await screen.findByRole('region', { name: m.carta.oQueFoi });
+    expect(within(carta).getByText(/clareia o botao/)).toBeTruthy();
+    expect(within(carta).getByText('linha do log')).toBeTruthy();
   });
 
   it('aprovar pede confirmação do servidor e avisa que precisa reiniciar', async () => {
@@ -81,7 +91,7 @@ describe('PaginaAutoForge', () => {
 
   it('o log tem atributos de acessibilidade (role, aria-live, tabIndex)', async () => {
     renderizarComProvedores(<PaginaAutoForge />);
-    fireEvent.click(await screen.findByRole('button', { name: m.verLog }));
+    fireEvent.click(await screen.findByRole('button', { name: m.carta.abrir }));
     const logArea = await screen.findByRole('log');
     expect(logArea).toBeTruthy();
     expect(logArea.getAttribute('aria-live')).toBe('polite');
