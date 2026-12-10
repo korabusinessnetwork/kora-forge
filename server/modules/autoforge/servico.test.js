@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
+import fs from 'node:fs';
 import { criarAppDeTeste } from '../../testes/apoio.js';
 import { formatarLog, extrairResumo, ultimoErroDaIa } from './servico.js';
 
@@ -122,6 +123,24 @@ describe('autoforge', () => {
     ].join('\n');
     expect(ultimoErroDaIa(cru)).toBe('Provider response headers timed out after 300000ms');
     expect(ultimoErroDaIa('== a IA não terminou a rodada ==')).toBeNull();
+  });
+
+  it('o resumo sai mesmo quando a saída dos testes empurra o texto para fora da cauda', async () => {
+    let arquivoLog;
+    novo({
+      iniciarAgente: async ({ arquivoLog: caminho }) => {
+        arquivoLog = caminho;
+        fs.writeFileSync(caminho, `${JSON.stringify({
+          type: 'text',
+          part: { text: 'Feito.\n\nRESUMO PARA O DONO:\n\nA tela de login ficou mais intuitiva.' },
+        })}\n`);
+        return { codigo: 0 };
+      },
+    });
+    const { rodada, execucao } = await servico().criar();
+    await execucao;
+    fs.appendFileSync(arquivoLog, `${'x'.repeat(20_000)}\n`);
+    expect(servico().log(rodada.id)).toMatchObject({ resumo: 'A tela de login ficou mais intuitiva.' });
   });
 
   it('dois pedidos simultâneos não criam duas rodadas', async () => {

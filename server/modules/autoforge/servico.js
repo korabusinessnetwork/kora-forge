@@ -450,17 +450,18 @@ export function criarServicoAutoForge({
     const rodada = obterOuFalhar(id);
     const arquivo = caminhoDoLog(rodada.id);
     if (!fs.existsSync(arquivo)) return { texto: 'A IA ainda não escreveu nada.', resumo: null };
+    // A cauda serve ao texto ao vivo, mas o resumo fica antes dos portões e a saída do npm test
+    // empurra ele para fora da janela. Depois que a rodada fecha, o arquivo inteiro é lido.
+    const resumo = rodada.status === 'trabalhando' ? null : extrairResumo(fs.readFileSync(arquivo, 'utf8'));
     const tamanho = fs.statSync(arquivo).size;
     if (tamanho <= LIMITE_LOG) {
-      const bruto = fs.readFileSync(arquivo, 'utf8');
-      return { texto: formatarLog(bruto), resumo: extrairResumo(bruto) };
+      return { texto: formatarLog(fs.readFileSync(arquivo, 'utf8')), resumo };
     }
     const fd = fs.openSync(arquivo, 'r');
     try {
       const buffer = Buffer.alloc(LIMITE_LOG);
       fs.readSync(fd, buffer, 0, LIMITE_LOG, tamanho - LIMITE_LOG);
-      const bruto = buffer.toString('utf8');
-      return { texto: `[...começo do log cortado...]\n${formatarLog(bruto)}`, resumo: extrairResumo(bruto) };
+      return { texto: `[...começo do log cortado...]\n${formatarLog(buffer.toString('utf8'))}`, resumo };
     } finally {
       fs.closeSync(fd);
     }
