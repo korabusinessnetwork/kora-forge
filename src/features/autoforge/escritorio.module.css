@@ -328,6 +328,14 @@
   white-space: pre-wrap;
 }
 
+/* O parágrafo em palavras simples é a primeira coisa que o dono lê na carta. */
+.cartaResumo {
+  margin: 0;
+  color: var(--forge-text);
+  font-size: var(--forge-text-md);
+  line-height: var(--forge-leading-md);
+}
+
 .cartaDiff {
   margin: 0;
   padding: var(--forge-space-3);

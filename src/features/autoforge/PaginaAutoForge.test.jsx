@@ -72,7 +72,7 @@ describe('PaginaAutoForge', () => {
     expect(await screen.findByText(m.escritorio.vazio)).toBeTruthy();
     fireEvent.click(await screen.findByRole('button', { name: m.carta.abrir }));
     const carta = await screen.findByRole('region', { name: m.carta.oQueFoi });
-    expect(within(carta).getByText(/clareia o botao/)).toBeTruthy();
+    expect(within(carta).getAllByText(/clareia o botao/).length).toBe(1);
     expect(within(carta).getByText(/src\/App.jsx/)).toBeTruthy();
   });
 

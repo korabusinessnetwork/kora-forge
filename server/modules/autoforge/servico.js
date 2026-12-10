@@ -34,7 +34,15 @@ rode npm test e npm run build até passar. Em texto em português, sem travessã
 Não mexa em .env, .env.local, ~/.kora-forge, dist ou node_modules, e não commite .full-auto/.
 Não rode git push, não faça merge e não altere versões do package.json.
 Faça um único commit em português com prefixo convencional (feat, fix, refactor, test ou docs).
-No fim, responda em três linhas: o que mudou, por quê e como você verificou.`;
+No fim, responda em três linhas: o que mudou, por quê e como você verificou. Depois dessa resposta,
+sem nada depois, escreva um parágrafo de 2 a 4 frases em português simples, começando com uma linha
+exatamente assim:
+
+RESUMO PARA O DONO:
+
+Esse parágrafo é o que o dono lê primeiro: diga o que mudou na tela ou no uso, como era antes e o
+que fica melhor para quem usa. Sem nome de arquivo, sem termo técnico, sem jargão. Por exemplo:
+"a tela de login ficou mais intuitiva, os campos agora explicam o que esperam".`;
 
 function erroCampo(caminho, mensagem) {
   return new ErroForge('FORGE_VALIDATION', mensagem, { issues: [{ caminho, mensagem }] });

@@ -52,7 +52,7 @@ export const mensagens = {
       abrir: 'Abrir mensagem',
       fechar: 'Fechar mensagem',
       oQueFoi: 'O que foi feito',
-      verificacao: 'Verificação',
+      detalhes: 'Detalhes técnicos',
       semCommit: 'A rodada terminou sem commit.',
     },
     verLog: 'Ver log',
