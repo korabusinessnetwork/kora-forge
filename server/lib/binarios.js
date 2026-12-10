@@ -35,9 +35,23 @@ function ehArquivo(alvo) {
 
 // O CLI do npm mora ao lado do binário do Node. O layout muda entre a instalação oficial do
 // Windows e os gerenciadores de versão, então vale tentar os dois lugares conhecidos.
-export function localizarCliDoNode(cmd, execPath = process.execPath) {
+// Também procura o npm global do usuário (npm_config_prefix ou %APPDATA%\npm), que é o que o
+// terminal do dono usa. O global tem prioridade sobre o empacotado, para evitar surpresa de
+// versão (R-13).
+export function localizarCliDoNode(cmd, execPath = process.execPath, ambiente = process.env) {
   const arquivo = CLI_EM_JS[cmd];
   if (!arquivo) return null;
+
+  // 1. npm global do usuário (Windows). O prefixo vem de npm_config_prefix ou do padrão %APPDATA%\npm.
+  if (ehWindows()) {
+    const prefixoGlobal = ambiente.npm_config_prefix || path.join(ambiente.APPDATA || '', 'npm');
+    if (prefixoGlobal) {
+      const candidatoGlobal = path.join(prefixoGlobal, 'node_modules', 'npm', 'bin', arquivo);
+      if (ehArquivo(candidatoGlobal)) return path.normalize(candidatoGlobal);
+    }
+  }
+
+  // 2. npm empacotado com o Node (comportamento original, agora fallback)
   const raiz = path.dirname(execPath);
   const candidatos = [
     path.join(raiz, 'node_modules', 'npm', 'bin', arquivo),
@@ -85,7 +99,7 @@ export function resolverExecutavel(cmd, opcoes = {}) {
   const { plataforma = process.platform, execPath = process.execPath, ambiente = process.env } = opcoes;
   if (!ehWindows(plataforma)) return { arquivo: cmd, prefixo: [] };
 
-  const cli = localizarCliDoNode(cmd, execPath);
+  const cli = localizarCliDoNode(cmd, execPath, ambiente);
   if (cli) return { arquivo: execPath, prefixo: [cli] };
 
   const achado = procurarNoPath(cmd, ambiente);
