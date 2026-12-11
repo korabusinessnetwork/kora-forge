@@ -23,7 +23,7 @@ export default function LoteMelhorias({
           <h2 id="titulo-lotes-autoforge">{m.titulo}</h2>
           <p>{m.descricao}</p>
         </div>
-        <Botao onClick={onGerar} carregando={gerando} desabilitado={carregando || ocupado || bloqueado}>
+        <Botao variante="secundario" onClick={onGerar} carregando={gerando} desabilitado={carregando || ocupado || bloqueado}>
           {gerando ? m.gerando : m.gerar}
         </Botao>
       </header>
@@ -59,46 +59,36 @@ export default function LoteMelhorias({
                           <strong className={`${estilos.status} ${estilos[proposta.status]}`}>
                             {m.proposta[proposta.status]}
                           </strong>
-                        </div>
-                        <p><strong>{m.campos.tipo}:</strong> {proposta.tipo}</p>
-                        <p><strong>{m.campos.justificativa}:</strong> {proposta.justificativa}</p>
-                        <div>
-                          <strong>{m.campos.evidencias}:</strong>
-                          <ul className={estilos.evidencias}>
-                            {proposta.evidencias.map((evidencia) => (
-                              <li key={`${evidencia.caminho}-${evidencia.referencia}`}>
-                                <code>{evidencia.caminho}</code> · {evidencia.referencia} — {evidencia.motivo}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                        <p><strong>{m.campos.impacto}:</strong> {proposta.impactoEsperado}</p>
-                        <p><strong>{m.campos.escopo}:</strong> {proposta.escopo}</p>
-                        <div>
-                          <strong>{m.campos.criterios}:</strong>
-                          <ul className={estilos.criterios}>
-                            {proposta.criteriosAceite.map((criterio) => <li key={criterio}>{criterio}</li>)}
-                          </ul>
-                        </div>
-                        <p><strong>{m.campos.risco}:</strong> {proposta.risco}</p>
-                        {proposta.erro ? (
-                          <p role="alert" className={estilos.erro}>
-                            <strong>{m.campos.erro}:</strong> {proposta.erro}
-                          </p>
-                        ) : null}
-                        {proposta.status === 'revisao' ? (
-                          <p role="status" className={estilos.aviso}>{m.avisos.aguardandoMerge}</p>
-                        ) : null}
-                        <div className={estilos.acoes}>
-                          {podeDecidir ? (
-                            <>
+                          <div className={estilos.acoes}>
+                            {podeDecidir ? (
+                              <>
+                                <Botao
+                                  onClick={() => onAprovar(lote.id, proposta.id)}
+                                  desabilitado={ocupado}
+                                  aria-label={m.acoes.aprovarDe(proposta.titulo)}
+                                >
+                                  {m.acoes.aprovar}
+                                </Botao>
+                                <Botao
+                                  variante="destrutivo"
+                                  onClick={() => onDescartar(lote.id, proposta.id)}
+                                  desabilitado={ocupado}
+                                  aria-label={m.acoes.descartarDe(proposta.titulo)}
+                                >
+                                  {m.acoes.descartar}
+                                </Botao>
+                              </>
+                            ) : null}
+                            {podeExecutar ? (
                               <Botao
-                                onClick={() => onAprovar(lote.id, proposta.id)}
-                                desabilitado={ocupado}
-                                aria-label={m.acoes.aprovarDe(proposta.titulo)}
+                                onClick={() => onExecutar(lote.id, proposta.id)}
+                                desabilitado={ocupado || bloqueado}
+                                aria-label={m.acoes.executarDe(proposta.titulo)}
                               >
-                                {m.acoes.aprovar}
+                                {m.acoes.executar}
                               </Botao>
+                            ) : null}
+                            {proposta.status === 'falhou' ? (
                               <Botao
                                 variante="destrutivo"
                                 onClick={() => onDescartar(lote.id, proposta.id)}
@@ -107,28 +97,41 @@ export default function LoteMelhorias({
                               >
                                 {m.acoes.descartar}
                               </Botao>
-                            </>
-                          ) : null}
-                          {podeExecutar ? (
-                            <Botao
-                              onClick={() => onExecutar(lote.id, proposta.id)}
-                              desabilitado={ocupado || bloqueado}
-                              aria-label={m.acoes.executarDe(proposta.titulo)}
-                            >
-                              {m.acoes.executar}
-                            </Botao>
-                          ) : null}
-                          {proposta.status === 'falhou' ? (
-                            <Botao
-                              variante="destrutivo"
-                              onClick={() => onDescartar(lote.id, proposta.id)}
-                              desabilitado={ocupado}
-                              aria-label={m.acoes.descartarDe(proposta.titulo)}
-                            >
-                              {m.acoes.descartar}
-                            </Botao>
-                          ) : null}
+                            ) : null}
+                          </div>
                         </div>
+                        <details className={estilos.detalhesProposta}>
+                          <summary>{m.verDetalhes}</summary>
+                          <p><strong>{m.campos.tipo}:</strong> {proposta.tipo}</p>
+                          <p><strong>{m.campos.justificativa}:</strong> {proposta.justificativa}</p>
+                          <div>
+                            <strong>{m.campos.evidencias}:</strong>
+                            <ul className={estilos.evidencias}>
+                              {proposta.evidencias.map((evidencia) => (
+                                <li key={`${evidencia.caminho}-${evidencia.referencia}`}>
+                                  <code>{evidencia.caminho}</code> · {evidencia.referencia} — {evidencia.motivo}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                          <p><strong>{m.campos.impacto}:</strong> {proposta.impactoEsperado}</p>
+                          <p><strong>{m.campos.escopo}:</strong> {proposta.escopo}</p>
+                          <div>
+                            <strong>{m.campos.criterios}:</strong>
+                            <ul className={estilos.criterios}>
+                              {proposta.criteriosAceite.map((criterio) => <li key={criterio}>{criterio}</li>)}
+                            </ul>
+                          </div>
+                          <p><strong>{m.campos.risco}:</strong> {proposta.risco}</p>
+                        </details>
+                        {proposta.erro ? (
+                          <p role="alert" className={estilos.erro}>
+                            <strong>{m.campos.erro}:</strong> {proposta.erro}
+                          </p>
+                        ) : null}
+                        {proposta.status === 'revisao' ? (
+                          <p role="status" className={estilos.aviso}>{m.avisos.aguardandoMerge}</p>
+                        ) : null}
                       </li>
                     );
                   })}

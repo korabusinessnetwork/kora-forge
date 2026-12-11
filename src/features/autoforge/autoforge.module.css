@@ -28,6 +28,20 @@
   width: 100%;
 }
 
+.opcao {
+  display: flex;
+  align-items: center;
+  gap: var(--forge-space-2);
+  color: var(--forge-text-muted);
+  font-size: var(--forge-text-sm);
+  cursor: pointer;
+}
+
+.opcao input:focus-visible {
+  outline: none;
+  box-shadow: var(--forge-focus-ring);
+}
+
 .pedido {
   width: 100%;
   min-height: 5rem;
@@ -117,6 +131,53 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--forge-space-2);
+}
+
+.topoInbox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--forge-space-3);
+}
+
+/* O descartar some atrás dos três pontinhos: é irreversível e não pode ficar colado no aprovar. */
+.menu > summary {
+  padding: var(--forge-space-2) var(--forge-space-3);
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-md);
+  color: var(--forge-text-muted);
+  list-style: none;
+  cursor: pointer;
+}
+
+.menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.menu > summary:focus-visible {
+  outline: none;
+  box-shadow: var(--forge-focus-ring);
+}
+
+/* Detalhe técnico recolhido da carta: rótulo pequeno, conteúdo com o mesmo respiro. */
+.cartaDetalhes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-2);
+}
+
+.cartaDetalhes > summary {
+  color: var(--forge-text-muted);
+  font-size: var(--forge-text-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.cartaDetalhes > summary:focus-visible {
+  outline: none;
+  box-shadow: var(--forge-focus-ring);
 }
 
 .diff,

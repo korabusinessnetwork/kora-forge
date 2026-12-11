@@ -44,11 +44,10 @@ export const mensagens = {
       micro: 'Descreva uma melhoria específica. Sem texto, a IA escolhe o que traz mais ganho real.',
       placeholder: 'Ex.: deixe mais claro como retomar um projeto interrompido.',
     },
-    audit: 'Audit',
+    audit: 'Fazer uma auditoria do sistema em vez de seguir o meu pedido',
     modo: { melhoria: 'Melhoria pedida', audit: 'Auditoria operacional' },
     pedidoVazio: 'A IA vai escolher a melhoria com maior ganho real.',
     criando: 'Preparando a rodada...',
-    auditando: 'Preparando a auditoria...',
     atualizarPrograma: 'Atualizar programa',
     atualizandoPrograma: 'Atualizando o programa...',
     atualizacaoSolicitada: 'O Forge vai reiniciar com a versão aprovada.',
@@ -99,6 +98,8 @@ export const mensagens = {
     fecharLog: 'Fechar log',
     aprovar: 'Aprovar e mesclar',
     descartar: 'Descartar',
+    descartarRodada: 'Descartar rodada e apagar o trabalho',
+    maisAcoes: 'Mais opções da rodada',
     aprovada: 'Rodada aprovada e mesclada na main.',
     rotulos: { branch: 'Branch', testes: 'Testes', build: 'Build', diff: 'O que mudou', commit: 'Commit' },
     status: {
@@ -131,7 +132,7 @@ export const mensagens = {
         descartada: 'Descartada',
         executando: 'Executando',
         revisao: 'Aguardando aprovação do merge',
-        falhou: 'Execução falhou, pode tentar novamente',
+        falhou: 'Execução falhou',
         concluida: 'Concluída e mesclada',
       },
       campos: {
@@ -147,7 +148,7 @@ export const mensagens = {
       acoes: {
         aprovar: 'Aprovar proposta',
         descartar: 'Descartar proposta',
-        executar: 'Executar proposta',
+        executar: 'Executar',
         executarDe: (titulo) => `Executar proposta: ${titulo}`,
         aprovarDe: (titulo) => `Aprovar proposta: ${titulo}`,
         descartarDe: (titulo) => `Descartar proposta: ${titulo}`,
@@ -158,6 +159,7 @@ export const mensagens = {
         bloqueado: 'Conclua ou descarte a tarefa atual do AutoForge antes de iniciar outra.',
       },
       erroGeracao: 'Não foi possível gerar o lote. Verifique a IA e tente novamente.',
+      verDetalhes: 'Ver detalhes da proposta',
     },
   },
   estados: {

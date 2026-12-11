@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import { renderizarComProvedores } from '../../testes/renderizar.jsx';
 import { mensagens } from '../../mensagens.js';
-import Carta from './Carta.jsx';
+import Carta, { resumirDiff } from './Carta.jsx';
 
 const m = mensagens.autoforge;
 
@@ -35,5 +35,12 @@ describe('Carta', () => {
   it('sem commit nem resumo, diz que a rodada terminou sem commit', () => {
     renderizarComProvedores(<Carta rodada={{}} />);
     expect(screen.getByText(m.carta.semCommit)).toBeTruthy();
+  });
+
+  it('resume o diff na linha de total, sem as linhas de arquivo', () => {
+    const estatistica = ' src/App.jsx | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)';
+    expect(resumirDiff(estatistica)).toBe('1 file changed, 1 insertion(+), 1 deletion(-)');
+    expect(resumirDiff('src/App.jsx | 2 +-')).toBe('src/App.jsx | 2 +-');
+    expect(resumirDiff('')).toBe('');
   });
 });

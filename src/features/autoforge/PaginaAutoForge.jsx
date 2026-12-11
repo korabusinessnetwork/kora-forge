@@ -31,6 +31,7 @@ export default function PaginaAutoForge() {
   const navegar = useNavigate();
   const [logAberto, setLogAberto] = useState(null);
   const [pedido, setPedido] = useState('');
+  const [auditar, setAuditar] = useState(false);
   const [aviso, setAviso] = useState(null);
   const [seguindo, setSeguindo] = useState(true);
   const logRef = useRef(null);
@@ -115,12 +116,8 @@ export default function PaginaAutoForge() {
   const atualizacaoPendente = Boolean(rodadas.data?.atualizacaoPendente)
     || (rodadas.data?.rodadas ?? []).some((rodada) => rodada.atualizarPrograma);
 
-  function iniciarMelhoria() {
-    criar.mutate({ modo: 'melhoria', pedido });
-  }
-
-  function iniciarAuditoria() {
-    criar.mutate({ modo: 'audit', pedido: null });
+  function iniciarRodada() {
+    criar.mutate({ modo: auditar ? 'audit' : 'melhoria', pedido: auditar ? null : pedido });
   }
 
   return (
@@ -148,34 +145,21 @@ export default function PaginaAutoForge() {
           />
         </Campo>
         <div className={estilos.acoes}>
-          <Botao onClick={iniciarMelhoria} carregando={criar.isPending} desabilitado={trabalhando || loteGerando}>
+          <Botao onClick={iniciarRodada} carregando={criar.isPending} desabilitado={trabalhando || loteGerando}>
             {criar.isPending ? m.criando : m.nova}
           </Botao>
-          <Botao variante="secundario" onClick={iniciarAuditoria} carregando={criar.isPending} desabilitado={trabalhando || loteGerando}>
-            {criar.isPending ? m.auditando : m.audit}
-          </Botao>
         </div>
+        <label className={estilos.opcao}>
+          <input
+            type="checkbox"
+            checked={auditar}
+            onChange={(evento) => setAuditar(evento.target.checked)}
+            disabled={trabalhando || loteGerando || criar.isPending}
+          />
+          {m.audit}
+        </label>
         <p className={estilos.muted}>{m.aviso}</p>
       </div>
-
-      <div className={estilos.acoes}>
-        <Botao variante="secundario" onClick={() => navegar('/autoforge/agentes')}>
-          {m.escritorio.verAgentes}
-        </Botao>
-      </div>
-
-      <LoteMelhorias
-        lotes={lotes}
-        onGerar={() => { setAviso(null); gerarLote.mutate(); }}
-        onAprovar={(loteId, propostaId) => aprovarProposta.mutate({ loteId, propostaId })}
-        onDescartar={(loteId, propostaId) => descartarProposta.mutate({ loteId, propostaId })}
-        onExecutar={(loteId, propostaId) => executarProposta.mutate({ loteId, propostaId })}
-        erro={erroLote?.message ?? rodadas.error?.message}
-        carregando={rodadas.isPending}
-        ocupado={ocupadaAcaoLote}
-        gerando={gerarLote.isPending || loteGerando}
-        bloqueado={bloqueadoParaLote}
-      />
 
       {aviso ? <p role="status" className={estilos.ok}>{aviso}</p> : null}
       {atualizacaoPendente ? (
@@ -193,12 +177,17 @@ export default function PaginaAutoForge() {
       {erro ? <p role="alert" className={estilos.erro}>{erro.message}</p> : null}
       {rodadas.data && rodadas.data.rodadas.length === 0 ? <p className={estilos.muted}>{m.vazio}</p> : null}
 
-      {rodadas.data?.rodadas.length ? (
-        <h2 className={estilosEscritorio.inbox}>
-          <span className={estilosEscritorio.envelope} aria-hidden="true" />
-          {m.inbox}
-        </h2>
-      ) : null}
+      <div className={estilos.topoInbox}>
+        {rodadas.data?.rodadas.length ? (
+          <h2 className={estilosEscritorio.inbox}>
+            <span className={estilosEscritorio.envelope} aria-hidden="true" />
+            {m.inbox}
+          </h2>
+        ) : null}
+        <Botao variante="secundario" onClick={() => navegar('/autoforge/agentes')}>
+          {m.escritorio.verAgentes}
+        </Botao>
+      </div>
 
       <ul className={estilos.lista}>
         {(rodadas.data?.rodadas ?? []).map((rodada) => (
@@ -211,13 +200,7 @@ export default function PaginaAutoForge() {
             </div>
             {rodada.pedido ? <p><strong>{m.carta.pedido}:</strong> {rodada.pedido}</p> : null}
             {!rodada.pedido && rodada.modo === 'melhoria' ? <p className={estilos.muted}>{m.pedidoVazio}</p> : null}
-            <p className={estilos.muted}>{m.rotulos.branch}: <code>{rodada.branch}</code></p>
-            {rodada.commitResumo ? <p>{m.rotulos.commit}: {rodada.commitResumo}</p> : null}
             {rodada.erro ? <p className={estilos.erro}>{rodada.erro}</p> : null}
-            {rodada.diffEstatistica ? <pre className={estilos.diff}>{rodada.diffEstatistica}</pre> : null}
-            {rodada.testes || rodada.build ? (
-              <p className={estilos.muted}>{m.rotulos.testes}: {rodada.testes ?? '...'} | {m.rotulos.build}: {rodada.build ?? '...'}</p>
-            ) : null}
 
             <div className={estilos.acoes}>
               <Botao variante="secundario" onClick={() => setLogAberto(logAberto === rodada.id ? null : rodada.id)}>
@@ -229,7 +212,12 @@ export default function PaginaAutoForge() {
                 <Botao onClick={() => aprovar.mutate(rodada.id)} carregando={aprovar.isPending}>{m.aprovar}</Botao>
               ) : null}
               {['revisao', 'falhou', 'interrompida'].includes(rodada.status) ? (
-                <Botao variante="destrutivo" onClick={() => descartar.mutate(rodada.id)} carregando={descartar.isPending}>{m.descartar}</Botao>
+                <details className={estilos.menu}>
+                  <summary aria-label={m.maisAcoes}>⋯</summary>
+                  <Botao variante="destrutivo" onClick={() => descartar.mutate(rodada.id)} carregando={descartar.isPending}>
+                    {m.descartarRodada}
+                  </Botao>
+                </details>
               ) : null}
             </div>
 
@@ -260,6 +248,19 @@ export default function PaginaAutoForge() {
           </li>
         ))}
       </ul>
+
+      <LoteMelhorias
+        lotes={lotes}
+        onGerar={() => { setAviso(null); gerarLote.mutate(); }}
+        onAprovar={(loteId, propostaId) => aprovarProposta.mutate({ loteId, propostaId })}
+        onDescartar={(loteId, propostaId) => descartarProposta.mutate({ loteId, propostaId })}
+        onExecutar={(loteId, propostaId) => executarProposta.mutate({ loteId, propostaId })}
+        erro={erroLote?.message ?? rodadas.error?.message}
+        carregando={rodadas.isPending}
+        ocupado={ocupadaAcaoLote}
+        gerando={gerarLote.isPending || loteGerando}
+        bloqueado={bloqueadoParaLote}
+      />
     </section>
   );
 }

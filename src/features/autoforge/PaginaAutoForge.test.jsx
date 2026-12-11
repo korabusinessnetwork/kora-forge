@@ -53,10 +53,11 @@ beforeEach(() => {
 });
 
 describe('PaginaAutoForge', () => {
-  it('mostra a rodada em revisão com o resumo e o diff', async () => {
+  it('mostra a rodada em revisão e, ao abrir a mensagem, o resumo e o diff', async () => {
     renderizarComProvedores(<PaginaAutoForge />);
     expect(await screen.findByText(new RegExp(m.status.revisao))).toBeTruthy();
-    expect(screen.getByText(/autoforge\/r1/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: m.carta.abrir }));
+    expect(await screen.findByText(/autoforge\/r1/)).toBeTruthy();
     expect(screen.getByText(/clareia o botao/)).toBeTruthy();
     expect(screen.getByText(/src\/App.jsx/)).toBeTruthy();
   });
@@ -84,12 +85,13 @@ describe('PaginaAutoForge', () => {
     });
   });
 
-  it('Audit inicia modo auditoria e não envia o texto livre', async () => {
+  it('a auditoria é uma opção do formulário e não envia o texto livre', async () => {
     renderizarComProvedores(<PaginaAutoForge />);
     fireEvent.change(await screen.findByRole('textbox', { name: m.campoPedido.rotulo }), {
       target: { value: 'texto que a auditoria deve ignorar' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Audit' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: m.audit }));
+    fireEvent.click(screen.getByRole('button', { name: m.nova }));
 
     await waitFor(() => {
       expect(criarRodada).toHaveBeenCalledWith({ modo: 'audit', pedido: null });
