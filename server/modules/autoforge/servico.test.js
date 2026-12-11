@@ -1,8 +1,9 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { criarAppDeTeste } from '../../testes/apoio.js';
-import { formatarLog, extrairResumo, ultimoErroDaIa } from './servico.js';
+import { formatarLog, extrairResumo, ultimoErroDaIa, falhasDosTestes, validarPropostasLote } from './servico.js';
 
 let ctx;
 afterEach(async () => {
@@ -13,7 +14,8 @@ afterEach(async () => {
 const req = (method, url, payload) => ctx.app.inject({ method, url: `/api${url}`, headers: ctx.cabecalhos, payload });
 
 // Git e npm falsos: registram o que foi chamado e devolvem o estado pedido pelo teste.
-function comandosFalsos({ commits = '1', testes = 'sucesso', build = 'sucesso' } = {}) {
+function comandosFalsos({ commits = '1', testes = 'sucesso', build = 'sucesso', diff = ' src/App.jsx | 2 +-',
+  diffEstado = 'sucesso' } = {}) {
   const chamadas = [];
   const executarCmd = ({ cmd, args, onLinha }) => {
     chamadas.push([cmd, ...args].join(' '));
@@ -21,7 +23,7 @@ function comandosFalsos({ commits = '1', testes = 'sucesso', build = 'sucesso' }
     let saida = '';
     if (cmd === 'git' && args.includes('rev-list')) saida = commits;
     if (cmd === 'git' && args.includes('log')) saida = '6851154 feat(ui): clareia o botao principal';
-    if (cmd === 'git' && args.includes('diff')) saida = ' src/App.jsx | 2 +-';
+    if (cmd === 'git' && args.includes('diff')) { saida = diff; estado = diffEstado; }
     if (cmd === 'npm' && args[0] === 'test') { estado = testes; saida = 'Test Files  1 passed'; }
     if (cmd === 'npm' && args.join(' ') === 'run build') { estado = build; saida = 'built in 1s'; }
     if (saida && onLinha) onLinha('stdout', saida);
@@ -32,28 +34,266 @@ function comandosFalsos({ commits = '1', testes = 'sucesso', build = 'sucesso' }
 
 function novo(opcoes = {}) {
   const falsos = comandosFalsos(opcoes);
+  const prompts = [];
   let soltar = () => {};
   const trava = opcoes.trava ? new Promise((resolver) => { soltar = resolver; }) : null;
-  const iniciarAgente = opcoes.iniciarAgente ?? (async () => {
+  const iniciarAgente = async (entrada) => {
+    prompts.push(entrada.prompt);
+    if (opcoes.iniciarAgente) return opcoes.iniciarAgente(entrada);
     if (trava) await trava;
     return { codigo: 0 };
-  });
+  };
   ctx = criarAppDeTeste({
     config: {
+      supervisor: opcoes.supervisor ?? false,
       autoforge: {
         acessoIa: () => ({ url: 'http://127.0.0.1:4000', chave: 'sk-teste-do-proxy' }),
         executarCmd: falsos.executarCmd,
         iniciarAgente,
-        prepararAmbiente: () => {},
+        prepararAmbiente: (caminhos, acesso) => {
+          if (opcoes.prepararAmbiente) opcoes.prepararAmbiente(caminhos, acesso);
+          else {
+            const pasta = path.join(caminhos.iaHome, 'agente');
+            fs.mkdirSync(pasta, { recursive: true });
+            fs.writeFileSync(path.join(pasta, 'opencode.json'), JSON.stringify({ permission: {} }));
+          }
+        },
       },
     },
   });
-  return { ...falsos, soltar: () => { if (trava) soltar(); } };
+  return { ...falsos, prompts, soltar: () => { if (trava) soltar(); } };
 }
 
 const servico = () => ctx.app.servicos.autoforge;
 
+function propostasLoteTeste() {
+  return Array.from({ length: 10 }, (_, indice) => ({
+    ordem: indice + 1,
+    tipo: indice % 2 ? 'Confiabilidade' : 'UX',
+    titulo: `Melhoria fundamentada ${indice + 1}`,
+    justificativa: `A evidência ${indice + 1} mostra um ponto de melhoria.`,
+    evidencias: [{
+      caminho: 'src/App.jsx',
+      referencia: `ComponenteExemplo${indice + 1}`,
+      motivo: 'A tela não explica o próximo passo.',
+    }],
+    impactoEsperado: 'Reduzir dúvidas durante o fluxo.',
+    escopo: 'Ajustar somente o estado de erro identificado.',
+    criteriosAceite: ['O estado explica como continuar.'],
+    risco: 'Baixo.',
+  }));
+}
+
+function agenteGeradorDeLote(propostas, aoPlanejar = () => {}) {
+  return async ({ cwd, prompt, arquivoLog, env }) => {
+    if (prompt.includes('planejador de melhorias')) {
+      aoPlanejar(env);
+      fs.mkdirSync(path.join(cwd, 'src'), { recursive: true });
+      fs.writeFileSync(path.join(cwd, 'src', 'App.jsx'), 'export default function App() { return null; }');
+      fs.writeFileSync(
+        arquivoLog,
+        JSON.stringify({ type: 'text', part: { text: JSON.stringify({ propostas }) } }),
+      );
+    }
+    return { codigo: 0 };
+  };
+}
+
+describe('lotes do autoforge', () => {
+  it('gera e persiste dez propostas fundamentadas sem criar uma rodada', async () => {
+    const propostas = propostasLoteTeste();
+    let permissaoPlanejamento;
+    const { prompts } = novo({
+      iniciarAgente: agenteGeradorDeLote(propostas, (env) => {
+        permissaoPlanejamento = JSON.parse(fs.readFileSync(env.OPENCODE_CONFIG, 'utf8')).permission;
+      }),
+    });
+    const { lote, execucao } = await servico().gerarLote();
+    expect(lote.status).toBe('gerando');
+
+    const final = await execucao;
+    expect(final.status).toBe('revisao');
+    expect(final.propostas).toHaveLength(10);
+    expect(final.propostas.map((p) => p.ordem)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(final.propostas[0]).toMatchObject({
+      tipo: 'UX',
+      evidencias: [{ caminho: 'src/App.jsx' }],
+      status: 'proposta',
+    });
+    expect(servico().listar().rodadas).toHaveLength(0);
+    expect(prompts[0]).toContain('Não implemente, edite, apague nem renomeie arquivos de produto');
+    expect(permissaoPlanejamento).toMatchObject({
+      edit: 'deny',
+      bash: 'deny',
+      task: 'deny',
+      external_directory: 'deny',
+    });
+  });
+
+  it('recusa caminho de evidência fora do worktree sem persistir propostas parciais', async () => {
+    const propostas = propostasLoteTeste();
+    propostas[0].evidencias[0].caminho = '../../fora-do-repositorio.txt';
+    novo({ iniciarAgente: agenteGeradorDeLote(propostas) });
+    const { lote, execucao } = await servico().gerarLote();
+
+    const final = await execucao;
+    expect(final).toMatchObject({ id: lote.id, status: 'falhou', propostas: [] });
+    expect(final.erro).toMatch(/dez propostas válidas/i);
+  });
+
+  it('nomeia o teste que derrubou a rodada', () => {
+    const saida = [
+      '\u001b[31m FAIL \u001b[39m |server| server/modules/motorIa/servico.test.js > sobe o proxy de verdade',
+      ' Test Files  1 failed | 119 passed (120)',
+    ].join('\n');
+    expect(falhasDosTestes(saida)).toEqual([
+      '|server| server/modules/motorIa/servico.test.js > sobe o proxy de verdade',
+    ]);
+    expect(falhasDosTestes('Test Files  1 passed')).toEqual([]);
+  });
+
+  it('proposta que falhou não executa de novo', async () => {
+    novo({ iniciarAgente: agenteGeradorDeLote(propostasLoteTeste()), testes: 'falha' });
+    const { lote, execucao: gerar } = await servico().gerarLote();
+    await gerar;
+
+    const [primeira] = servico().listar().lotes.find((item) => item.id === lote.id).propostas;
+    servico().aprovarProposta(lote.id, primeira.id);
+    const { execucao } = await servico().executarProposta(lote.id, primeira.id);
+    await execucao;
+
+    const falhada = servico().listar().lotes[0].propostas.find((p) => p.id === primeira.id);
+    expect(falhada.status).toBe('falhou');
+    await expect(servico().executarProposta(lote.id, primeira.id)).rejects.toMatchObject({ codigo: 'FORGE_CONFLICT' });
+  });
+
+  it('exige aprovação da proposta e aprovação do merge antes de concluir ou iniciar a próxima', async () => {
+    novo({ iniciarAgente: agenteGeradorDeLote(propostasLoteTeste()) });
+    const { lote, execucao: gerar } = await servico().gerarLote();
+    await gerar;
+
+    const [primeira, segunda] = servico().listar().lotes.find((item) => item.id === lote.id).propostas;
+    await expect(servico().executarProposta(lote.id, primeira.id)).rejects.toMatchObject({ codigo: 'FORGE_CONFLICT' });
+    servico().aprovarProposta(lote.id, primeira.id);
+    servico().aprovarProposta(lote.id, segunda.id);
+
+    const resultado = await servico().executarProposta(lote.id, primeira.id);
+    await resultado.execucao;
+    const emRevisao = servico().listar().lotes[0].propostas.find((p) => p.id === primeira.id);
+    expect(emRevisao.status).toBe('revisao');
+    await expect(servico().executarProposta(lote.id, segunda.id)).rejects.toMatchObject({ codigo: 'FORGE_CONFLICT' });
+
+    await servico().aprovar(resultado.rodada.id);
+    const concluida = servico().listar().lotes[0].propostas.find((p) => p.id === primeira.id);
+    expect(concluida.status).toBe('concluida');
+  });
+
+  it('rejeita dados inválidos e evidências fora da raiz', () => {
+    const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'lote-autoforge-'));
+    try {
+      fs.mkdirSync(path.join(pasta, 'src'), { recursive: true });
+      fs.writeFileSync(path.join(pasta, 'src', 'App.jsx'), 'export default function App() {}');
+      const propostas = propostasLoteTeste();
+      expect(() => validarPropostasLote({ propostas: propostas.slice(0, 9) }, pasta)).toThrow(/dez propostas válidas/i);
+      propostas[0].evidencias[0].caminho = 'C:segredo.txt';
+      expect(() => validarPropostasLote({ propostas }, pasta)).toThrow(/dez propostas válidas/i);
+    } finally {
+      fs.rmSync(pasta, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('autoforge', () => {
+  it('persiste o pedido normalizado e o entrega ao agente sem shell', async () => {
+    const { prompts } = novo();
+    const { rodada, execucao } = await servico().criar({
+      modo: 'melhoria',
+      pedido: '  Deixe o AutoForge mais claro.  ',
+    });
+
+    expect(rodada).toMatchObject({
+      modo: 'melhoria',
+      pedido: 'Deixe o AutoForge mais claro.',
+      atualizarPrograma: false,
+    });
+    await execucao;
+    expect(prompts[0]).toContain(JSON.stringify('Deixe o AutoForge mais claro.'));
+    expect(prompts[0]).not.toContain('shell: true');
+  });
+
+  it('auditoria entrega o prompt operacional e pode concluir sem mudanças', async () => {
+    const { prompts } = novo({
+      commits: '0',
+      iniciarAgente: async ({ cwd }) => {
+        fs.mkdirSync(path.join(cwd, '.full-auto'), { recursive: true });
+        fs.writeFileSync(
+          path.join(cwd, '.full-auto', 'RESUMO-DO-DONO.md'),
+          'Revisei os fluxos pedidos. Não encontrei falha reproduzível, testes e build passaram.',
+        );
+        return { codigo: 0 };
+      },
+    });
+    const { rodada, execucao } = await servico().criar({ modo: 'audit', pedido: 'Este texto deve ser ignorado.' });
+
+    expect(rodada).toMatchObject({ modo: 'audit', pedido: null });
+    const final = await execucao;
+    expect(final).toMatchObject({ status: 'revisao', testes: 'ok', build: 'ok', commitResumo: null });
+    expect(prompts[0]).toContain('Faça uma auditoria operacional do Kora Forge');
+    expect(prompts[0]).toContain('fronteira de segurança');
+    expect(prompts[0]).not.toContain('Este texto deve ser ignorado.');
+    expect(prompts[0]).not.toContain('Escolha no máximo uma melhoria por rodada');
+  });
+
+  it('aprovação só pede atualização quando existe diff real', async () => {
+    const { soltar } = novo({ trava: true, diff: '' });
+    const { rodada, execucao } = await servico().criar();
+    soltar();
+    await execucao;
+
+    const aprovada = await servico().aprovar(rodada.id);
+    expect(aprovada.rodada).toMatchObject({ status: 'aprovada', atualizarPrograma: false });
+    expect(aprovada.reiniciar).toBe(false);
+  });
+
+  it('não permite revisão quando o diff não pôde ser verificado', async () => {
+    const { execucao } = await (async () => {
+      const { executarCmd } = comandosFalsos({ diffEstado: 'falha' });
+      ctx = criarAppDeTeste({
+        config: {
+          autoforge: {
+            acessoIa: () => ({ url: 'http://127.0.0.1:4000', chave: 'sk-teste' }),
+            executarCmd,
+            iniciarAgente: async () => ({ codigo: 0 }),
+            prepararAmbiente: () => {},
+          },
+        },
+      });
+      return servico().criar();
+    })();
+
+    await expect(execucao).resolves.toMatchObject({
+      status: 'falhou',
+      erro: 'Não foi possível confirmar as mudanças da rodada. Ela não pode ser aprovada ainda.',
+    });
+  });
+
+  it('sinaliza reinício supervisionado somente após merge com diff aprovado', async () => {
+    const { soltar } = novo({ trava: true, supervisor: true });
+    const { rodada, execucao } = await servico().criar();
+    soltar();
+    await execucao;
+
+    const aprovada = await servico().aprovar(rodada.id);
+    expect(aprovada.rodada.atualizarPrograma).toBe(true);
+    expect(servico().solicitarAtualizacao()).toEqual({ solicitado: true });
+    expect(fs.existsSync(path.join(ctx.home, 'autoforge', 'reiniciar'))).toBe(true);
+  });
+
+  it('não sinaliza reinício sem supervisor ou sem atualização aprovada', () => {
+    novo({ supervisor: true });
+    expect(() => servico().solicitarAtualizacao()).toThrow(/Não há atualização aprovada/);
+  });
+
   it('cria a rodada numa worktree e para em revisão quando testes e build passam', async () => {
     const { chamadas, soltar } = novo({ trava: true });
     const { rodada, execucao } = await servico().criar();
@@ -209,9 +449,113 @@ describe('autoforge', () => {
     expect(criada.statusCode).toBe(201);
     const lista = (await req('GET', '/autoforge')).json().data.rodadas;
     expect(lista.map((r) => r.id)).toContain(criada.json().data.id);
+    expect((await req('GET', '/autoforge')).json().data.atualizacaoPendente).toBe(false);
     const log = await req('GET', `/autoforge/rodadas/${criada.json().data.id}/log`);
     expect(log.statusCode).toBe(200);
     expect(typeof log.json().data.texto).toBe('string');
     soltar();
+  });
+
+  it('expõe atividade de subagente real enquanto a rodada está ativa e limpa ao terminar', async () => {
+    let liberar;
+    let notificarEstado;
+    const espera = new Promise((resolver) => { liberar = resolver; });
+    novo({
+      iniciarAgente: async ({ aoEvento, aoEstado }) => {
+        notificarEstado = aoEstado;
+        aoEstado('disponivel');
+        aoEvento({ type: 'session.created', properties: { info: { id: 'sessao-raiz' } } });
+        aoEvento({
+          type: 'message.part.updated',
+          properties: {
+            sessionID: 'sessao-raiz',
+            part: {
+              id: 'chamada-task',
+              type: 'tool',
+              tool: 'task',
+              state: {
+                status: 'running',
+                input: { subagent_type: 'dev', description: 'Atualizar o escritorio' },
+              },
+            },
+          },
+        });
+        aoEvento({
+          type: 'session.created',
+          properties: { info: { id: 'sessao-filha', parentID: 'sessao-raiz' } },
+        });
+        aoEvento({
+          type: 'message.part.updated',
+          properties: {
+            sessionID: 'sessao-filha',
+            part: { type: 'tool', tool: 'edit', state: { status: 'running' } },
+          },
+        });
+        await espera;
+        return { codigo: 0 };
+      },
+    });
+
+    const { rodada, execucao } = await servico().criar();
+    const ativa = (await req('GET', '/autoforge')).json().data.rodadas.find((item) => item.id === rodada.id);
+    expect(ativa).toMatchObject({
+      atividadeEstado: 'disponivel',
+      atividadeErro: null,
+      subagentes: [{
+        id: 'sessao-filha',
+        papel: 'dev',
+        tarefa: 'Atualizar o escritorio',
+        atividade: 'Editando arquivos',
+        estado: 'trabalhando',
+      }],
+    });
+
+    notificarEstado('indisponivel', 'fluxo de eventos interrompido');
+    const semTelemetria = (await req('GET', '/autoforge')).json().data.rodadas.find((item) => item.id === rodada.id);
+    expect(semTelemetria).toMatchObject({
+      atividadeEstado: 'indisponivel',
+      atividadeErro: 'fluxo de eventos interrompido',
+      subagentes: [],
+    });
+
+    liberar();
+    await execucao;
+    const encerrada = servico().listar().rodadas.find((item) => item.id === rodada.id);
+    expect(encerrada.subagentes).toEqual([]);
+  });
+
+  it('a rota valida e persiste pedido e modo', async () => {
+    const { soltar } = novo({ trava: true });
+    const criada = await req('POST', '/autoforge/rodadas', {
+      modo: 'melhoria',
+      pedido: 'Melhore o fluxo de inicialização.',
+    });
+
+    expect(criada.statusCode).toBe(201);
+    expect(criada.json().data).toMatchObject({
+      modo: 'melhoria',
+      pedido: 'Melhore o fluxo de inicialização.',
+      atualizarPrograma: false,
+    });
+    const grande = await req('POST', '/autoforge/rodadas', {
+      modo: 'melhoria',
+      pedido: 'x'.repeat(2001),
+    });
+    expect(grande.statusCode).toBe(400);
+    expect(grande.json().error.codigo).toBe('FORGE_VALIDATION');
+    soltar();
+  });
+
+  it('a rota solicita reinício apenas com atualização aprovada', async () => {
+    const { soltar } = novo({ trava: true, supervisor: true });
+    const { rodada, execucao } = await servico().criar();
+    soltar();
+    await execucao;
+    await servico().aprovar(rodada.id);
+
+    const reinicio = await req('POST', '/autoforge/atualizar', {});
+    expect(reinicio.statusCode).toBe(202);
+    expect(reinicio.json().data).toEqual({ solicitado: true });
+    expect(fs.existsSync(path.join(ctx.home, 'autoforge', 'reiniciar'))).toBe(true);
   });
 });

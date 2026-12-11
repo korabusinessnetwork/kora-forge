@@ -1,264 +1,237 @@
 .escritorio {
   display: flex;
   flex-direction: column;
-  gap: var(--forge-space-2);
+  gap: var(--forge-space-3);
 }
 
-.sala {
+.titulo {
+  margin: 0;
+  font-size: var(--forge-text-lg);
+}
+
+.planta {
   position: relative;
-  height: 180px;
+  min-height: 180px;
   overflow: hidden;
   border: 1px solid var(--forge-border);
   border-radius: var(--forge-radius-lg);
-  background:
-    radial-gradient(circle at 14% 18%, rgba(242, 166, 90, 0.08), transparent 45%),
-    linear-gradient(180deg, var(--forge-surface-2), var(--forge-surface));
+  background: var(--forge-surface-2);
 }
 
-.chao {
+.expandido .planta {
+  height: min(360px, 60vh);
+  min-height: 300px;
+}
+
+.salapixel {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 34px;
-  border-top: 1px solid var(--forge-border);
-  background: linear-gradient(180deg, #23262d, #1a1c21);
+  inset: 0;
+  background-image: url('./assets/escritorio-pixel.svg');
+  background-position: center;
+  background-size: cover;
+  image-rendering: pixelated;
+}
+
+.camadaPersonagens {
+  position: absolute;
+  inset: 44px var(--forge-space-3) 34px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: var(--forge-space-2);
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.estacaoPersonagem {
+  position: relative;
+  display: grid;
+  width: 36px;
+  height: 48px;
+  place-items: center;
+}
+
+.placa,
+.seloSala {
+  position: absolute;
+  padding: var(--forge-space-1) var(--forge-space-2);
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-sm);
+  background: var(--forge-bg);
+  color: var(--forge-text);
+  font-size: var(--forge-text-xs);
 }
 
 .placa {
-  position: absolute;
-  top: var(--forge-space-4);
-  left: var(--forge-space-4);
-  padding: 6px 10px;
-  border: 1px solid var(--forge-border);
-  border-radius: var(--forge-radius-sm);
-  background: rgba(0, 0, 0, 0.25);
-  color: var(--forge-text-muted);
-  font-size: var(--forge-text-xs);
+  top: var(--forge-space-3);
+  left: var(--forge-space-3);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
-.relogio {
-  position: absolute;
-  top: var(--forge-space-4);
-  right: var(--forge-space-4);
-  width: 26px;
-  height: 26px;
-  border: 2px solid var(--forge-border);
-  border-radius: 50%;
+.seloSala {
+  right: var(--forge-space-3);
+  bottom: var(--forge-space-3);
 }
 
-.relogio::before,
-.relogio::after {
-  content: '';
-  position: absolute;
-  background: var(--forge-text-muted);
-}
-
-.relogio::before {
-  left: 11px;
-  top: 5px;
-  width: 2px;
-  height: 7px;
-}
-
-.relogio::after {
-  left: 11px;
-  top: 11px;
-  width: 6px;
-  height: 2px;
-}
-
-/* Bonequinhos: a animação muda o left entre --de e --ate, e o alternado faz a volta. Parados
-   enquanto ninguém trabalha, e a legenda embaixo é quem informa o estado. */
-.boneco {
-  position: absolute;
-  bottom: 30px;
-  left: var(--de, 10%);
-  width: 16px;
-  height: 40px;
-  animation: ir var(--tempo, 7s) ease-in-out infinite alternate;
-  animation-delay: var(--atraso, 0s);
-  animation-play-state: paused;
-}
-
-.boneco::before {
-  content: '';
-  position: absolute;
-  left: 2px;
-  top: 0;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--cor, var(--forge-accent));
-}
-
-.boneco::after {
-  content: '';
-  position: absolute;
-  left: 3px;
-  top: 13px;
-  width: 10px;
-  height: 27px;
-  border-radius: 6px 6px 4px 4px;
-  background: var(--cor, var(--forge-accent));
-}
-
-.bonecoA {
-  --de: 8%;
-  --ate: 48%;
-  --tempo: 7s;
-  --cor: var(--forge-accent);
-}
-
-.bonecoB {
-  --de: 34%;
-  --ate: 58%;
-  --tempo: 9s;
-  --atraso: -3s;
-  --cor: var(--forge-info);
-}
-
-.bonecoC {
-  --de: 50%;
-  --ate: 20%;
-  --tempo: 11s;
-  --atraso: -6s;
-  --cor: var(--forge-success);
-}
-
-.ativo .boneco {
-  animation-play-state: running;
-}
-
-@keyframes ir {
-  from {
-    left: var(--de);
-  }
-  to {
-    left: var(--ate);
-  }
-}
-
-.mesa {
-  position: absolute;
-  bottom: 34px;
-  left: 64%;
-  width: 118px;
-  height: 8px;
-  border-radius: 3px;
-  background: #33363d;
-}
-
-.mesa::before,
-.mesa::after {
-  content: '';
-  position: absolute;
-  top: 8px;
-  width: 4px;
-  height: 24px;
-  background: #2b2e35;
-}
-
-.mesa::before {
-  left: 12px;
-}
-
-.mesa::after {
-  right: 12px;
-}
-
-.monitor {
-  position: absolute;
-  bottom: 42px;
-  left: 68%;
-  width: 46px;
-  height: 30px;
-  border: 2px solid #3a3e46;
-  border-radius: 4px;
-  background: #101216;
-  box-shadow: 0 0 14px rgba(242, 166, 90, 0.35);
-}
-
-.monitor::after {
-  content: '';
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  top: 8px;
-  height: 2px;
-  background: var(--forge-accent);
-  opacity: 0.7;
-}
-
-.ativo .monitor {
-  animation: brilho 2.4s ease-in-out infinite;
-}
-
-@keyframes brilho {
-  50% {
-    box-shadow: 0 0 22px rgba(242, 166, 90, 0.6);
-  }
-}
-
-.caixa {
-  position: absolute;
-  bottom: 34px;
-  left: 57%;
-  width: 22px;
-  height: 18px;
-  border: 1px solid var(--forge-border);
-  border-radius: 3px;
-  background: #2a2d34;
-}
-
-.caixa::after {
-  content: '';
-  position: absolute;
-  left: 6px;
-  right: 6px;
-  top: 7px;
-  height: 1px;
-  background: var(--forge-border);
-}
-
-.planta {
-  position: absolute;
-  bottom: 34px;
-  right: 6%;
-  width: 18px;
-  height: 26px;
-}
-
-.planta::before {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: 2px;
-  width: 14px;
-  height: 10px;
-  border-radius: 2px 2px 4px 4px;
-  background: #3b3227;
-}
-
-.planta::after {
-  content: '';
-  position: absolute;
-  bottom: 9px;
-  left: 4px;
-  width: 10px;
-  height: 15px;
-  border-radius: 50% 50% 45% 45%;
-  background: var(--forge-success);
-  opacity: 0.7;
-}
-
-.legenda {
-  margin: 0;
+.statusAtividade {
   color: var(--forge-text-muted);
   font-size: var(--forge-text-sm);
   line-height: var(--forge-leading-sm);
+}
+
+.statusAtividade p {
+  margin: 0;
+}
+
+.erroAtividade {
+  margin-top: var(--forge-space-1) !important;
+}
+
+.listaAgentes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: var(--forge-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cartaoAgente {
+  min-width: 0;
+  padding: var(--forge-space-3);
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-md);
+  background: var(--forge-surface);
+}
+
+.personagem {
+  width: 26px;
+  height: 44px;
+  image-rendering: pixelated;
+}
+
+.pele {
+  fill: var(--forge-text-muted);
+}
+
+.cabelo {
+  fill: var(--forge-accent);
+}
+
+.blusa {
+  fill: var(--forge-info);
+}
+
+.calca {
+  fill: var(--forge-surface);
+}
+
+.sapato {
+  fill: var(--forge-bg);
+}
+
+.numeroEstacao {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  min-width: 16px;
+  padding: 1px 3px;
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-sm);
+  background: var(--forge-bg);
+  color: var(--forge-text);
+  font-size: var(--forge-text-xs);
+  text-align: center;
+}
+
+.detalhesAgente {
+  min-width: 0;
+}
+
+.papel {
+  margin: 0 0 var(--forge-space-2);
+  overflow-wrap: anywhere;
+  font-size: var(--forge-text-md);
+}
+
+.campoAgente,
+.estadoAgente {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 var(--forge-space-2);
+  overflow-wrap: anywhere;
+  color: var(--forge-text);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+}
+
+.campoAgente:last-child,
+.estadoAgente {
+  margin-bottom: 0;
+}
+
+.rotuloAgente {
+  color: var(--forge-text-muted);
+  font-size: var(--forge-text-xs);
+  font-weight: 600;
+}
+
+.estadoAgente {
+  padding-left: var(--forge-space-2);
+  border-left: 3px solid currentColor;
+  font-weight: 600;
+}
+
+.trabalhando {
+  color: var(--forge-info);
+}
+
+.aguardando {
+  color: var(--forge-text-muted);
+}
+
+.concluido {
+  color: var(--forge-success);
+}
+
+.falhou {
+  color: var(--forge-danger);
+}
+
+.caminhando {
+  animation: caminhada 420ms steps(2, end) infinite alternate;
+}
+
+.caminhando .pernaEsquerda {
+  transform-box: fill-box;
+  transform-origin: center top;
+  animation: passo 420ms steps(2, end) infinite alternate;
+}
+
+.caminhando .pernaDireita {
+  transform-box: fill-box;
+  transform-origin: center top;
+  animation: passo 420ms steps(2, end) infinite alternate-reverse;
+}
+
+@keyframes caminhada {
+  from {
+    transform: translate(-4px, 0);
+  }
+  to {
+    transform: translate(4px, -2px);
+  }
+}
+
+@keyframes passo {
+  to {
+    transform: rotate(12deg);
+  }
 }
 
 /* Caixa de correio: o cabeçalho da lista e a carta que abre dentro do cartão. */
@@ -348,18 +321,25 @@
   font-size: var(--forge-text-xs);
 }
 
-/* Escritório vazio: os bonequinhos continuam no lugar, só apagados, sem animação. */
-.sala:not(.ativo) .boneco {
-  opacity: 0.35;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .boneco,
-  .ativo .monitor {
+  .caminhando,
+  .caminhando .pernaEsquerda,
+  .caminhando .pernaDireita {
     animation: none;
   }
+}
 
-  .boneco {
-    left: var(--de);
+@media (max-width: 480px) {
+  .planta {
+    min-height: 132px;
+  }
+
+  .expandido .planta {
+    height: 300px;
+    min-height: 300px;
+  }
+
+  .listaAgentes {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

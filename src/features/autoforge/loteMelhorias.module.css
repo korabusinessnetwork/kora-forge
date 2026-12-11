@@ -1,0 +1,148 @@
+.secao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-3);
+  padding: var(--forge-space-4);
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-lg);
+  background: var(--forge-surface);
+}
+
+.cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--forge-space-3);
+}
+
+.cabecalho h2,
+.cabecalho p,
+.proposta h3,
+.proposta p {
+  margin: 0;
+}
+
+.cabecalho > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-1);
+}
+
+.cabecalho p,
+.vazio,
+.aviso {
+  color: var(--forge-text-muted);
+  font-size: var(--forge-text-sm);
+}
+
+.listaLotes,
+.listaPropostas,
+.evidencias,
+.criterios {
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lote {
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-md);
+}
+
+.lote > summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--forge-space-2);
+  padding: var(--forge-space-3);
+  cursor: pointer;
+}
+
+.lote > summary:focus-visible {
+  outline: none;
+  box-shadow: var(--forge-focus-ring);
+}
+
+.lote > p,
+.lote > .listaPropostas {
+  margin: 0 var(--forge-space-3) var(--forge-space-3);
+}
+
+.listaPropostas {
+  list-style: decimal;
+  padding-left: var(--forge-space-5);
+}
+
+.proposta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-2);
+  padding: var(--forge-space-3);
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-md);
+  background: var(--forge-bg);
+}
+
+.linha {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--forge-space-2);
+}
+
+.status {
+  font-size: var(--forge-text-sm);
+}
+
+.gerando,
+.executando,
+.revisao {
+  color: var(--forge-accent);
+}
+
+.falhou,
+.interrompido {
+  color: var(--forge-danger);
+}
+
+.concluido,
+.aprovada {
+  color: var(--forge-success);
+}
+
+.descartada {
+  color: var(--forge-text-muted);
+}
+
+.evidencias,
+.criterios {
+  margin-top: var(--forge-space-1);
+  padding-left: var(--forge-space-4);
+  list-style: disc;
+}
+
+.evidencias li,
+.criterios li {
+  overflow-wrap: anywhere;
+}
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--forge-space-2);
+}
+
+.aviso,
+.vazio,
+.erro {
+  margin: 0;
+}
+
+.erro {
+  color: var(--forge-danger);
+}

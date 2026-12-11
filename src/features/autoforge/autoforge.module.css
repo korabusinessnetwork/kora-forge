@@ -24,6 +24,47 @@
   align-items: flex-start;
 }
 
+.barra > div:first-child {
+  width: 100%;
+}
+
+.pedido {
+  width: 100%;
+  min-height: 5rem;
+  padding: var(--forge-space-3);
+  resize: vertical;
+  color: var(--forge-text);
+  background: var(--forge-bg);
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-sm);
+  font: inherit;
+}
+
+.pedido::placeholder {
+  color: var(--forge-text-muted);
+}
+
+.pedido:focus-visible {
+  outline: none;
+  border-color: var(--forge-accent);
+  box-shadow: var(--forge-focus-ring);
+}
+
+.atualizacao {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--forge-space-3);
+  padding: var(--forge-space-3);
+  border: 1px solid var(--forge-accent);
+  border-radius: var(--forge-radius-md);
+  background: var(--forge-surface);
+}
+
+.atualizacao p {
+  flex: 1;
+}
+
 .lista {
   display: flex;
   flex-direction: column;

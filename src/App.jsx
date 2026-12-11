@@ -10,6 +10,7 @@ import PaginaStudio from './features/studio/PaginaStudio.jsx';
 import PaginaConfig from './features/config/PaginaConfig.jsx';
 import PaginaIa from './features/ia/PaginaIa.jsx';
 import PaginaAutoForge from './features/autoforge/PaginaAutoForge.jsx';
+import PaginaAgentesAutoForge from './features/autoforge/PaginaAgentesAutoForge.jsx';
 import PaginaChat from './features/chat/PaginaChat.jsx';
 import PaginaEficiencia from './features/eficiencia/PaginaEficiencia.jsx';
 import { obterToken } from './services/sessao.js';
@@ -37,6 +38,7 @@ export default function App() {
             <Route path="eficiencia" element={<PaginaEficiencia />} />
             <Route path="ia" element={<PaginaIa />} />
             <Route path="autoforge" element={<PaginaAutoForge />} />
+            <Route path="autoforge/agentes" element={<PaginaAgentesAutoForge />} />
             <Route path="chat" element={<PaginaChat />} />
             <Route path="config" element={<PaginaConfig />} />
           </Route>

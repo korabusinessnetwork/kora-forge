@@ -1,47 +1,61 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { Route, Routes } from 'react-router-dom';
 import { renderizarComProvedores } from '../../testes/renderizar.jsx';
 import { mensagens } from '../../mensagens.js';
 
 vi.mock('../../services/autoforge.js', () => ({
+  aprovarPropostaLote: vi.fn(),
   obterRodadas: vi.fn(),
   criarRodada: vi.fn(),
+  descartarPropostaLote: vi.fn(),
+  executarPropostaLote: vi.fn(),
+  gerarLoteAutoForge: vi.fn(),
   obterLog: vi.fn(),
   aprovarRodada: vi.fn(),
   descartarRodada: vi.fn(),
+  solicitarAtualizacaoAutoForge: vi.fn(),
 }));
 
-import { obterRodadas, criarRodada, obterLog, aprovarRodada, descartarRodada } from '../../services/autoforge.js';
+import { obterRodadas, criarRodada, obterLog, aprovarRodada, descartarRodada, solicitarAtualizacaoAutoForge } from '../../services/autoforge.js';
 import PaginaAutoForge from './PaginaAutoForge.jsx';
+import PaginaAgentesAutoForge from './PaginaAgentesAutoForge.jsx';
 
 const m = mensagens.autoforge;
 
 const RODADA = {
   id: 'r1',
   branch: 'autoforge/r1',
+  modo: 'melhoria',
+  pedido: null,
   status: 'revisao',
   commitResumo: 'feat(ui): clareia o botao',
   diffEstatistica: 'src/App.jsx | 2 +-',
   testes: 'ok',
   build: 'ok',
   erro: null,
+  atualizarPrograma: false,
   criadoEm: '2026-12-09T12:00:00.000Z',
   atualizadoEm: '2026-12-09T12:10:00.000Z',
+  atividadeEstado: 'disponivel',
+  atividadeErro: null,
+  subagentes: [],
 };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  obterRodadas.mockResolvedValue({ rodadas: [RODADA] });
+  obterRodadas.mockResolvedValue({ rodadas: [RODADA], atualizacaoPendente: false });
   obterLog.mockResolvedValue({ texto: 'linha do log' });
   criarRodada.mockResolvedValue({ ...RODADA, id: 'r2', status: 'trabalhando' });
   aprovarRodada.mockResolvedValue({ rodada: { ...RODADA, status: 'aprovada' }, reiniciar: true });
   descartarRodada.mockResolvedValue({ ...RODADA, status: 'descartada' });
+  solicitarAtualizacaoAutoForge.mockResolvedValue({ solicitado: true });
 });
 
 describe('PaginaAutoForge', () => {
   it('mostra a rodada em revisão com o resumo e o diff', async () => {
     renderizarComProvedores(<PaginaAutoForge />);
-    expect(await screen.findByText(m.status.revisao)).toBeTruthy();
+    expect(await screen.findByText(new RegExp(m.status.revisao))).toBeTruthy();
     expect(screen.getByText(/autoforge\/r1/)).toBeTruthy();
     expect(screen.getByText(/clareia o botao/)).toBeTruthy();
     expect(screen.getByText(/src\/App.jsx/)).toBeTruthy();
@@ -56,20 +70,153 @@ describe('PaginaAutoForge', () => {
     expect(obterLog).toHaveBeenCalledWith('r1');
   });
 
+  it('envia a melhoria escrita no campo', async () => {
+    renderizarComProvedores(<PaginaAutoForge />);
+    const campo = await screen.findByRole('textbox', { name: m.campoPedido.rotulo });
+    fireEvent.change(campo, { target: { value: 'Melhore o retorno para o projeto.' } });
+    fireEvent.click(screen.getByRole('button', { name: m.nova }));
+
+    await waitFor(() => {
+      expect(criarRodada).toHaveBeenCalledWith({
+        modo: 'melhoria',
+        pedido: 'Melhore o retorno para o projeto.',
+      });
+    });
+  });
+
+  it('Audit inicia modo auditoria e não envia o texto livre', async () => {
+    renderizarComProvedores(<PaginaAutoForge />);
+    fireEvent.change(await screen.findByRole('textbox', { name: m.campoPedido.rotulo }), {
+      target: { value: 'texto que a auditoria deve ignorar' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Audit' }));
+
+    await waitFor(() => {
+      expect(criarRodada).toHaveBeenCalledWith({ modo: 'audit', pedido: null });
+    });
+  });
+
+  it('mostra Atualizar programa só para merge aprovado com mudança pendente', async () => {
+    obterRodadas.mockResolvedValue({
+      rodadas: [{ ...RODADA, status: 'aprovada', atualizarPrograma: true }],
+      atualizacaoPendente: true,
+    });
+    renderizarComProvedores(<PaginaAutoForge />);
+
+    fireEvent.click(await screen.findByRole('button', { name: m.atualizarPrograma }));
+    await waitFor(() => expect(solicitarAtualizacaoAutoForge).toHaveBeenCalled());
+    expect(await screen.findByText(m.atualizacaoSolicitada)).toBeTruthy();
+  });
+
+  it('mantém o botão de atualização visível pelo indicador global da API', async () => {
+    obterRodadas.mockResolvedValue({
+      rodadas: [RODADA],
+      atualizacaoPendente: true,
+    });
+    renderizarComProvedores(<PaginaAutoForge />);
+
+    expect(await screen.findByRole('button', { name: m.atualizarPrograma })).toBeTruthy();
+  });
+
+  it('não mostra Atualizar programa antes de uma mudança ser aprovada', async () => {
+    renderizarComProvedores(<PaginaAutoForge />);
+    expect(await screen.findByText(new RegExp(m.status.revisao))).toBeTruthy();
+    expect(screen.queryByRole('button', { name: m.atualizarPrograma })).toBeNull();
+  });
+
+  it('mostra o pedido salvo junto da rodada', async () => {
+    obterRodadas.mockResolvedValue({
+      rodadas: [{ ...RODADA, pedido: 'Melhore o fluxo de inicialização.' }],
+      atualizacaoPendente: false,
+    });
+    renderizarComProvedores(<PaginaAutoForge />);
+    expect(await screen.findByText(/Melhore o fluxo de inicialização/)).toBeTruthy();
+  });
+
   it('abre o log da rodada em andamento sem clique, para acompanhar ao vivo', async () => {
     obterRodadas.mockResolvedValue({
-      rodadas: [{ ...RODADA, status: 'trabalhando', commitResumo: null, diffEstatistica: null, testes: null, build: null }],
+      rodadas: [{
+        ...RODADA,
+        status: 'trabalhando',
+        commitResumo: null,
+        diffEstatistica: null,
+        testes: null,
+        build: null,
+        subagentes: [{
+          id: 'sub-1',
+          papel: 'Implementação',
+          tarefa: 'Atualizar tela do escritório',
+          atividade: 'Criando a cena',
+          estado: 'trabalhando',
+        }],
+      }],
+      atualizacaoPendente: false,
     });
     obterLog.mockResolvedValue({ texto: 'bash: npm test' });
     renderizarComProvedores(<PaginaAutoForge />);
     expect(await screen.findByText('bash: npm test')).toBeTruthy();
     expect(obterLog).toHaveBeenCalledWith('r1');
-    expect(screen.getByText(/trabalhando há/)).toBeTruthy();
+  });
+
+  it('abre o escritório ampliado em página própria e permite voltar ao AutoForge', async () => {
+    obterRodadas.mockResolvedValue({
+      rodadas: [{
+        ...RODADA,
+        status: 'trabalhando',
+        subagentes: [{
+          id: 'sub-1',
+          papel: 'Implementação',
+          tarefa: 'Atualizar tela do escritório',
+          atividade: 'Criando a cena',
+          estado: 'trabalhando',
+        }],
+      }],
+      atualizacaoPendente: false,
+    });
+    renderizarComProvedores(
+      <Routes>
+        <Route path="/autoforge" element={<PaginaAutoForge />} />
+        <Route path="/autoforge/agentes" element={<PaginaAgentesAutoForge />} />
+      </Routes>,
+      { rota: '/autoforge' },
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: m.escritorio.verAgentes }));
+    expect(await screen.findByRole('heading', { name: m.escritorio.paginaAgentesTitulo })).toBeTruthy();
+    expect(screen.getByText('Atualizar tela do escritório')).toBeTruthy();
+    expect(screen.getByText(m.escritorio.estados.trabalhando)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: m.escritorio.voltarAutoForge }));
+    expect(await screen.findByRole('heading', { name: m.titulo })).toBeTruthy();
+  });
+
+  it('atualiza as rodadas a cada dois segundos enquanto há uma rodada ativa', async () => {
+    vi.useFakeTimers();
+    obterRodadas.mockResolvedValue({
+      rodadas: [{ ...RODADA, status: 'trabalhando' }],
+      atualizacaoPendente: false,
+    });
+
+    try {
+      renderizarComProvedores(<PaginaAutoForge />);
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(obterRodadas).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2000);
+      });
+      expect(obterRodadas).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('abrir a mensagem da caixa de correio mostra o que foi feito e o recado', async () => {
     renderizarComProvedores(<PaginaAutoForge />);
-    expect(await screen.findByText(m.escritorio.vazio)).toBeTruthy();
+    expect(await screen.findByRole('button', { name: m.escritorio.verAgentes })).toBeTruthy();
     fireEvent.click(await screen.findByRole('button', { name: m.carta.abrir }));
     const carta = await screen.findByRole('region', { name: m.carta.oQueFoi });
     expect(within(carta).getAllByText(/clareia o botao/).length).toBe(1);
@@ -84,7 +231,7 @@ describe('PaginaAutoForge', () => {
   });
 
   it('estado vazio explica como começar', async () => {
-    obterRodadas.mockResolvedValue({ rodadas: [] });
+    obterRodadas.mockResolvedValue({ rodadas: [], atualizacaoPendente: false });
     renderizarComProvedores(<PaginaAutoForge />);
     expect(await screen.findByText(m.vazio)).toBeTruthy();
   });
@@ -101,6 +248,7 @@ describe('PaginaAutoForge', () => {
   it('mostra botão de seguir o fim quando usuário rola para cima durante execução', async () => {
     obterRodadas.mockResolvedValue({
       rodadas: [{ ...RODADA, status: 'trabalhando' }],
+      atualizacaoPendente: false,
     });
     obterLog.mockResolvedValue({ texto: 'linha 1\nlinha 2\nlinha 3' });
     renderizarComProvedores(<PaginaAutoForge />);

@@ -1,0 +1,33 @@
+.pagina {
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-5);
+  width: 100%;
+}
+
+.cabecalho {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--forge-space-4);
+  flex-wrap: wrap;
+}
+
+.introducao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-1);
+}
+
+.titulo {
+  margin: 0;
+  font-size: var(--forge-text-xl);
+  line-height: var(--forge-leading-xl);
+}
+
+.descricao {
+  margin: 0;
+  color: var(--forge-text-muted);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+}

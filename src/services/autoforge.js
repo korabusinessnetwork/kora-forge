@@ -1,6 +1,10 @@
 import {
+  acaoPropostaLoteAutoForgeSchema,
   aprovacaoAutoForgeSchema,
+  atualizacaoAutoForgeSchema,
+  executarPropostaLoteAutoForgeSchema,
   listaAutoForgeSchema,
+  loteAutoForgeSchema,
   logAutoForgeSchema,
   rodadaAutoForgeSchema,
 } from '@shared/schemas/autoforge.js';
@@ -11,8 +15,37 @@ export async function obterRodadas() {
   return validarContrato(listaAutoForgeSchema, await obter('/autoforge'));
 }
 
-export async function criarRodada() {
-  return validarContrato(rodadaAutoForgeSchema, await enviar('/autoforge/rodadas', {}));
+export async function criarRodada({ modo = 'melhoria', pedido = '' } = {}) {
+  const normalizado = typeof pedido === 'string' ? pedido.trim() : null;
+  return validarContrato(rodadaAutoForgeSchema, await enviar('/autoforge/rodadas', {
+    modo,
+    pedido: normalizado || null,
+  }));
+}
+
+export async function gerarLoteAutoForge() {
+  return validarContrato(loteAutoForgeSchema, await enviar('/autoforge/lotes', {}));
+}
+
+export async function aprovarPropostaLote(loteId, propostaId) {
+  return validarContrato(
+    acaoPropostaLoteAutoForgeSchema,
+    await enviar(`/autoforge/lotes/${encodeURIComponent(loteId)}/propostas/${encodeURIComponent(propostaId)}/aprovar`, {}),
+  );
+}
+
+export async function descartarPropostaLote(loteId, propostaId) {
+  return validarContrato(
+    acaoPropostaLoteAutoForgeSchema,
+    await enviar(`/autoforge/lotes/${encodeURIComponent(loteId)}/propostas/${encodeURIComponent(propostaId)}/descartar`, {}),
+  );
+}
+
+export async function executarPropostaLote(loteId, propostaId) {
+  return validarContrato(
+    executarPropostaLoteAutoForgeSchema,
+    await enviar(`/autoforge/lotes/${encodeURIComponent(loteId)}/propostas/${encodeURIComponent(propostaId)}/executar`, {}),
+  );
 }
 
 export async function obterLog(id) {
@@ -25,4 +58,8 @@ export async function aprovarRodada(id) {
 
 export async function descartarRodada(id) {
   return validarContrato(rodadaAutoForgeSchema, await enviar(`/autoforge/rodadas/${encodeURIComponent(id)}/descartar`, {}));
+}
+
+export async function solicitarAtualizacaoAutoForge() {
+  return validarContrato(atualizacaoAutoForgeSchema, await enviar('/autoforge/atualizar', {}));
 }

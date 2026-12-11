@@ -1,12 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
+import Campo from '../../components/shared/Campo/Campo.jsx';
 import Botao from '../../components/shared/Botao/Botao.jsx';
 import { mensagens } from '../../mensagens.js';
-import { aprovarRodada, criarRodada, descartarRodada, obterLog, obterRodadas } from '../../services/autoforge.js';
+import {
+  aprovarPropostaLote,
+  aprovarRodada,
+  criarRodada,
+  descartarPropostaLote,
+  descartarRodada,
+  executarPropostaLote,
+  gerarLoteAutoForge,
+  obterLog,
+  obterRodadas,
+  solicitarAtualizacaoAutoForge,
+} from '../../services/autoforge.js';
 import estilos from './autoforge.module.css';
 import Carta from './Carta.jsx';
-import Escritorio from './Escritorio.jsx';
 import estilosEscritorio from './escritorio.module.css';
+import LoteMelhorias from './LoteMelhorias.jsx';
 
 const m = mensagens.autoforge;
 const ml = mensagens.log;
@@ -15,11 +28,25 @@ const ml = mensagens.log;
 // descartar joga a worktree fora. Nada acontece sem esses dois cliques.
 export default function PaginaAutoForge() {
   const cliente = useQueryClient();
+  const navegar = useNavigate();
   const [logAberto, setLogAberto] = useState(null);
+  const [pedido, setPedido] = useState('');
   const [aviso, setAviso] = useState(null);
   const [seguindo, setSeguindo] = useState(true);
   const logRef = useRef(null);
-  const rodadas = useQuery({ queryKey: ['autoforge'], queryFn: obterRodadas, refetchInterval: 4000 });
+  const rodadas = useQuery({
+    queryKey: ['autoforge'],
+    queryFn: obterRodadas,
+    refetchInterval: (query) => {
+      const dados = query.state.data;
+      const rodadaAtiva = (dados?.rodadas ?? []).some((rodada) => rodada.status === 'trabalhando');
+      const loteAtivo = (dados?.lotes ?? []).some((lote) => (
+        lote.status === 'gerando'
+        || lote.propostas.some((proposta) => proposta.status === 'executando')
+      ));
+      return rodadaAtiva || loteAtivo ? 2000 : false;
+    },
+  });
   const ativa = (rodadas.data?.rodadas ?? []).find((rodada) => rodada.status === 'trabalhando');
   // Rodada em andamento já abre o log, para o dono ver do começo ao fim sem clicar em nada.
   useEffect(() => {
@@ -54,11 +81,47 @@ export default function PaginaAutoForge() {
   }
 
   const atualizar = () => cliente.invalidateQueries({ queryKey: ['autoforge'] });
-  const criar = useMutation({ mutationFn: () => criarRodada(), onSuccess: atualizar });
+  const criar = useMutation({ mutationFn: (entrada) => criarRodada(entrada), onSuccess: atualizar });
   const aprovar = useMutation({ mutationFn: (id) => aprovarRodada(id), onSuccess: () => { setAviso(m.aprovada); atualizar(); } });
   const descartar = useMutation({ mutationFn: (id) => descartarRodada(id), onSuccess: atualizar });
-  const erro = criar.error ?? aprovar.error ?? descartar.error;
+  const gerarLote = useMutation({
+    mutationFn: gerarLoteAutoForge,
+    onSuccess: () => { setAviso(null); atualizar(); },
+  });
+  const aprovarProposta = useMutation({
+    mutationFn: ({ loteId, propostaId }) => aprovarPropostaLote(loteId, propostaId),
+    onSuccess: atualizar,
+  });
+  const descartarProposta = useMutation({
+    mutationFn: ({ loteId, propostaId }) => descartarPropostaLote(loteId, propostaId),
+    onSuccess: atualizar,
+  });
+  const executarProposta = useMutation({
+    mutationFn: ({ loteId, propostaId }) => executarPropostaLote(loteId, propostaId),
+    onSuccess: atualizar,
+  });
+  const solicitarAtualizacao = useMutation({
+    mutationFn: solicitarAtualizacaoAutoForge,
+    onSuccess: () => setAviso(m.atualizacaoSolicitada),
+  });
+  const erro = criar.error ?? aprovar.error ?? descartar.error ?? solicitarAtualizacao.error;
   const trabalhando = (rodadas.data?.rodadas ?? []).some((rodada) => rodada.status === 'trabalhando');
+  const lotes = rodadas.data?.lotes ?? [];
+  const loteGerando = lotes.some((lote) => lote.status === 'gerando');
+  const rodadaAguardandoRevisao = (rodadas.data?.rodadas ?? []).some((rodada) => rodada.status === 'revisao');
+  const bloqueadoParaLote = trabalhando || loteGerando || rodadaAguardandoRevisao;
+  const ocupadaAcaoLote = gerarLote.isPending || aprovarProposta.isPending || descartarProposta.isPending || executarProposta.isPending;
+  const erroLote = gerarLote.error ?? aprovarProposta.error ?? descartarProposta.error ?? executarProposta.error;
+  const atualizacaoPendente = Boolean(rodadas.data?.atualizacaoPendente)
+    || (rodadas.data?.rodadas ?? []).some((rodada) => rodada.atualizarPrograma);
+
+  function iniciarMelhoria() {
+    criar.mutate({ modo: 'melhoria', pedido });
+  }
+
+  function iniciarAuditoria() {
+    criar.mutate({ modo: 'audit', pedido: null });
+  }
 
   return (
     <section className={estilos.pagina} aria-labelledby="titulo-autoforge">
@@ -68,18 +131,66 @@ export default function PaginaAutoForge() {
       </header>
 
       <div className={estilos.barra}>
-        <Botao onClick={() => criar.mutate()} carregando={criar.isPending} desabilitado={trabalhando}>
-          {criar.isPending ? m.criando : m.nova}
-        </Botao>
+        <Campo
+          id="pedido-autoforge"
+          rotulo={m.campoPedido.rotulo}
+          microtexto={m.campoPedido.micro}
+        >
+          <textarea
+            id="pedido-autoforge"
+            className={estilos.pedido}
+            value={pedido}
+            onChange={(evento) => setPedido(evento.target.value)}
+            placeholder={m.campoPedido.placeholder}
+            maxLength={2000}
+            rows={3}
+            disabled={trabalhando || loteGerando || criar.isPending}
+          />
+        </Campo>
+        <div className={estilos.acoes}>
+          <Botao onClick={iniciarMelhoria} carregando={criar.isPending} desabilitado={trabalhando || loteGerando}>
+            {criar.isPending ? m.criando : m.nova}
+          </Botao>
+          <Botao variante="secundario" onClick={iniciarAuditoria} carregando={criar.isPending} desabilitado={trabalhando || loteGerando}>
+            {criar.isPending ? m.auditando : m.audit}
+          </Botao>
+        </div>
         <p className={estilos.muted}>{m.aviso}</p>
       </div>
 
-      <Escritorio rodada={ativa} />
+      <div className={estilos.acoes}>
+        <Botao variante="secundario" onClick={() => navegar('/autoforge/agentes')}>
+          {m.escritorio.verAgentes}
+        </Botao>
+      </div>
+
+      <LoteMelhorias
+        lotes={lotes}
+        onGerar={() => { setAviso(null); gerarLote.mutate(); }}
+        onAprovar={(loteId, propostaId) => aprovarProposta.mutate({ loteId, propostaId })}
+        onDescartar={(loteId, propostaId) => descartarProposta.mutate({ loteId, propostaId })}
+        onExecutar={(loteId, propostaId) => executarProposta.mutate({ loteId, propostaId })}
+        erro={erroLote?.message ?? rodadas.error?.message}
+        carregando={rodadas.isPending}
+        ocupado={ocupadaAcaoLote}
+        gerando={gerarLote.isPending || loteGerando}
+        bloqueado={bloqueadoParaLote}
+      />
 
       {aviso ? <p role="status" className={estilos.ok}>{aviso}</p> : null}
+      {atualizacaoPendente ? (
+        <div className={estilos.atualizacao}>
+          <p className={estilos.muted}>{m.status.comAtualizacao}</p>
+          <Botao
+            onClick={() => solicitarAtualizacao.mutate()}
+            carregando={solicitarAtualizacao.isPending}
+            desabilitado={trabalhando}
+          >
+            {solicitarAtualizacao.isPending ? m.atualizandoPrograma : m.atualizarPrograma}
+          </Botao>
+        </div>
+      ) : null}
       {erro ? <p role="alert" className={estilos.erro}>{erro.message}</p> : null}
-      {rodadas.isPending ? <p role="status">{mensagens.estados.carregando}</p> : null}
-      {rodadas.isError ? <p role="alert" className={estilos.erro}>{mensagens.estados.erroGenerico}</p> : null}
       {rodadas.data && rodadas.data.rodadas.length === 0 ? <p className={estilos.muted}>{m.vazio}</p> : null}
 
       {rodadas.data?.rodadas.length ? (
@@ -93,9 +204,13 @@ export default function PaginaAutoForge() {
         {(rodadas.data?.rodadas ?? []).map((rodada) => (
           <li key={rodada.id} className={estilos.cartao}>
             <div className={estilos.linha}>
-              <strong className={`${estilos.status} ${estilos[rodada.status]}`}>{m.status[rodada.status]}</strong>
+              <strong className={`${estilos.status} ${estilos[rodada.status]}`}>
+                {rodada.modo === 'audit' ? m.modo.audit : m.modo.melhoria} · {m.status[rodada.status]}
+              </strong>
               <span className={estilos.muted}>{new Date(rodada.criadoEm).toLocaleString('pt-BR')}</span>
             </div>
+            {rodada.pedido ? <p><strong>{m.carta.pedido}:</strong> {rodada.pedido}</p> : null}
+            {!rodada.pedido && rodada.modo === 'melhoria' ? <p className={estilos.muted}>{m.pedidoVazio}</p> : null}
             <p className={estilos.muted}>{m.rotulos.branch}: <code>{rodada.branch}</code></p>
             {rodada.commitResumo ? <p>{m.rotulos.commit}: {rodada.commitResumo}</p> : null}
             {rodada.erro ? <p className={estilos.erro}>{rodada.erro}</p> : null}

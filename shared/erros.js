@@ -1,7 +1,7 @@
 // Códigos de erro estáveis da API local. Contrato em docs/07_APIS/README.md.
 // Cada código carrega o status HTTP e a mensagem padrão, legível por humano.
 export const CODIGOS_ERRO = Object.freeze({
-  FORGE_UNAUTHORIZED: { status: 401, mensagem: 'Acesso negado à API local.' },
+  FORGE_UNAUTHORIZED: { status: 401, mensagem: 'A sessão desta aba expirou. Abra de novo o link com #token que o npm run forge imprime no terminal.' },
   FORGE_VALIDATION: { status: 400, mensagem: 'Entrada fora do contrato.' },
   FORGE_NOT_FOUND: { status: 404, mensagem: 'Rota não encontrada.' },
   FORGE_PATH_FORBIDDEN: { status: 403, mensagem: 'Caminho fora do workspace.' },
