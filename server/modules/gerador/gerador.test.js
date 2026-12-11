@@ -220,6 +220,87 @@ describe('POST /projects/:id/plano', () => {
     expect(plano.arquivos.find((arquivo) => arquivo.caminho === 'src/pages/inicio.module.css').template).toBe('studio-design');
   });
 
+  it('alterar design de projeto materializado gera diff correto com sobrescrever e pular', async () => {
+    const ctx = novo();
+    const ws = workspace();
+    const projeto = await projetoPronto(ctx, { ws });
+
+    // Salva um design inicial com duas páginas
+    const designInicial = {
+      catalogo: { versao: 1 },
+      tokens: { cor: { acento: '#123456' } },
+      paginas: [{
+        id: 'inicio', nome: 'Início', rota: '/', regioes: [{
+          id: 'secao-inicio', tipo: 'secao', props: { espacamento: 'amplo' }, filhos: [
+            { id: 'titulo-inicio', tipo: 'titulo', props: { texto: 'Olá Kora', nivel: '1' }, filhos: [] },
+          ],
+        }],
+      }, {
+        id: 'contato', nome: 'Contato', rota: '/contato', regioes: [{ id: 'rodape-contato', tipo: 'rodape', props: {}, filhos: [{ id: 'texto-contato', tipo: 'texto', props: { conteudo: 'Fale conosco' }, filhos: [] }] }],
+      }],
+    };
+    expect((await post(ctx, `/api/projects/${projeto.id}/design`, designInicial)).statusCode).toBe(200);
+
+    // Gera o plano inicial (todos criam)
+    const planoInicial = (await gerarPlano(ctx, projeto.id)).json().data;
+    expect(planoInicial.arquivos.every((a) => a.acao === 'criar')).toBe(true);
+
+    // Simula materialização: escreve todos os arquivos do plano no disco
+    for (const arquivo of planoInicial.arquivos) {
+      fs.mkdirSync(path.dirname(path.join(planoInicial.raiz, arquivo.caminho)), { recursive: true });
+      fs.writeFileSync(path.join(planoInicial.raiz, arquivo.caminho), arquivo.conteudo);
+    }
+
+    // Altera o design (muda token, texto da página inicial e adiciona uma terceira página)
+    const designAlterado = {
+      catalogo: { versao: 1 },
+      tokens: { cor: { acento: '#654321' } },
+      paginas: [{
+        id: 'inicio', nome: 'Início', rota: '/', regioes: [{
+          id: 'secao-inicio', tipo: 'secao', props: { espacamento: 'amplo' }, filhos: [
+            { id: 'titulo-inicio', tipo: 'titulo', props: { texto: 'Olá Mundo', nivel: '1' }, filhos: [] },
+          ],
+        }],
+      }, {
+        id: 'contato', nome: 'Contato', rota: '/contato', regioes: [{ id: 'rodape-contato', tipo: 'rodape', props: {}, filhos: [{ id: 'texto-contato', tipo: 'texto', props: { conteudo: 'Fale conosco' }, filhos: [] }] }],
+      }, {
+        id: 'sobre', nome: 'Sobre', rota: '/sobre', regioes: [{ id: 'secao-sobre', tipo: 'secao', props: { espacamento: 'normal' }, filhos: [{ id: 'titulo-sobre', tipo: 'titulo', props: { texto: 'Sobre nós', nivel: '2' }, filhos: [] }] }],
+      }],
+    };
+    expect((await post(ctx, `/api/projects/${projeto.id}/design`, designAlterado)).statusCode).toBe(200);
+
+    // Gera o novo plano
+    const planoNovo = (await gerarPlano(ctx, projeto.id)).json().data;
+
+    // Verifica que tokens.css e inicio.jsx mostram sobrescrever (conteúdo mudou)
+    const tokensArquivo = planoNovo.arquivos.find((a) => a.caminho === 'src/styles/tokens.css');
+    expect(tokensArquivo.acao).toBe('sobrescrever');
+    expect(tokensArquivo.tamanhoAtual).toBe(Buffer.byteLength(planoInicial.arquivos.find((a) => a.caminho === 'src/styles/tokens.css').conteudo, 'utf8'));
+
+    const inicioJsx = planoNovo.arquivos.find((a) => a.caminho === 'src/pages/inicio.jsx');
+    expect(inicioJsx.acao).toBe('sobrescrever');
+    expect(inicioJsx.tamanhoAtual).toBe(Buffer.byteLength(planoInicial.arquivos.find((a) => a.caminho === 'src/pages/inicio.jsx').conteudo, 'utf8'));
+
+    // Verifica que App.jsx mostra sobrescrever (rotas mudaram - nova página adicionada)
+    const appJsx = planoNovo.arquivos.find((a) => a.caminho === 'src/App.jsx');
+    expect(appJsx.acao).toBe('sobrescrever');
+
+    // Verifica que a nova página aparece como criar
+    const sobreJsx = planoNovo.arquivos.find((a) => a.caminho === 'src/pages/sobre.jsx');
+    expect(sobreJsx.acao).toBe('criar');
+
+    // Verifica que contato.jsx mostra pular (conteúdo não mudou)
+    const contatoJsx = planoNovo.arquivos.find((a) => a.caminho === 'src/pages/contato.jsx');
+    expect(contatoJsx.acao).toBe('pular');
+
+    // Verifica que arquivos não tocados pelo design continuam como pular
+    const claude = planoNovo.arquivos.find((a) => a.caminho === 'CLAUDE.md');
+    expect(claude.acao).toBe('pular');
+
+    // Hash muda porque o design mudou
+    expect(planoNovo.hashBlueprint).not.toBe(planoInicial.hashBlueprint);
+  });
+
   it('arquivo idêntico vira pular, diferente vira sobrescrever', async () => {
     const ctx = novo();
     const ws = workspace();
