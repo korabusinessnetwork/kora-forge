@@ -41,3 +41,5 @@
 .tabela th, .tabela td { text-align: left; padding: var(--forge-space-1) var(--forge-space-2); border-bottom: 1px solid var(--forge-border); }
 .tabela th { color: var(--forge-text-muted); font-weight: 500; }
 .relatorio { max-height: 420px; overflow: auto; white-space: pre-wrap; font-family: var(--forge-font-mono); font-size: var(--forge-text-xs); background: var(--forge-bg); padding: var(--forge-space-3); border-radius: var(--forge-radius-sm); border: 1px solid var(--forge-border); }
+.memoria { display: flex; flex-direction: column; gap: var(--forge-space-2); padding: var(--forge-space-3); border: 1px solid var(--forge-border); border-radius: var(--forge-radius-sm); background: var(--forge-surface-2); }
+.memoria h3 { margin: 0; font-size: var(--forge-text-md); }

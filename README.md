@@ -74,11 +74,12 @@ Para entender o produto, comece por `docs/00_VISAO/README.md` e siga a numeraç�
 
 ```powershell
 npm ci
-npm run forge:init
 npm run forge
 ```
 
-Abra a URL que o terminal imprime: ela carrega o token de sessão. Detalhes em `INSTALACAO.md`.
+O `npm run forge` é o único comando do dia a dia. Ele inicializa o banco na primeira execução, sobe
+a API e o front e abre a URL autenticada. Se o Forge já estiver ativo, ele informa isso e abre o
+mesmo Forge em vez de iniciar uma segunda instância.
 
 `npm ci`, não `npm install`: o `install` do zero falha em npm 10.9.7 (R-07 em `memory/bugs.md`).
 Se o `ci` parar em `node-gyp` do `better-sqlite3`, use `npm ci --ignore-scripts`, porque o pacote

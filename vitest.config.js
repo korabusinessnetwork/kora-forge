@@ -18,7 +18,7 @@ export default defineConfig({
           testTimeout: 30000,
           // `vite.config.test.js` guarda a configuração do dev server, que roda em Node e não no
           // browser: o proxy de `/api` precisa encaminhar WebSocket, senão o log ao vivo cala.
-          include: ['server/**/*.test.js', 'shared/**/*.test.js', 'vite.config.test.js'],
+          include: ['server/**/*.test.js', 'shared/**/*.test.js', 'scripts/**/*.test.mjs', 'vite.config.test.js'],
         },
       },
       {

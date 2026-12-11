@@ -4,7 +4,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parar as pararArvore } from '../../lib/processo.js';
-import { ambienteDasChaves } from './conexoes.js';
+import { ambienteDasChaves, PROVEDORES_IA } from './conexoes.js';
 import { caminhosRuntime } from './runtime.js';
 
 // Motor de IA como processo auxiliar, uma capacidade própria do Forge (ADR-010, ADR-013):
@@ -61,7 +61,7 @@ export function criarServicoMotorIa({
   const runtimeOk = () => fs.existsSync(caminhos.python);
 
   function ambienteBase(chaves) {
-    return {
+    const env = {
       ...process.env,
       ...chaves,
       LITELLM_MASTER_KEY: chaveProxy,
@@ -72,6 +72,10 @@ export function criarServicoMotorIa({
       ...(vault ? { IA_VAULT: vault } : {}),
       PYTHONIOENCODING: 'utf-8',
     };
+    for (const provedor of Object.values(PROVEDORES_IA)) {
+      if (provedor.enviar_ao_motor === false) delete env[provedor.env];
+    }
+    return env;
   }
 
   function estadoPublico() {

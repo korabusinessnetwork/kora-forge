@@ -52,7 +52,7 @@ def ler(arq: Path, desde: datetime) -> list[dict]:
 
 def assinatura(r: dict) -> str:
     """Normaliza o erro para agrupar repeticoes: tira caminhos, numeros e ids."""
-    txt = (r.get("erro") or "").strip()
+    txt = (r.get("erroCodigo") or r.get("resumo") or r.get("erro") or "").strip()
     linhas = [l.strip() for l in txt.splitlines() if l.strip()]
     chave = next((l for l in reversed(linhas) if re.search(r"error|erro|fail|not|denied|invalid|no such|n[aã]o", l, re.I)),
                  linhas[-1] if linhas else "?")
@@ -205,8 +205,8 @@ def montar(acoes, proxy, d, dias, analise_ia: str = "") -> tuple[str, str]:
 
     R.append("## Últimas falhas do agente (detalhe)\n")
     for e in d["erros"][-10:]:
-        R.append(f"- **{e['ts'][:16]}** `{e.get('ferramenta')}` em `{e.get('projeto')}`: `{e.get('alvo', '')[:90]}`\n"
-                 f"  > {e.get('erro', '')[-220:].replace(chr(10), ' ')}")
+        R.append(f"- **{e['ts'][:16]}** `{e.get('ferramenta')}` em `{e.get('projeto')}`: "
+                 f"{e.get('resumo') or e.get('erroCodigo') or 'Falha registrada.'}")
     relatorio = "\n".join(R) + "\n"
 
     # resumo curto para a IA ler antes de cada tarefa

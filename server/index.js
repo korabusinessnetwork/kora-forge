@@ -31,7 +31,30 @@ async function iniciar() {
   const pastaDist = MODO_DEV ? null : path.join(RAIZ, 'dist');
   const servindoFront = pastaDist !== null && fs.existsSync(path.join(pastaDist, 'index.html'));
 
-  const app = construirApp({ db, tokenSessao, config, versao, logger: true, pastaDist });
+  let encerrando = false;
+  const encerrar = async () => {
+    if (encerrando) return;
+    encerrando = true;
+    apagarPaginaDeAbertura(config.home);
+    try {
+      await app.close();
+      db.close();
+      process.exit(0);
+    } catch (erro) {
+      console.error(`FORGE_SHUTDOWN_FAILED: ${erro?.message ?? erro}`);
+      process.exit(1);
+    }
+  };
+
+  const app = construirApp({
+    db,
+    tokenSessao,
+    config,
+    versao,
+    logger: true,
+    pastaDist,
+    solicitarEncerramento: () => { void encerrar(); },
+  });
   await app.listen({ host: config.host, port: config.porta });
 
   // O token vai no fragmento da URL: nunca chega ao servidor, nunca entra em log de acesso.
@@ -61,15 +84,8 @@ async function iniciar() {
     }
   }
 
-  const encerrar = async () => {
-    // onClose do app mata os processos filhos: dev server não fica órfão.
-    apagarPaginaDeAbertura(config.home);
-    await app.close();
-    db.close();
-    process.exit(0);
-  };
-  process.once('SIGINT', encerrar);
-  process.once('SIGTERM', encerrar);
+  process.once('SIGINT', () => { void encerrar(); });
+  process.once('SIGTERM', () => { void encerrar(); });
 }
 
 iniciar().catch((erro) => {

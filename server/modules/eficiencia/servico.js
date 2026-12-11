@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { CATALOGO, ErroEficiencia, calcularCustoUsd, resumirPainel } from '../../../shared/eficiencia/motor.js';
+import { CATALOGO, ErroEficiencia, calcularCustoUsd, projetarGastoEspeculativo, resumirPainel } from '../../../shared/eficiencia/motor.js';
 import { ErroForge } from '../../lib/erro.js';
 
 const COLUNAS = `
@@ -109,5 +109,13 @@ export function criarServicoEficiencia({ db, settings, registrarEvento = () => t
     return resumirPainel({ chamadas, tetoUsd, periodo, intencao }, catalogo);
   }
 
-  return { registrar, listar, painel };
+  function gastosEspeculativos({ uso, periodo }) {
+    try {
+      return projetarGastoEspeculativo({ uso, periodo }, catalogo);
+    } catch (erro) {
+      throw traduzirErroEficiencia(erro);
+    }
+  }
+
+  return { registrar, listar, painel, gastosEspeculativos };
 }

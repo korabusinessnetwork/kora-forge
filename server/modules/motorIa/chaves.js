@@ -7,6 +7,11 @@ import { PROVEDORES_IA, criarConexaoIa, lerChaveIa, listarConexoesIa, marcarTest
 
 // Como testar uma chave em cada provedor: uma chamada barata que exige autenticação.
 const TESTES = {
+  anthropic: {
+    url: 'https://api.anthropic.com/v1/models?limit=1',
+    cabecalho: 'x-api-key',
+    cabecalhos: { 'anthropic-version': '2023-06-01' },
+  },
   groq: { url: 'https://api.groq.com/openai/v1/models' },
   gemini: { url: 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', cabecalho: 'x-goog-api-key' },
   openrouter: { url: 'https://openrouter.ai/api/v1/key' },
@@ -67,7 +72,9 @@ export function criarServicoChavesIa({ db, cofre, motorIa, iaHome, fetchFn = fet
       resultado.adicionadas.push({ alias: criada.alias, provedor: alvo, nome: PROVEDORES_IA[alvo].nome });
     }
     if (resultado.adicionadas.length) {
-      motorIa.marcarPendente();
+      if (resultado.adicionadas.some(({ provedor: id }) => PROVEDORES_IA[id].enviar_ao_motor !== false)) {
+        motorIa.marcarPendente();
+      }
       registrarEvento('ia.chaves_adicionadas', { aliases: resultado.adicionadas.map((a) => a.alias) });
     }
     return resultado;
@@ -85,8 +92,13 @@ export function criarServicoChavesIa({ db, cofre, motorIa, iaHome, fetchFn = fet
     const bruto = lerChaveIa(cofre, id);
     const valor = PROVEDORES_IA[c.provedor].conta_na_chave && bruto.includes(':') ? bruto.split(':').slice(1).join(':') : bruto;
     const t = testeDoProvedor(c.provedor);
-    const headers = t.cabecalho ? { [t.cabecalho]: valor } : { Authorization: `Bearer ${valor}` };
+    const headers = {
+      ...(t.cabecalho ? { [t.cabecalho]: valor } : { Authorization: `Bearer ${valor}` }),
+      ...(t.cabecalhos ?? {}),
+    };
     let resultado;
+    let codigo = null;
+    const inicio = performance.now();
     try {
       const r = await fetchFn(t.url, {
         method: t.method ?? 'GET',
@@ -98,17 +110,28 @@ export function criarServicoChavesIa({ db, cofre, motorIa, iaHome, fetchFn = fet
       else if (r.status === 401 || r.status === 403) resultado = { ok: false, detalhe: 'chave inválida ou sem permissão' };
       else if (r.status === 429) resultado = { ok: true, detalhe: 'válida, mas sem cota agora (429)' };
       else resultado = { ok: false, detalhe: `erro ${r.status}` };
-    } catch {
+      if (!r.ok && r.status !== 429) codigo = r.status === 401 || r.status === 403
+        ? 'FORGE_PROVIDER_AUTH'
+        : 'FORGE_PROVIDER_HTTP_ERROR';
+    } catch (erro) {
       resultado = { ok: false, detalhe: 'sem conexão com o provedor' };
+      codigo = erro?.name === 'TimeoutError' ? 'FORGE_PROVIDER_TIMEOUT' : 'FORGE_PROVIDER_NETWORK';
     }
     marcarTeste(db, id, resultado.ok);
+    registrarEvento('ia.chave_testada', {
+      provedor: c.provedor,
+      operacao: 'teste_conexao',
+      estado: resultado.ok ? 'sucesso' : 'erro',
+      duracaoMs: Math.max(0, Math.round(performance.now() - inicio)),
+      ...(codigo ? { codigo } : {}),
+    });
     return resultado;
   }
 
   function remover(id) {
-    buscarConexao(id);
+    const conexao = buscarConexao(id);
     removerConexaoIa(db, id);
-    motorIa.marcarPendente();
+    if (PROVEDORES_IA[conexao.provedor].enviar_ao_motor !== false) motorIa.marcarPendente();
     registrarEvento('ia.chave_removida');
     return { ok: true };
   }

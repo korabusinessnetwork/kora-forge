@@ -1,0 +1,39 @@
+﻿Categoria;Item;Valor;Observacoes
+Resumo;Tipo;Computador desktop;Arquitetura x64
+Sistema operacional;Edição;Windows 11 Pro;64 bits
+Sistema operacional;Versão;10.0.26300;Build 26300
+Placa-mãe;Fabricante;Gigabyte Technology Co. Ltd.;
+Placa-mãe;Modelo;A320M-S2H-CF;
+Placa-mãe;Slots de memória;4;Informado pelo sistema
+Placa-mãe;Capacidade máxima de memória;128 GB;Informado pelo sistema
+BIOS;Fabricante;American Megatrends International LLC.;
+BIOS;Versão;F59a;
+Processador;Modelo;AMD Ryzen 5 3500X 6-Core Processor;
+Processador;Fabricante;AMD;
+Processador;Núcleos;6;
+Processador;Processadores lógicos;6;
+Processador;Frequência máxima reportada;3600 MHz;
+Processador;Frequência na consulta;3600 MHz;Frequência instantânea
+Processador;Cache L2;3072 KB;
+Processador;Cache L3;32768 KB;
+Processador;Soquete;AM4;
+Processador;Virtualização no firmware;Habilitada;
+Processador;Extensões de monitor de VM;Não reportadas como disponíveis pelo Windows;
+Memória;Total instalado;16 GB;15.92 GB visíveis ao sistema
+Memória;Módulo 1;8 GB;TEAMGROUP-UD4-2666, configurado a 2666 MHz
+Memória;Módulo 2;8 GB;TEAMGROUP-UD4-3000, configurado a 2666 MHz
+Memória;Observação de slots;Ambos identificados como DIMM 1;A identificação de posição pode estar incorreta no firmware
+Gráficos;GPU;NVIDIA GeForce GTX 1650 SUPER;
+Gráficos;Memória de vídeo;4 GB;Valor reportado pelo sistema
+Gráficos;Versão do driver;32.0.16.2147;
+Tela;Resolução ativa;1366 x 768;
+Tela;Taxa de atualização;59 Hz;
+Tela;Profundidade de cor;32 bits;
+Tela;Identificação;Monitor Genérico PnP;Marca e modelo não identificados pelo Windows
+Armazenamento;SSD;KINGSTON SA400S37240G;SATA, aproximadamente 240 GB, saudável segundo o Windows
+Armazenamento;Unidade C:;222.48 GB;NTFS, 12.50 GB livres, unidade de inicialização e sistema
+Armazenamento;HD;WDC WD10EZEX-08WN4A0;SATA, aproximadamente 1 TB, saudável segundo o Windows
+Armazenamento;Unidade D:;931.51 GB;NTFS, 585.19 GB livres, rótulo Novo volume
+Rede;Ethernet;Realtek PCIe GbE Family Controller;Velocidade reportada de 1000 Mbps
+Rede;Adaptador virtual;Famatech Radmin VPN Ethernet Adapter;Velocidade reportada de 100 Mbps
+Energia;Bateria;Não detectada;Compatível com computador desktop

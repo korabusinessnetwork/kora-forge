@@ -4,7 +4,8 @@
 **Data**: 2026-12-05
 **Decisores**: Matheus Bonato
 **Supersede**: nenhum. Complementa o ADR-004 (copiloto opcional), o ADR-006 (cofre) e o ADR-008
-(harness), e usa o critério do ADR-010 (capacidades próprias)
+(harness), e usa o critério do ADR-010 (capacidades próprias). A decisão sobre memória Obsidian
+na seção 6 foi supersedida pelo ADR-015.
 
 ---
 
@@ -68,11 +69,14 @@ E bate de frente com duas regras do Forge, que esta decisão precisa resolver em
 
    Consequência direta: **o cofre, previsto para a Fase 3, é antecipado e vira o primeiro bloco da fusão.**
 
-4. **O copiloto (ADR-004) ganha o provedor "IA Grátis (local)", e ele é o padrão.** A Anthropic
-   continua disponível como opção paga. Os princípios nº 1 e nº 2 não mudam: copiloto desligado por
-   padrão, enfeite e nunca engrenagem, todo fluxo funcionando sem ele. O teto mensal em dólar continua
-   valendo para provedores pagos; para o IA Grátis o limite é a cota gratuita, registrada em
-   `copilot_calls` com custo zero.
+4. **O copiloto (ADR-004) ganha o provedor "IA Grátis (local)", e ele é o padrão.** A chave da
+   Anthropic pode ser guardada no cofre pela galeria, mas isso não integra Claude à geração: ela não
+   entra no ambiente nem nas filas do motor. O botão de teste consulta apenas a lista de modelos,
+   sob ação explícita do dono. Qualquer integração de geração continua futura, paga e dependente de
+   opt-in próprio. Os princípios nº 1 e nº 2 não mudam: copiloto desligado por padrão, enfeite e
+   nunca engrenagem, todo fluxo funcionando sem ele. O teto mensal em dólar continua valendo para
+   provedores pagos; para o IA Grátis o limite é a cota gratuita, registrada em `copilot_calls` com
+   custo zero.
 
 5. **O harness da Fase 6 (ADR-008) aceita dois motores de build:** o Claude Code, como já previsto, e o
    **OpenCode com o IA Grátis**, já funcionando. O Forge despacha, observa e registra; quem constrói
@@ -80,7 +84,8 @@ E bate de frente com duas regras do Forge, que esta decisão precisa resolver em
    painel de relatórios e do ciclo de aprendizado por modelo.
 
 6. **A memória no Obsidian continua opcional.** A pasta do vault é uma configuração do Forge; sem ela,
-   as lições ficam em `~/.kora-forge/ia/aprendizados/`.
+   as lições ficam em `~/.kora-forge/ia/aprendizados/`. Esta decisão foi supersedida pelo ADR-015:
+   o Forge mantém um vault operacional dedicado sob `FORGE_HOME`.
 
 ## Alternativas Consideradas
 

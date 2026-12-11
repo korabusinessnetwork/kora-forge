@@ -46,6 +46,7 @@ import { criarServicoAgenteCodigo } from './modules/agenteCodigo/servico.js';
 import rotasAgenteCodigo from './modules/agenteCodigo/rotas.js';
 import { criarServicoAutoForge } from './modules/autoforge/servico.js';
 import rotasAutoForge from './modules/autoforge/rotas.js';
+import { criarServicoMemoriaObsidiana } from './modules/memoriaObsidiana/servico.js';
 
 // Nunca logar segredo (C6): o token e headers de autorização saem redigidos.
 const CAMINHOS_REDIGIDOS = ['req.headers["x-forge-token"]', 'req.headers.authorization', 'req.headers.cookie'];
@@ -78,15 +79,37 @@ export function traduzirErro(erro, log = null) {
   return new ErroForge('FORGE_INTERNAL');
 }
 
-export function construirApp({ db, tokenSessao, config, versao, logger = false, pastaDist = null, pluginsApi = [] }) {
+export function construirApp({ db, tokenSessao, config, versao, logger = false, pastaDist = null, pluginsApi = [], solicitarEncerramento = () => {} }) {
   const app = Fastify({ logger: opcoesDeLog(logger) });
 
   app.decorateRequest('forgeInicio', 0);
+  app.decorateRequest('forgeErroCodigo', null);
+  app.decorateRequest('forgeAutorizado', false);
   app.addHook('onRequest', async (request) => {
     request.forgeInicio = performance.now();
   });
 
   const registrarEvento = criarRegistradorDeEventos({ db, log: app.log });
+  const caminhosIa = caminhosRuntime(config.home);
+  const memoriaObsidiana = criarServicoMemoriaObsidiana({
+    db,
+    vault: config.iaVault,
+    vaultLegado: config.iaVaultLegado ?? null,
+    iaHome: caminhosIa.iaHome,
+    log: app.log,
+    registrarEvento,
+  });
+  app.addHook('onResponse', async (request, reply) => {
+    if (!request.forgeAutorizado || !request.url.startsWith('/api/') || !['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method)) return;
+    const rota = request.routeOptions?.url ?? '/nao-encontrada';
+    registrarEvento('forge.acao', {
+      method: request.method,
+      route: rota,
+      statusCode: reply.statusCode,
+      duracaoMs: Math.max(0, Math.round(performance.now() - request.forgeInicio)),
+      erroCodigo: request.forgeErroCodigo,
+    }, request.params?.projectId ?? null);
+  });
   const settings = criarServicoSettings({
     db,
     padrao: {
@@ -109,9 +132,9 @@ export function construirApp({ db, tokenSessao, config, versao, logger = false, 
   const cofre = criarServicoCofre({ db, home: config.home, registrarEvento });
   garantirTemplatesIa(db);
   const motorIa = criarServicoMotorIa({ db, home: config.home, cofre, registrarEvento, ...(config.motorIa ?? {}) });
-  const chat = criarServicoChat({ db, acessoIa: config.chat?.acessoIa ?? (() => motorIa.acessoInterno()), fetchFn: config.chat?.fetchFn ?? fetch, registrarEvento });
+  const chat = criarServicoChat({ db, acessoIa: config.chat?.acessoIa ?? (() => motorIa.acessoInterno()), fetchFn: config.chat?.fetchFn ?? fetch, registrarEvento, memoriaObsidiana });
   const copiloto = criarServicoCopiloto({ db, acessoIa: config.copiloto?.acessoIa ?? (() => motorIa.acessoInterno()), fetchFn: config.copiloto?.fetchFn ?? fetch, registrarEvento });
-  const agenteCodigo = criarServicoAgenteCodigo({ home: config.home, acessoIa: config.agenteCodigo?.acessoIa ?? (() => motorIa.acessoInterno()), vault: config.iaVault ?? null, registrarEvento, ...(config.agenteCodigo?.plataforma ? { plataforma: config.agenteCodigo.plataforma } : {}), ...(config.agenteCodigo?.spawnImpl ? { spawnImpl: config.agenteCodigo.spawnImpl } : {}) });
+  const agenteCodigo = criarServicoAgenteCodigo({ home: config.home, acessoIa: config.agenteCodigo?.acessoIa ?? (() => motorIa.acessoInterno()), vault: config.iaVault ?? null, memoriaObsidiana, registrarEvento, ...(config.agenteCodigo?.plataforma ? { plataforma: config.agenteCodigo.plataforma } : {}), ...(config.agenteCodigo?.spawnImpl ? { spawnImpl: config.agenteCodigo.spawnImpl } : {}) });
   const relatorioIa = criarServicoRelatorioIa({ caminhos: caminhosRuntime(config.home), acessoIa: () => motorIa.acessoInterno(), vault: config.iaVault ?? null, ...(config.relatorioIa ?? {}) });
   const chavesIa = criarServicoChavesIa({ db, cofre, motorIa, iaHome: caminhosRuntime(config.home).iaHome, fetchFn: config.fetchIa ?? fetch, registrarEvento });
   const autoforge = criarServicoAutoForge({
@@ -122,12 +145,15 @@ export function construirApp({ db, tokenSessao, config, versao, logger = false, 
     ...(config.autoforge?.executarCmd ? { executarCmd: config.autoforge.executarCmd } : {}),
     ...(config.autoforge?.iniciarAgente ? { iniciarAgente: config.autoforge.iniciarAgente } : {}),
     ...(config.autoforge?.prepararAmbiente ? { prepararAmbiente: config.autoforge.prepararAmbiente } : {}),
+    supervisor: config.supervisor === true,
     registrarEvento,
+    memoriaObsidiana,
   });
-  app.decorate('servicos', { settings, presets, projetos, regras, catalogo, design, gerador, runner, transmissor, registrarEvento, ideias, eficiencia, cofre, motorIa, chavesIa, chat, copiloto, agenteCodigo, relatorioIa, autoforge });
+  app.decorate('servicos', { settings, presets, projetos, regras, catalogo, design, gerador, runner, transmissor, registrarEvento, ideias, eficiencia, cofre, motorIa, chavesIa, chat, copiloto, agenteCodigo, relatorioIa, autoforge, memoriaObsidiana });
   app.addHook('onClose', async () => {
     runner.encerrarTudo();
     motorIa.parar({ silencioso: true });
+    await memoriaObsidiana.encerrar();
   });
 
   app.register(fastifyWebsocket);
@@ -153,6 +179,7 @@ export function construirApp({ db, tokenSessao, config, versao, logger = false, 
 
     instancia.setErrorHandler((erro, request, reply) => {
       const tratado = traduzirErro(erro, request.log);
+      request.forgeErroCodigo = tratado.codigo;
       reply.code(tratado.status);
       return envelopeDeErro(request, tratado);
     });
@@ -165,11 +192,11 @@ export function construirApp({ db, tokenSessao, config, versao, logger = false, 
 
     instancia.register(rotasHealth, { versao, settings, cofre, copiloto });
     instancia.register(rotasCofre, { cofre });
-    instancia.register(rotasIa, { motorIa, chavesIa, relatorioIa });
+    instancia.register(rotasIa, { motorIa, chavesIa, relatorioIa, memoriaObsidiana });
     instancia.register(rotasChat, { chat });
     instancia.register(rotasCopiloto, { copiloto });
     instancia.register(rotasAgenteCodigo, { agenteCodigo, projetos, settings });
-    instancia.register(rotasAutoForge, { autoforge });
+    instancia.register(rotasAutoForge, { autoforge, solicitarEncerramento });
     instancia.register(rotasSettings, { settings });
     instancia.register(rotasPresets, { presets });
     instancia.register(rotasProjetos, { projetos, presets, regras, settings });
@@ -179,7 +206,7 @@ export function construirApp({ db, tokenSessao, config, versao, logger = false, 
     instancia.register(rotasGerador, { gerador, projetos, presets, design, settings });
     instancia.register(rotasRunner, { runner, gerador, projetos, presets, design, settings, transmissor });
     instancia.register(rotasIdeias, { ideias });
-    instancia.register(rotasEficiencia, { eficiencia });
+    instancia.register(rotasEficiencia, { eficiencia, relatorioIa });
     for (const plugin of pluginsApi) instancia.register(plugin);
   }, { prefix: '/api' });
 
@@ -196,5 +223,6 @@ export function construirApp({ db, tokenSessao, config, versao, logger = false, 
     });
   }
 
+  memoriaObsidiana.iniciar();
   return app;
 }

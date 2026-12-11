@@ -77,3 +77,13 @@ export const relatorioIaSchema = z.strictObject({
   relatorio: z.string().nullable(),
   resumo: z.string().nullable(),
 });
+
+export const memoriaObsidianaSchema = z.strictObject({
+  estado: z.enum(['sincronizado', 'pendente', 'nao-configurado', 'erro']),
+  vaultNome: z.string().nullable(),
+  vaultPath: z.string().nullable(),
+  vaultUri: z.string().nullable(),
+  pendentes: z.number().int().nonnegative(),
+  ultimaSincronizacao: z.string().nullable(),
+  detalhe: z.string().nullable(),
+});

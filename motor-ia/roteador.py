@@ -11,6 +11,7 @@ Cada decisao vai para roteamento.log (para voce ver e ajustar).
 from __future__ import annotations
 
 import json
+import logging
 import re
 import time
 from datetime import datetime
@@ -196,8 +197,8 @@ def _salvar_bloqueios() -> None:
         LOGS.mkdir(exist_ok=True)
         vivos = {k: v for k, v in BLOQUEIOS.items() if v["ate"] > time.time()}
         BLOQ_ARQ.write_text(json.dumps(vivos, ensure_ascii=False), encoding="utf-8")
-    except Exception:
-        pass
+    except Exception as erro:
+        logging.warning("Falha ao salvar bloqueios de cota local (%s).", type(erro).__name__)
 
 
 def _segundos_ate_voltar(msg: str) -> float:
@@ -290,8 +291,8 @@ def _registrar(kwargs: dict, status: str) -> None:
         LOGS.mkdir(exist_ok=True)
         with (LOGS / "proxy.jsonl").open("a", encoding="utf-8") as f:
             f.write(json.dumps(reg, ensure_ascii=False) + "\n")
-    except Exception:
-        pass
+    except Exception as erro:
+        logging.warning("Falha ao registrar chamada de IA no log local (%s).", type(erro).__name__)
 
 
 roteador_auto = RoteadorAuto()

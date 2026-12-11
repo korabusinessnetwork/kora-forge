@@ -22,8 +22,11 @@ nunca no meio da execução.
 git clone <repo> kora-forge
 cd kora-forge
 npm ci
-npm run forge:init
 ```
+
+`npm run forge` prepara o banco e aplica as migrations na primeira execução. `npm run forge:init`
+continua disponível para quem quiser inicializar a pasta de dados antes de abrir o Forge, mas não é
+um passo obrigatório.
 
 Use `npm ci`, **não** `npm install`. Um `install` do zero falha em npm 10.9.7 com
 `Cannot read properties of null (reading 'edgesOut')`, e o repositório só instala porque o
@@ -33,9 +36,9 @@ Se o `npm ci` parar em `Could not find any Visual Studio installation`, ele est�
 compilar o `better-sqlite3` sem precisar. Rode `npm ci --ignore-scripts`: o pacote traz o binário
 pré-compilado para Windows e funciona sem toolchain C++ (R-02).
 
-O `forge:init` cria `~/.kora-forge/` (com `presets/` e `logs/`), gera o banco SQLite e aplica
-as migrations. Pode rodar de novo sem efeito colateral. O cofre de segredos é criado na página
-**IA**, com uma senha mestre (ADR-006). A chave de sessão é recriada a cada boot, não no init.
+O primeiro boot cria `~/.kora-forge/` (com `presets/` e `logs/`), gera o banco SQLite e aplica as
+migrations. O cofre de segredos é criado na página **IA**, com uma senha mestre (ADR-006). A chave
+de sessão é recriada a cada boot, não no init.
 
 ## IA grátis (opcional, ADR-013)
 
@@ -70,6 +73,10 @@ npm run forge
 É o único comando do dia a dia. Sobe dois processos, API local em `http://127.0.0.1:7337` e front
 em `http://127.0.0.1:5173`, espera o dev server responder e **abre o browser sozinho** na URL já
 com o token de sessão no fragmento (`#token=`).
+
+Se executar novamente enquanto o Forge já estiver ativo, o comando reconhece a instância existente,
+não inicia uma cópia nova e abre o link autenticado. Se uma porta estiver ocupada por outro processo,
+o comando para antes de subir processos parciais e informa a porta e o próximo passo.
 
 Se preferir abrir à mão, o terminal continua imprimindo a mesma URL. O que não funciona é
 `localhost:5173` seco: sem o token, a UI avisa que precisa do link do terminal. Para subir sem

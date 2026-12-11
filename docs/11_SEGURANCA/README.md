@@ -48,6 +48,7 @@ isso como o que é: código privilegiado.
 - Implementado em `server/lib/caminhos.js`: `resolverNoWorkspace` recusa caminho absoluto (POSIX e Windows), qualquer `..` e qualquer resultado fora da raiz; `garantirDentro` fecha o caso do caminho que só parece estar dentro (`/ws-outro` contra a raiz `/ws`).
 - Symlink que aponte para fora do workspace é recusado antes de qualquer leitura, comparando o caminho real com a raiz.
 - Nada de escrita fora do workspace e de `~/.kora-forge/`. O Forge nunca toca em pasta de sistema.
+- O vault de memória operacional fica sob `FORGE_HOME`; escritas verificam a raiz dedicada e recusam diretórios/arquivos simbólicos para impedir redirecionamento para fora do vault. A migração só lê `Aprendizados/` e `Relatorios/` do vault legado.
 
 ### C5, segredos
 - Chave vive apenas no cofre: AES-256-GCM, chave derivada da senha mestre por scrypt, nonce único por entrada. Ver **ADR-006**.
@@ -59,6 +60,7 @@ isso como o que é: código privilegiado.
 - Redação obrigatória: qualquer valor que venha do cofre é substituído por `***` antes de qualquer log, incluindo stdout de comando.
 - Sem telemetria, sem envio de log para fora. Log fica em `~/.kora-forge/logs/`.
 - Erro de teste de conexão nunca inclui a chave nem o header de autorização.
+- A memória do Obsidian registra somente campos permitidos e saneados. Prompts, respostas, arquivos, argumentos, saídas de comando, credenciais e caminhos absolutos pessoais não são exportados; a fila local contém apenas os mesmos metadados saneados.
 
 ### C7, presets e templates
 - Preset importado é validado por schema estrito. Campo desconhecido é rejeitado, não ignorado.

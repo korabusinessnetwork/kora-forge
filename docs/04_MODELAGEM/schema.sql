@@ -225,6 +225,68 @@ CREATE TABLE autoforge_rodadas (
   erro          TEXT,
   log_caminho   TEXT NOT NULL,
   criado_em     TEXT NOT NULL,
-  atualizado_em TEXT NOT NULL
+  atualizado_em TEXT NOT NULL,
+  modo          TEXT NOT NULL DEFAULT 'melhoria' CHECK (modo IN ('melhoria','audit')),
+  pedido        TEXT CHECK (pedido IS NULL OR length(pedido) <= 2000),
+  atualizar_programa INTEGER NOT NULL DEFAULT 0 CHECK (atualizar_programa IN (0,1))
 );
 CREATE INDEX idx_autoforge_criado ON autoforge_rodadas(criado_em DESC);
+
+-- Lotes do AutoForge (ADR-016, migration 20261211_autoforge_lotes)
+CREATE TABLE autoforge_lotes (
+  id            TEXT PRIMARY KEY,
+  status        TEXT NOT NULL CHECK (status IN ('gerando','revisao','falhou','interrompido','concluido')),
+  erro          TEXT CHECK (erro IS NULL OR length(erro) <= 1000),
+  criado_em     TEXT NOT NULL,
+  atualizado_em TEXT NOT NULL
+);
+CREATE INDEX idx_autoforge_lotes_criado ON autoforge_lotes(criado_em DESC);
+
+CREATE TABLE autoforge_sugestoes (
+  id                 TEXT PRIMARY KEY,
+  lote_id            TEXT NOT NULL REFERENCES autoforge_lotes(id) ON DELETE CASCADE,
+  ordem              INTEGER NOT NULL CHECK (ordem BETWEEN 1 AND 10),
+  tipo               TEXT NOT NULL CHECK (length(tipo) BETWEEN 1 AND 40),
+  titulo             TEXT NOT NULL CHECK (length(titulo) BETWEEN 1 AND 120),
+  justificativa      TEXT NOT NULL CHECK (length(justificativa) BETWEEN 1 AND 600),
+  evidencias_json    TEXT NOT NULL,
+  impacto_esperado   TEXT NOT NULL CHECK (length(impacto_esperado) BETWEEN 1 AND 250),
+  escopo             TEXT NOT NULL CHECK (length(escopo) BETWEEN 1 AND 400),
+  criterios_json     TEXT NOT NULL,
+  risco              TEXT NOT NULL CHECK (length(risco) BETWEEN 1 AND 250),
+  status             TEXT NOT NULL CHECK (status IN ('proposta','aprovada','descartada','executando','revisao','falhou','concluida')),
+  rodada_id          TEXT REFERENCES autoforge_rodadas(id) ON DELETE SET NULL,
+  erro               TEXT CHECK (erro IS NULL OR length(erro) <= 1000),
+  criado_em          TEXT NOT NULL,
+  atualizado_em      TEXT NOT NULL,
+  UNIQUE (lote_id, ordem),
+  UNIQUE (lote_id, titulo)
+);
+CREATE UNIQUE INDEX idx_autoforge_sugestoes_rodada
+  ON autoforge_sugestoes(rodada_id) WHERE rodada_id IS NOT NULL;
+CREATE INDEX idx_autoforge_sugestoes_lote
+  ON autoforge_sugestoes(lote_id, ordem);
+
+-- Memória operacional do Obsidian (ADR-015)
+CREATE TABLE obsidian_outbox (
+  id            TEXT PRIMARY KEY,
+  ts            TEXT NOT NULL,
+  origem        TEXT NOT NULL,
+  nome          TEXT NOT NULL,
+  project_id    TEXT,
+  payload_json  TEXT NOT NULL,
+  exportado_em  TEXT
+);
+CREATE INDEX idx_obsidian_outbox_pendente ON obsidian_outbox(exportado_em, ts);
+
+CREATE TABLE obsidian_sync_sources (
+  fonte         TEXT PRIMARY KEY,
+  offset_bytes  INTEGER NOT NULL DEFAULT 0 CHECK (offset_bytes >= 0)
+);
+
+CREATE TABLE obsidian_sync_status (
+  id                  INTEGER PRIMARY KEY CHECK (id = 1),
+  ultima_sincronizacao TEXT,
+  ultimo_erro          TEXT
+);
+INSERT INTO obsidian_sync_status (id, ultima_sincronizacao, ultimo_erro) VALUES (1, NULL, NULL);

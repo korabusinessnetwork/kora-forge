@@ -1,7 +1,7 @@
 {
-  "versao": 1,
-  "atualizado_em": "2026-09-03",
-  "fonte": "https://www.anthropic.com/pricing",
+  "versao": 2,
+  "atualizado_em": "2026-12-10",
+  "fonte": "https://platform.claude.com/docs/en/about-claude/pricing",
   "moeda": "USD",
   "unidade": "por milhão de tokens",
   "lote_desconto": 0.5,

@@ -102,9 +102,15 @@ def registrar_acoes(sessao: dict, sid: str, pasta: str, ja_registradas: int) -> 
                 ts = datetime.fromtimestamp(t["start"] / 1000).isoformat(timespec="seconds") if t.get("start") else \
                     datetime.now().isoformat(timespec="seconds")
                 reg = {"ts": ts, "sessao": sid, "titulo": titulo[:80], "projeto": comum.nome_projeto(pasta),
-                       "ferramenta": tool, "alvo": str(alvo)[:200], "status": "erro" if falhou else "ok", "seg": seg}
+                       "ferramenta": tool, "status": "erro" if falhou else "ok", "seg": seg}
                 if falhou:
-                    reg["erro"] = (str(st.get("error") or "") or saida)[-400:].strip()
+                    reg.update({
+                        "erroCodigo": "FORGE_AGENT_TOOL_FAILED",
+                        "resumo": "A ferramenta terminou com erro.",
+                    })
+                exit_code = st.get("exitCode", st.get("exit_code"))
+                if type(exit_code) is int:
+                    reg["exitCode"] = exit_code
                 f.write(json.dumps(reg, ensure_ascii=False) + "\n")
                 novas += 1
     return novas

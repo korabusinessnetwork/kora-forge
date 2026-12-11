@@ -46,6 +46,12 @@ describe('conexões de IA', () => {
     expect(ambienteDasChaves(db, cofre)).toEqual({ GROQ_API_KEY: 'gsk_um', GROQ_API_KEY_2: 'gsk_dois', GEMINI_API_KEY: 'AIza_um' });
   });
 
+  it('mantém a chave Anthropic no cofre e fora do ambiente do motor', () => {
+    criarConexaoIa(db, cofre, 'anthropic', `sk-ant-api03-${'a'.repeat(40)}`);
+    criarConexaoIa(db, cofre, 'groq', 'gsk_um');
+    expect(ambienteDasChaves(db, cofre)).toEqual({ GROQ_API_KEY: 'gsk_um' });
+  });
+
   it('remover apaga a conexão e o segredo, e o ambiente se renumera', () => {
     const a = criarConexaoIa(db, cofre, 'groq', 'gsk_um');
     criarConexaoIa(db, cofre, 'groq', 'gsk_dois');

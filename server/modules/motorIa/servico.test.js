@@ -121,6 +121,24 @@ describe('motor de IA, estados', () => {
     expect(JSON.stringify(s.estado())).not.toContain(opcoes.env.LITELLM_MASTER_KEY);
   });
 
+  it('não passa uma chave Anthropic ao motor, nem se ela já estiver no ambiente do Forge', async () => {
+    instalarRuntimeFalso(home);
+    cofre.criar('senha-mestre-forte');
+    criarConexaoIa(db, cofre, 'anthropic', `sk-ant-api03-${'a'.repeat(40)}`);
+    const anterior = process.env.ANTHROPIC_API_KEY;
+    process.env.ANTHROPIC_API_KEY = 'chave-herdada';
+    try {
+      const { s, gerar, chamadas } = servico();
+      await s.iniciar();
+      expect(s.estado().estado).toBe('ligado');
+      expect(gerar[0]).not.toHaveProperty('ANTHROPIC_API_KEY');
+      expect(chamadas[0].opcoes.env).not.toHaveProperty('ANTHROPIC_API_KEY');
+    } finally {
+      if (anterior === undefined) delete process.env.ANTHROPIC_API_KEY;
+      else process.env.ANTHROPIC_API_KEY = anterior;
+    }
+  });
+
   it('se o proxy não responde a tempo, estado erro', async () => {
     instalarRuntimeFalso(home);
     cofre.criar('senha-mestre-forte');

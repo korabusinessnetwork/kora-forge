@@ -19,7 +19,7 @@ const envSchema = z.object({
   // Abrir o browser no fim do boot, com o link que carrega o token. Desligue para subir o Forge
   // sem janela nova, por exemplo em teste ou quando o browser já está aberto no link.
   FORGE_ABRIR_BROWSER: z.enum(['on', 'off']).default('on'),
-  // Pasta do Obsidian onde a IA de código grava as lições (ADR-013). Vazio: ~/.kora-forge/ia/memoria.
+  // Caminho legado: origem das notas Kora-owned copiadas uma vez para o vault dedicado.
   FORGE_IA_VAULT: z.string().default(''),
 });
 
@@ -63,15 +63,18 @@ export function carregarConfig({ env = process.env, raiz = process.cwd() } = {})
     });
   }
   const c = resultado.data;
+  const home = expandirHome(c.FORGE_HOME);
   return Object.freeze({
     host: HOST_API,
     porta: c.FORGE_PORT,
     portaDev: PORTA_DEV,
-    home: expandirHome(c.FORGE_HOME),
+    home,
     workspacePadrao: c.FORGE_WORKSPACE || null,
     copilotoLigado: c.FORGE_COPILOT === 'on',
     copilotoTetoUsdPadrao: c.FORGE_COPILOT_BUDGET_USD,
     abrirBrowser: c.FORGE_ABRIR_BROWSER === 'on',
-    iaVault: c.FORGE_IA_VAULT ? expandirHome(c.FORGE_IA_VAULT) : null,
+    iaVault: path.join(home, 'Obsidian Kora Forge'),
+    iaVaultLegado: c.FORGE_IA_VAULT ? expandirHome(c.FORGE_IA_VAULT) : null,
+    supervisor: env.KORA_FORGE_SUPERVISOR === '1',
   });
 }

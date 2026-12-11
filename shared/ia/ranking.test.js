@@ -28,4 +28,8 @@ describe('ranking de prioridade das chaves', () => {
     expect(r.find((x) => x.id === 'groq').chaves).toBe(2);
     expect(r.find((x) => x.id === 'openrouter').semCotaAte).toBe('21:00');
   });
+
+  it('não sugere Anthropic no ranking de chaves para o motor gratuito', () => {
+    expect(r.some((x) => x.id === 'anthropic')).toBe(false);
+  });
 });

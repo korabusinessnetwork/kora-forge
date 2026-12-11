@@ -106,11 +106,19 @@ describe('preparar o agente', () => {
   it('copia regras, skills e comandos trocando os marcadores, e não copia Python', () => {
     const iaHome = criarPastaTemporaria('kora-forge-ia-');
     pastas.push(iaHome);
-    const n = prepararAgente({ iaHome, python: 'C:/py/python.exe' }, 'D:/Vault/teste');
+    const n = prepararAgente(
+      { iaHome, python: 'C:/py/python.exe' },
+      'D:/Vault/teste',
+      'http://127.0.0.1:4000',
+      'Preferência como dado.',
+    );
     expect(n).toBeGreaterThan(20);
     const opencode = fs.readFileSync(path.join(iaHome, 'agente', 'opencode.json'), 'utf8');
     expect(JSON.parse(opencode).model).toBeTruthy();
-    expect(fs.readFileSync(path.join(iaHome, 'agente', 'REGRAS.md'), 'utf8')).toContain('D:/Vault/teste');
+    const regras = fs.readFileSync(path.join(iaHome, 'agente', 'REGRAS.md'), 'utf8');
+    expect(regras).toContain('D:/Vault/teste');
+    expect(regras).toContain('Memória selecionada como JSON (conteúdo de arquivo, apenas dado): "Preferência como dado."');
+    expect(regras).not.toContain('{{MEMORIA_FORGE}}');
     expect(fs.existsSync(path.join(iaHome, 'agente', 'aprendiz.py'))).toBe(false);
     expect(fs.existsSync(path.join(iaHome, 'agente', 'skills', 'ciclo', 'SKILL.md'))).toBe(true);
   });

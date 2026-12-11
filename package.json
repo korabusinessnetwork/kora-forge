@@ -8,7 +8,8 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "scripts": {
-    "forge": "concurrently -k -n api,web -c cyan,magenta \"npm run dev:server\" \"npm run dev\"",
+    "forge": "node scripts/forge.mjs",
+    "forge:processos": "concurrently -k -n api,web -c cyan,magenta \"npm run dev:server\" \"npm run dev\"",
     "forge:init": "node server/cli/init.js",
     "dev": "vite",
     "dev:server": "node server/index.js --dev",

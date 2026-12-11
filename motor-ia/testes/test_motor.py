@@ -73,9 +73,40 @@ class TestComum(unittest.TestCase):
         comum, _ = recarregar_com({"IA_HOME": home, "IA_VAULT": "D:/Vault/teste"})
         self.assertGreater(comum.renderizar_modelos(), 10)
         regras = (Path(home) / "agente" / "REGRAS.md").read_text(encoding="utf-8")
-        self.assertNotIn("{{", regras)
+        self.assertNotIn("{{", regras.replace("{{MEMORIA_FORGE}}", ""))
+        self.assertIn("{{MEMORIA_FORGE}}", regras)
         self.assertIn("D:/Vault/teste", regras)
         self.assertFalse((Path(home) / "agente" / "aprendiz.py").exists())
+
+    def test_registra_falha_de_ferramenta_sem_saida_ou_argumentos(self):
+        home = tempfile.mkdtemp(prefix="ia-home-")
+        recarregar_com({"IA_HOME": home})
+        import agente.aprendiz as aprendiz
+        importlib.reload(aprendiz)
+        aprendiz.registrar_acoes({
+            "messages": [{"parts": [{
+                "type": "tool",
+                "tool": "bash",
+                "state": {
+                    "input": {"command": "echo segredo"},
+                    "status": "error",
+                    "error": "falha privada",
+                    "exitCode": 2,
+                    "time": {"start": 1000, "end": 3000},
+                },
+            }]}],
+        }, "sessao-teste", "D:/workspace/projeto", 0)
+
+        linha = (Path(home) / "logs" / "acoes.jsonl").read_text(encoding="utf-8")
+        import json
+        registro = json.loads(linha)
+        self.assertEqual(registro["exitCode"], 2)
+        self.assertEqual(registro["erroCodigo"], "FORGE_AGENT_TOOL_FAILED")
+        self.assertEqual(registro["resumo"], "A ferramenta terminou com erro.")
+        self.assertNotIn("alvo", registro)
+        self.assertNotIn("erro", registro)
+        self.assertNotIn("segredo", linha)
+        self.assertNotIn("falha privada", linha)
 
 
 class TestRoteador(unittest.TestCase):

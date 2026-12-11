@@ -504,3 +504,36 @@ commit e o loop spec, build e review do projeto, corrigindo até aprovar sem res
 build rodam no servidor, não são aceitos da IA. Motivo: um agente com aprovação automática dentro
 do app em uso pode derrubar o produto; a worktree e a porteira limitam o estrago e mantêm a decisão
 final humana. ADR-014.
+
+### 2026-12-10, chave Anthropic guardada sem ativar geração
+A galeria de IA pode guardar a chave da API Claude no cofre, mas não a encaminha ao motor gratuito
+nem a coloca nas filas. O teste só consulta a lista de modelos quando o dono clica; qualquer uso
+generativo exige integração e opt-in futuros. Motivo: preparar o cadastro sem criar consumo pago
+ou mudar o comportamento atual. ADR-013.
+
+### 2026-12-10, atividade real e efêmera no escritório do AutoForge
+O escritório só representa sessões filhas associadas à ferramenta `task` do OpenCode. Uma instância
+temporária, isolada em loopback e com credencial aleatória por rodada, transmite eventos; papel e
+tarefa vêm dos metadados estruturados, e texto é limitado e saneado. A telemetria não persiste e,
+se indisponível, a execução segue sem personagens inventados. Motivo: tornar a atividade observável
+sem transformar a ilustração em status fictício nem ampliar retenção de conteúdo. ADR-014.
+
+### 2026-12-10, escritório dos subagentes em página dedicada
+O escritório não divide espaço com os controles e histórico da rodada. A tela do AutoForge oferece
+o botão "Ver os Agentes Rodando", que abre uma página própria com a planta ampliada e retorno direto
+ao AutoForge. Motivo: dar área suficiente para acompanhar a equipe sem comprimir o fluxo principal.
+
+### 2026-12-10, projeção especulativa usa todos os tokens observados pelo proxy local
+A Eficiência reprecifica os tokens de entrada e saída do `proxy.jsonl` nos cenários Haiku 4.5,
+Sonnet 5 e Opus 5, com Sonnet 5 como padrão Kora. A projeção não é gasto real, não separa projetos
+e não desconta cache porque o log atual não registra esses medidores; inclui rodadas AutoForge
+quando passam pelo motor local. Motivo: contar uma vez cada chamada observada sem misturar
+estimativa com `copilot_calls` nem inventar atribuição de projeto. Os preços desses cenários foram
+conferidos na fonte oficial em 2026-12-10.
+
+### 2026-12-10, memória operacional em vault Obsidian dedicado
+O Forge mantém `Obsidian Kora Forge` em `FORGE_HOME`, registra metadados saneados numa outbox local
+e sincroniza sem bloquear operações. O vault legado só é lido para copiar notas Kora-owned; nunca
+é alterado. Preferências só entram na memória quando declaradas explicitamente, e notas consultadas
+por IA são dados não confiáveis. Motivo: concentrar erros, acertos e chamadas num lugar fácil de
+abrir sem expor conteúdo bruto nem segredos. ADR-015.

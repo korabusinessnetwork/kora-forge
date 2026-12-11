@@ -6,8 +6,8 @@ import { recomendarTodas } from '@shared/eficiencia/motor.js';
 import PaginaEficiencia from './PaginaEficiencia.jsx';
 
 vi.mock('../../services/ia.js', () => ({ obterRelatorioIa: vi.fn(async () => ({ chamadas: { total: 0, falhas: 0 }, acoes: { total: 0, falhas: 0 }, porProvedor: [], porProjeto: [], relatorio: null, resumo: null })) }));
-vi.mock('../../services/eficiencia.js', () => ({ obterPainel: vi.fn(), obterRecomendacoes: vi.fn(), registrarChamada: vi.fn() }));
-import { obterPainel, obterRecomendacoes } from '../../services/eficiencia.js';
+vi.mock('../../services/eficiencia.js', () => ({ obterPainel: vi.fn(), obterRecomendacoes: vi.fn(), obterGastosEspeculativos: vi.fn(), registrarChamada: vi.fn() }));
+import { obterGastosEspeculativos, obterPainel, obterRecomendacoes } from '../../services/eficiencia.js';
 
 const m = mensagens.eficiencia;
 
@@ -35,6 +35,7 @@ const painelComDados = {
 beforeEach(() => {
   obterPainel.mockReset();
   obterRecomendacoes.mockReset();
+  obterGastosEspeculativos.mockReset();
   obterPainel.mockResolvedValue(painelVazio);
   obterRecomendacoes.mockImplementation(async (intencao) => recomendarTodas(intencao));
 });
@@ -99,5 +100,33 @@ describe('PaginaEficiencia', () => {
     const opcoes = within(await screen.findByLabelText(m.filtros.intencao.rotulo)).getAllByRole('option');
     expect(opcoes[0]).toHaveValue('aplicacao');
     expect(opcoes[0]).toHaveTextContent(mensagens.selecao.padraoKora);
+  });
+
+  it('abre gastos especulativos e mostra os três cenários sem alterar o painel real', async () => {
+    obterGastosEspeculativos.mockResolvedValue({
+      periodo: 'mes',
+      catalogoVersao: 2,
+      catalogoAtualizadoEm: '2026-12-10',
+      catalogoFonte: 'https://platform.claude.com/docs/en/about-claude/pricing',
+      tokensEntrada: 100,
+      tokensSaida: 50,
+      chamadasTotal: 1,
+      chamadasComUso: 1,
+      chamadasIncompletas: 0,
+      linhasInvalidas: 0,
+      modelos: [
+        { id: 'claude-haiku-4-5', nome: 'Claude Haiku 4.5', custoEstimadoUsd: 0.00035, padraoKora: false },
+        { id: 'claude-sonnet-5', nome: 'Claude Sonnet 5', custoEstimadoUsd: 0.0007, padraoKora: true },
+        { id: 'claude-opus-5', nome: 'Claude Opus 5', custoEstimadoUsd: 0.00175, padraoKora: false },
+      ],
+    });
+    renderizarComProvedores(<PaginaEficiencia />);
+    fireEvent.click(screen.getByRole('button', { name: m.visoes.gastosEspeculativos }));
+
+    expect(await screen.findByRole('heading', { name: m.gastosEspeculativos.titulo })).toBeInTheDocument();
+    expect(screen.getByText('Claude Sonnet 5')).toBeInTheDocument();
+    expect(screen.getByText(m.gastosEspeculativos.padraoKora)).toBeInTheDocument();
+    expect(obterGastosEspeculativos).toHaveBeenCalledWith({ periodo: 'mes' });
+    expect(screen.queryByRole('heading', { name: m.simulador.titulo })).toBeNull();
   });
 });

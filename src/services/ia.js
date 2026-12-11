@@ -1,6 +1,7 @@
 import {
   colarChavesSaidaSchema,
   motorEstadoSchema,
+  memoriaObsidianaSchema,
   okSchema,
   provedoresIaSchema,
   rankingIaSchema,
@@ -36,4 +37,10 @@ export async function obterRelatorioIa() {
 }
 export async function gerarRelatorioIa() {
   return validarContrato(relatorioIaSchema, await enviar('/ia/relatorio/gerar', {}));
+}
+export async function obterMemoriaObsidiana() {
+  return validarContrato(memoriaObsidianaSchema, await obter('/ia/memoria'));
+}
+export async function sincronizarMemoriaObsidiana() {
+  return validarContrato(memoriaObsidianaSchema, await enviar('/ia/memoria/sincronizar', {}));
 }

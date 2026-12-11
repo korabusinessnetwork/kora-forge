@@ -17,9 +17,23 @@ describe('carregarConfig', () => {
     expect(config.porta).toBe(7337);
     expect(config.portaDev).toBe(PORTA_DEV);
     expect(config.home).toBe(path.join(os.homedir(), '.kora-forge'));
+    expect(config.iaVault).toBe(path.join(config.home, 'Obsidian Kora Forge'));
+    expect(config.iaVaultLegado).toBeNull();
     expect(config.workspacePadrao).toBeNull();
     expect(config.copilotoLigado).toBe(false);
     expect(config.copilotoTetoUsdPadrao).toBe(5);
+    expect(config.supervisor).toBe(false);
+  });
+
+  it('reconhece o supervisor só quando o launcher do Forge o marca no ambiente', () => {
+    expect(carregarConfig({
+      env: { KORA_FORGE_SUPERVISOR: '1' },
+      raiz: raizTemporaria(),
+    }).supervisor).toBe(true);
+    expect(carregarConfig({
+      env: { KORA_FORGE_SUPERVISOR: 'true' },
+      raiz: raizTemporaria(),
+    }).supervisor).toBe(false);
   });
 
   it('ignora FORGE_HOST: o bind é sempre 127.0.0.1', () => {
@@ -43,6 +57,15 @@ describe('carregarConfig', () => {
   it('FORGE_HOME aceita ~ e caminho explícito', () => {
     expect(carregarConfig({ env: { FORGE_HOME: '~/x' }, raiz: raizTemporaria() }).home).toBe(path.join(os.homedir(), 'x'));
     expect(carregarConfig({ env: { FORGE_HOME: '/dados/forge' }, raiz: raizTemporaria() }).home).toBe('/dados/forge');
+  });
+
+  it('usa vault dedicado e mantém FORGE_IA_VAULT apenas como origem legada', () => {
+    const config = carregarConfig({
+      env: { FORGE_HOME: '~/forge', FORGE_IA_VAULT: '~/vault-antigo' },
+      raiz: raizTemporaria(),
+    });
+    expect(config.iaVault).toBe(path.join(os.homedir(), 'forge', 'Obsidian Kora Forge'));
+    expect(config.iaVaultLegado).toBe(path.join(os.homedir(), 'vault-antigo'));
   });
 
   it.each([

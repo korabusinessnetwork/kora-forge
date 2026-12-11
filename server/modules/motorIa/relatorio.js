@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { createInterface } from 'node:readline';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { agregarLogs } from '../../../shared/ia/relatorio.js';
@@ -24,6 +25,58 @@ function lerJsonl(arquivo) {
   }
 }
 
+function inicioPeriodo(periodo, agora) {
+  if (periodo === 'mes') return Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), 1);
+  if (periodo === '30d') return agora.getTime() - 30 * 24 * 60 * 60 * 1000;
+  return null;
+}
+
+async function agregarUsoTokens(arquivo, periodo, agora) {
+  const total = {
+    tokensEntrada: 0,
+    tokensSaida: 0,
+    chamadasTotal: 0,
+    chamadasComUso: 0,
+    chamadasIncompletas: 0,
+    linhasInvalidas: 0,
+  };
+  if (!fs.existsSync(arquivo)) return total;
+
+  const inicio = inicioPeriodo(periodo, agora);
+  const linhas = createInterface({
+    input: fs.createReadStream(arquivo, { encoding: 'utf8' }),
+    crlfDelay: Infinity,
+  });
+
+  for await (const linha of linhas) {
+    if (!linha.trim()) continue;
+    let chamada;
+    try {
+      chamada = JSON.parse(linha);
+    } catch {
+      total.linhasInvalidas += 1;
+      continue;
+    }
+
+    const instante = typeof chamada?.ts === 'string' ? Date.parse(chamada.ts) : NaN;
+    if (!Number.isFinite(instante)) {
+      total.linhasInvalidas += 1;
+      continue;
+    }
+    if (inicio !== null && instante < inicio) continue;
+
+    total.chamadasTotal += 1;
+    const entradaValida = Number.isSafeInteger(chamada.tokens_in) && chamada.tokens_in >= 0;
+    const saidaValida = Number.isSafeInteger(chamada.tokens_out) && chamada.tokens_out >= 0;
+    if (entradaValida) total.tokensEntrada += chamada.tokens_in;
+    if (saidaValida) total.tokensSaida += chamada.tokens_out;
+    if (entradaValida && saidaValida) total.chamadasComUso += 1;
+    else total.chamadasIncompletas += 1;
+  }
+
+  return total;
+}
+
 const lerTexto = (arquivo) => {
   try {
     return fs.readFileSync(arquivo, 'utf8');
@@ -32,7 +85,7 @@ const lerTexto = (arquivo) => {
   }
 };
 
-export function criarServicoRelatorioIa({ caminhos, acessoIa, vault = null, spawnImpl = spawn, timeoutMs = 300000 }) {
+export function criarServicoRelatorioIa({ caminhos, acessoIa, vault = null, spawnImpl = spawn, timeoutMs = 300000, agora = () => new Date() }) {
   const logs = path.join(caminhos.iaHome, 'logs');
 
   function obter() {
@@ -41,6 +94,10 @@ export function criarServicoRelatorioIa({ caminhos, acessoIa, vault = null, spaw
       relatorio: lerTexto(path.join(logs, 'RELATORIO.md')),
       resumo: lerTexto(path.join(logs, 'RESUMO.md')),
     };
+  }
+
+  function obterUsoTokens(periodo = 'mes') {
+    return agregarUsoTokens(path.join(logs, 'proxy.jsonl'), periodo, agora());
   }
 
   function gerar() {
@@ -71,5 +128,5 @@ export function criarServicoRelatorioIa({ caminhos, acessoIa, vault = null, spaw
     });
   }
 
-  return { obter, gerar };
+  return { obter, obterUsoTokens, gerar };
 }

@@ -230,3 +230,26 @@ export const painelQuerySchema = z.strictObject({
   intencao: z.enum(INTENCOES_FILTRO).default('todas'),
   periodo: z.enum(PERIODOS).default('mes'),
 });
+
+export const gastosEspeculativosQuerySchema = z.strictObject({
+  periodo: z.enum(PERIODOS).default('mes'),
+});
+
+export const gastosEspeculativosSchema = z.strictObject({
+  periodo: z.enum(PERIODOS),
+  catalogoVersao: z.number().int().positive(),
+  catalogoAtualizadoEm: dataIso,
+  catalogoFonte: z.string().url(),
+  tokensEntrada: inteiroNaoNegativo,
+  tokensSaida: inteiroNaoNegativo,
+  chamadasTotal: inteiroNaoNegativo,
+  chamadasComUso: inteiroNaoNegativo,
+  chamadasIncompletas: inteiroNaoNegativo,
+  linhasInvalidas: inteiroNaoNegativo,
+  modelos: z.array(z.strictObject({
+    id: z.string().min(1),
+    nome: z.string().min(1),
+    custoEstimadoUsd: naoNegativo,
+    padraoKora: z.boolean(),
+  })).min(1),
+});

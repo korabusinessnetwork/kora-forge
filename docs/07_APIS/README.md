@@ -88,25 +88,32 @@ cliente. Os schemas vivem em `shared/schemas/` e são os mesmos no servidor e no
 | GET/PATCH | `/copilot/config` | `{ ligado, provedor: 'ia-gratis' }`. Desligado por padrão |
 | GET | `/ia/motor` | estado do motor de IA (`sem-runtime`, `parado`, `cofre-trancado`, `sem-chaves`, `iniciando`, `ligado`, `erro`), `pendente` quando há chaves novas |
 | POST | `/ia/motor/iniciar` · `/ia/motor/parar` | sobe ou derruba o motor (capacidade própria, ADR-010). As chaves saem do cofre só para o ambiente do processo |
-| GET | `/ia/provedores` | catálogo de provedores com link, dica, formato e as chaves por alias e status, **nunca o valor** |
+| GET | `/ia/provedores` | catálogo de provedores com link, dica, formato e as chaves por alias e status, **nunca o valor**. Inclui Claude API para guardar a chave no cofre, sem habilitar geração |
 | POST | `/ia/chaves/colar` | `{ texto, provedor? }`. Extrai uma ou várias chaves, reconhece o provedor pelo formato e guarda no cofre. Responde `{ adicionadas, repetidas, desconhecidas }` |
-| POST | `/ia/chaves/:id/testar` · DELETE `/ia/chaves/:id` | testa a chave no provedor e grava o status; remove a chave e o segredo |
-| GET | `/ia/ranking` | ranking ilustrativo de prioridade das chaves, com uso no plano de filas e cota esgotada |
+| POST | `/ia/chaves/:id/testar` · DELETE `/ia/chaves/:id` | testa a chave no provedor, somente após clique explícito, e grava o status; remove a chave e o segredo. Para Claude, o teste lista modelos e não envia prompts; a chave não é encaminhada ao motor |
+| GET | `/ia/ranking` | ranking ilustrativo de prioridade das chaves do motor gratuito, com uso no plano de filas e cota esgotada; Claude não aparece |
 | GET | `/ia/relatorio` · POST `/ia/relatorio/gerar` | logs agregados (chamadas por provedor, ações por projeto) e o texto do relatório; gerar roda `motor-ia/relatorio.py` |
+| GET | `/ia/memoria` · POST `/ia/memoria/sincronizar` | estado do vault Obsidian dedicado, quantidade em fila e última sincronização; sincronização manual não bloqueia o Forge se o vault estiver indisponível |
 | GET | `/chat/modelos` · GET/POST `/chat/conversas` · GET/DELETE `/chat/conversas/:id` | conversas do chat no SQLite, filtráveis por `?projeto=` |
 | POST | `/chat/conversas/:id/mensagens` | `{ conteudo, modelo, imagens? }`. Resposta em `text/event-stream` com eventos `{ delta }`, `{ raciocinio }`, `{ fim }` ou `{ erro }`. A chave do motor fica no servidor |
 | POST | `/projects/:id/ia-codigo` | abre o OpenCode na pasta do projeto, numa janela própria (capacidade própria, ADR-010). Ao fechar, roda o aprendiz e o relatório |
-| GET | `/autoforge` | rodadas do AutoForge (ADR-014), mais recentes primeiro |
-| POST | `/autoforge/rodadas` | cria uma worktree `autoforge/<id>` e dispara a IA nela. Recusa se já existe rodada em andamento. Responde a rodada em `trabalhando` |
+| GET | `/autoforge` | `{ rodadas, lotes, atualizacaoPendente }`; rodadas e lotes mais recentes primeiro. A rodada ativa inclui `atividadeEstado`, `atividadeErro` e `subagentes[]` observados pelo fluxo local do OpenCode. Os lotes mantêm até 10 propostas com status, evidências e vínculo à rodada atual |
+| POST | `/autoforge/lotes` | body `{}`; gera de forma assíncrona dez propostas distintas em worktree destacada e com permissões de análise somente leitura; edição, shell, `webfetch`, acesso a diretórios externos e subagentes ficam bloqueados. Não implementa nem mescla. Retorna `202` e o lote em `gerando`; respostas fora do contrato ou evidências que não apontem para arquivos do repositório deixam o lote em `falhou`, sem propostas parciais |
+| POST | `/autoforge/lotes/:loteId/propostas/:propostaId/aprovar` | body `{}`; aprova somente a proposta para habilitar execução, não inicia a rodada nem aprova seu merge |
+| POST | `/autoforge/lotes/:loteId/propostas/:propostaId/descartar` | body `{}`; descarta a proposta individualmente |
+| POST | `/autoforge/lotes/:loteId/propostas/:propostaId/executar` | body `{}`; cria uma rodada isolada para uma proposta aprovada e retorna `202` com `{ proposta, rodada }`. Recusa com conflito se outra rodada estiver trabalhando ou aguardando revisão |
+| POST | `/autoforge/rodadas` | body `{ modo?: "melhoria" \| "audit", pedido?: string \| null }`; cria uma worktree `autoforge/<id>` e dispara a IA nela. Pedido tem até 2000 caracteres; modo padrão `melhoria`. Recusa se já existe rodada em andamento. Responde a rodada em `trabalhando` |
 | GET | `/autoforge/rodadas/:id/log` | log da rodada em texto legível: o que a IA pensou, cada ferramenta usada, os testes e o build (cortado no começo quando passa do limite) |
-| POST | `/autoforge/rodadas/:id/aprovar` | só em `revisao` com testes e build verdes; mescla na `main` e responde `{ rodada, reiniciar: true }` |
+| POST | `/autoforge/rodadas/:id/aprovar` | só em `revisao` com testes e build verdes; mescla na `main` e marca atualização pendente quando houve diff |
 | POST | `/autoforge/rodadas/:id/descartar` | remove worktree e branch da rodada |
+| POST | `/autoforge/atualizar` | body `{}`; agenda encerramento coordenado e reinício pelo supervisor de `npm run forge`, somente se houver mudança aprovada |
 | GET | `/ideas` / POST `/ideas` | gaveta de ideias |
 | GET | `/events` | log de eventos, com filtro |
 | GET/PATCH | `/settings` | workspace, tema, teto do copiloto |
 | GET | `/eficiencia/catalogo` | catálogo versionado de modelos e preços (`shared/eficiencia/catalogo-modelos.json`) |
 | GET | `/eficiencia/recomendacao?intencao=&etapa=` | modelo, esforço, cache e custo típico por etapa do copiloto para a intenção (`site`, `aplicacao`, `local`, `api`, `automacao`). Sem `etapa`, todas |
 | GET | `/eficiencia/painel?intencao=&periodo=` | gasto contra o teto, ranking dos modelos por sucesso por dólar e custo por etapa (`periodo` ∈ `mes`, `30d`, `tudo`) |
+| GET | `/eficiencia/gastos-especulativos?periodo=` | projeção hipotética Claude pelos tokens observados em todo o histórico do proxy local, sem atribuição por projeto, cache ou descontos (`periodo` ∈ `mes`, `30d`, `tudo`) |
 | POST | `/eficiencia/chamadas` | registra uma chamada do copiloto em `copilot_calls`. O custo é calculado no servidor pelo catálogo, nunca aceito do cliente |
 | GET | `/modelos` | catálogo de modelos e papéis (Fase 6) |
 | GET/POST | `/builds` | builds em andamento em todos os projetos; despachar um build a partir de plano aprovado (Fase 6) |
@@ -115,6 +122,13 @@ cliente. Os schemas vivem em `shared/schemas/` e são os mesmos no servidor e no
 | GET | `/builds/:id/ciclos` | ciclo de aprendizado: rodadas de review, achados, correções (Fase 6) |
 | GET | `/relatorios/resumo` | agregado do painel: por projeto e por modelo (Fase 6) |
 | WS | `/ws/builds` | atualização ao vivo do painel (Fase 6) |
+
+Matriz de eventos e evidências de teste da memória operacional: [matriz-cobertura-memoria.md](./matriz-cobertura-memoria.md).
+
+`GET /ia/memoria` e `POST /ia/memoria/sincronizar` retornam `{ estado, vaultNome, vaultPath,
+vaultUri, pendentes, ultimaSincronizacao, detalhe }`. `estado` é `sincronizado`, `pendente`,
+`nao-configurado` ou `erro`. O caminho é local; `vaultUri` usa o protocolo `obsidian://` e a UI
+também informa como abrir a pasta manualmente.
 
 ## Documento de design, `/api/projects/:id/design`
 
@@ -291,7 +305,7 @@ Cada modelo é um dado que ensina o Forge a integrar um serviço em um projeto g
 | Modelo | Fase | Observação |
 |---|---|---|
 | Supabase | 1 | dispara as regras de RLS e de `service_role` |
-| Anthropic | 3 | também é o modelo usado pelo próprio copiloto |
+| Anthropic | 3 | template para projetos gerados; a chave da galeria do Forge não ativa geração Claude |
 | Stripe | 3 | dispara a regra de pagamento, exige Edge Function |
 | Mercado Pago | 3 | mesma regra de pagamento |
 | WhatsApp Cloud API | 3 | webhook exige endpoint público, gera aviso |

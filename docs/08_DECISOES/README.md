@@ -21,6 +21,8 @@ descartada e consequência de longo prazo mora aqui.
 | [012](adr-012-serializacao-de-layout.md) | Serialização de layout do Studio | Supersedido por ADR-009 | 2026-09-09 |
 | [013](adr-013-fusao-com-ia-gratis.md) | Fusão com o IA Grátis: motor de IA local, gratuito e com fila de provedores | Aceito | 2026-12-05 |
 | [014](adr-014-autoforge.md) | AutoForge: a IA melhora o próprio Forge, numa worktree e com aprovação | Aceito | 2026-12-09 |
+| [015](adr-015-memoria-operacional-obsidiana.md) | Memória operacional em vault Obsidian dedicado | Aceito | 2026-12-10 |
+| [016](adr-016-autoforge-lotes-sequenciais.md) | AutoForge: propostas em lotes, revisão individual e execução sequencial | Aceito | 2026-12-11 |
 
 > **Sobre a numeração do 010 ao 012.** O projeto seguiu por um tempo em duas linhas de trabalho
 > paralelas, e as duas escreveram ADR ao mesmo tempo. Na reconciliação, o ADR-009 desta linha,

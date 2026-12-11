@@ -21,6 +21,12 @@
   gap: var(--forge-space-4);
 }
 
+.visoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--forge-space-2);
+}
+
 .erro {
   display: flex;
   flex-direction: column;

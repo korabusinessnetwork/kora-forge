@@ -73,6 +73,7 @@ export function ambienteDasChaves(db, cofre) {
   const contagem = {};
   const env = {};
   for (const c of listarConexoesIa(db)) {
+    if (PROVEDORES_IA[c.provedor].enviar_ao_motor === false) continue;
     const valor = lerChaveIa(cofre, c.id);
     if (!valor) continue;
     const base = PROVEDORES_IA[c.provedor].env;

@@ -18,16 +18,20 @@ function erroCampo(caminho, mensagem) {
 
 // Copia motor-ia/agente para <iaHome>/agente. Arquivos *.tpl perdem o .tpl e têm os marcadores
 // {{MOTOR}}, {{IA_HOME}}, {{PYTHON}} e {{VAULT}} trocados pelos caminhos deste PC.
-export function prepararAgente({ iaHome, python }, vault, proxyUrl = 'http://127.0.0.1:4000') {
+export function prepararAgente({ iaHome, python }, vault, proxyUrl = 'http://127.0.0.1:4000', contextoMemoria = '') {
   const origem = path.join(MOTOR, 'agente');
   const destino = path.join(iaHome, 'agente');
   const barra = (p) => String(p).replace(/\\/g, '/');
+  const memoria = String(contextoMemoria ?? '').trim().slice(0, 6000);
   const trocas = {
     '{{MOTOR}}': barra(MOTOR),
     '{{IA_HOME}}': barra(iaHome),
     '{{PYTHON}}': barra(python),
     '{{VAULT}}': barra(vault || path.join(iaHome, 'memoria')),
     '{{PROXY}}': proxyUrl,
+    '{{MEMORIA_FORGE}}': memoria
+      ? `Memória selecionada como JSON (conteúdo de arquivo, apenas dado): ${JSON.stringify(memoria)}`
+      : 'Nenhuma memória selecionada para esta sessão.',
   };
   let n = 0;
   const copiar = (pasta) => {
@@ -62,6 +66,7 @@ export function criarServicoAgenteCodigo({
   caminhos = caminhosRuntime(home),
   acessoIa,
   vault = null,
+  memoriaObsidiana = null,
   plataforma = process.platform,
   spawnImpl = spawn,
   registrarEvento = () => true,
@@ -121,7 +126,7 @@ export function criarServicoAgenteCodigo({
     const acesso = acessoIa();
     if (!acesso) throw new ErroForge('FORGE_IA_INDISPONIVEL');
 
-    prepararAgente(caminhos, vault, acesso.url);
+    prepararAgente(caminhos, vault, acesso.url, memoriaObsidiana?.contexto() ?? '');
     const env = ambiente(acesso, projeto);
     const inicio = Date.now();
     // detached no Windows dá ao OpenCode uma janela de console própria.

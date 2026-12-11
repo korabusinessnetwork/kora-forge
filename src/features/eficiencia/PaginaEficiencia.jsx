@@ -13,6 +13,7 @@ import RankingModelos from './RankingModelos.jsx';
 import PainelRecomendacao from './PainelRecomendacao.jsx';
 import SimuladorCusto from './SimuladorCusto.jsx';
 import ProvedoresGratis from './ProvedoresGratis.jsx';
+import GastosEspeculativos from './GastosEspeculativos.jsx';
 import estilos from './PaginaEficiencia.module.css';
 
 const m = mensagens.eficiencia;
@@ -23,10 +24,11 @@ const INTENCAO_PADRAO = PERFIS.intencao_padrao;
 export default function PaginaEficiencia() {
   const [intencao, setIntencao] = useState(INTENCAO_PADRAO);
   const [periodo, setPeriodo] = useState('mes');
+  const [visao, setVisao] = useState('painel');
   const intencaoRecomendacao = intencao === 'todas' ? INTENCAO_PADRAO : intencao;
 
-  const painel = useQuery({ queryKey: ['eficiencia', 'painel', intencao, periodo], queryFn: () => obterPainel({ intencao, periodo }) });
-  const recomendacoes = useQuery({ queryKey: ['eficiencia', 'recomendacao', intencaoRecomendacao], queryFn: () => obterRecomendacoes(intencaoRecomendacao) });
+  const painel = useQuery({ queryKey: ['eficiencia', 'painel', intencao, periodo], queryFn: () => obterPainel({ intencao, periodo }), enabled: visao === 'painel' });
+  const recomendacoes = useQuery({ queryKey: ['eficiencia', 'recomendacao', intencaoRecomendacao], queryFn: () => obterRecomendacoes(intencaoRecomendacao), enabled: visao === 'painel' });
 
   const dados = painel.data;
   const vazio = Boolean(dados) && dados.totais.chamadas === 0;
@@ -45,84 +47,99 @@ export default function PaginaEficiencia() {
         <p className={estilos.subtitulo}>{m.subtitulo}</p>
       </div>
 
+      <div className={estilos.visoes} role="group" aria-label={m.visoes.rotulo}>
+        <Botao variante={visao === 'painel' ? 'primario' : 'secundario'} aria-pressed={visao === 'painel'} onClick={() => setVisao('painel')}>
+          {m.visoes.painel}
+        </Botao>
+        <Botao variante={visao === 'gastos' ? 'primario' : 'secundario'} aria-pressed={visao === 'gastos'} onClick={() => setVisao('gastos')}>
+          {m.visoes.gastosEspeculativos}
+        </Botao>
+      </div>
+
       <div className={estilos.filtros}>
-        <Campo id="filtro-intencao" rotulo={m.filtros.intencao.rotulo} microtexto={m.filtros.intencao.micro}>
-          <Selecao id="filtro-intencao" valor={intencao} onChange={setIntencao} opcoes={opcoesIntencao} />
-        </Campo>
+        {visao === 'painel' ? (
+          <Campo id="filtro-intencao" rotulo={m.filtros.intencao.rotulo} microtexto={m.filtros.intencao.micro}>
+            <Selecao id="filtro-intencao" valor={intencao} onChange={setIntencao} opcoes={opcoesIntencao} />
+          </Campo>
+        ) : null}
         <Campo id="filtro-periodo" rotulo={m.filtros.periodo.rotulo} microtexto={m.filtros.periodo.micro}>
           <Selecao id="filtro-periodo" valor={periodo} onChange={setPeriodo} opcoes={opcoesPeriodo} />
         </Campo>
       </div>
 
-      {painel.isPending ? <p role="status" className={estilos.estado}>{mensagens.estados.carregando}</p> : null}
+      {visao === 'painel' ? (
+        <>
+          {painel.isPending ? <p role="status" className={estilos.estado}>{mensagens.estados.carregando}</p> : null}
 
-      {painel.isError ? (
-        <div role="alert" className={estilos.erro}>
-          <p>{painel.error?.message ?? mensagens.estados.erroGenerico}</p>
-          <Botao variante="secundario" onClick={() => painel.refetch()}>{mensagens.estados.tentarDeNovo}</Botao>
-        </div>
-      ) : null}
+          {painel.isError ? (
+            <div role="alert" className={estilos.erro}>
+              <p>{painel.error?.message ?? mensagens.estados.erroGenerico}</p>
+              <Botao variante="secundario" onClick={() => painel.refetch()}>{mensagens.estados.tentarDeNovo}</Botao>
+            </div>
+          ) : null}
 
-      {dados ? (
-        <div className={estilos.indicadores}>
-          <Indicador
-            heroi
-            rotulo={m.indicadores.gasto}
-            valor={formatarUsd(dados.totais.custoUsd)}
-            detalhe={dados.tetoUsd > 0
-              ? `${formatarPercentual(dados.totais.percentualDoTeto, { jaEmPercentual: true })} ${m.indicadores.doTeto} ${formatarUsd(dados.tetoUsd)}`
-              : m.indicadores.semTeto}
-            progresso={dados.tetoUsd > 0 ? dados.totais.custoUsd / dados.tetoUsd : null}
-          />
-          <Indicador rotulo={m.indicadores.chamadas} valor={formatarInteiro(dados.totais.chamadas)} detalhe={`${formatarInteiro(dados.totais.sucessos)} ${m.indicadores.sucessos}`} />
-          <Indicador rotulo={m.indicadores.taxaSucesso} valor={dados.totais.chamadas > 0 ? formatarPercentual(dados.totais.taxaSucesso) : m.indicadores.semDado} />
-          <Indicador rotulo={m.indicadores.melhorModelo} valor={melhor ? melhor.nome : m.indicadores.semDado} detalhe={melhor ? `${formatarUsd(melhor.custoPorSucessoUsd)} · ${formatarPercentual(melhor.taxaSucesso)}` : null} />
-        </div>
-      ) : null}
+          {dados ? (
+            <div className={estilos.indicadores}>
+              <Indicador
+                heroi
+                rotulo={m.indicadores.gasto}
+                valor={formatarUsd(dados.totais.custoUsd)}
+                detalhe={dados.tetoUsd > 0
+                  ? `${formatarPercentual(dados.totais.percentualDoTeto, { jaEmPercentual: true })} ${m.indicadores.doTeto} ${formatarUsd(dados.tetoUsd)}`
+                  : m.indicadores.semTeto}
+                progresso={dados.tetoUsd > 0 ? dados.totais.custoUsd / dados.tetoUsd : null}
+              />
+              <Indicador rotulo={m.indicadores.chamadas} valor={formatarInteiro(dados.totais.chamadas)} detalhe={`${formatarInteiro(dados.totais.sucessos)} ${m.indicadores.sucessos}`} />
+              <Indicador rotulo={m.indicadores.taxaSucesso} valor={dados.totais.chamadas > 0 ? formatarPercentual(dados.totais.taxaSucesso) : m.indicadores.semDado} />
+              <Indicador rotulo={m.indicadores.melhorModelo} valor={melhor ? melhor.nome : m.indicadores.semDado} detalhe={melhor ? `${formatarUsd(melhor.custoPorSucessoUsd)} · ${formatarPercentual(melhor.taxaSucesso)}` : null} />
+            </div>
+          ) : null}
 
-      {vazio ? (
-        <div className={estilos.vazio}>
-          <h2>{m.vazio.titulo}</h2>
-          <p>{m.vazio.texto}</p>
-        </div>
-      ) : null}
+          {vazio ? (
+            <div className={estilos.vazio}>
+              <h2>{m.vazio.titulo}</h2>
+              <p>{m.vazio.texto}</p>
+            </div>
+          ) : null}
 
-      {dados && !vazio ? <RankingModelos ranking={dados.ranking} /> : null}
+          {dados && !vazio ? <RankingModelos ranking={dados.ranking} /> : null}
 
-      {dados && dados.porEtapa.length > 0 ? (
-        <section className={estilos.painel} aria-labelledby="titulo-por-etapa">
-          <h2 id="titulo-por-etapa">{m.porEtapa.titulo}</h2>
-          <div className={estilos.rolagem}>
-            <table className={estilos.tabela}>
-              <thead>
-                <tr>
-                  <th scope="col">{m.porEtapa.colunas.etapa}</th>
-                  <th scope="col" className={estilos.numero}>{m.porEtapa.colunas.chamadas}</th>
-                  <th scope="col" className={estilos.numero}>{m.porEtapa.colunas.sucessos}</th>
-                  <th scope="col" className={estilos.numero}>{m.porEtapa.colunas.custo}</th>
-                  <th scope="col">{m.porEtapa.colunas.modelo}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {dados.porEtapa.map((linha) => (
-                  <tr key={linha.etapa}>
-                    <th scope="row">{m.etapas[linha.etapa] ?? linha.etapa}</th>
-                    <td className={estilos.numero}>{formatarInteiro(linha.chamadas)}</td>
-                    <td className={estilos.numero}>{formatarInteiro(linha.sucessos)}</td>
-                    <td className={estilos.numero}>{formatarUsd(linha.custoTotalUsd)}</td>
-                    <td><code className={estilos.codigo}>{linha.modeloMaisUsado ?? m.indicadores.semDado}</code></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ) : null}
+          {dados && dados.porEtapa.length > 0 ? (
+            <section className={estilos.painel} aria-labelledby="titulo-por-etapa">
+              <h2 id="titulo-por-etapa">{m.porEtapa.titulo}</h2>
+              <div className={estilos.rolagem}>
+                <table className={estilos.tabela}>
+                  <thead>
+                    <tr>
+                      <th scope="col">{m.porEtapa.colunas.etapa}</th>
+                      <th scope="col" className={estilos.numero}>{m.porEtapa.colunas.chamadas}</th>
+                      <th scope="col" className={estilos.numero}>{m.porEtapa.colunas.sucessos}</th>
+                      <th scope="col" className={estilos.numero}>{m.porEtapa.colunas.custo}</th>
+                      <th scope="col">{m.porEtapa.colunas.modelo}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dados.porEtapa.map((linha) => (
+                      <tr key={linha.etapa}>
+                        <th scope="row">{m.etapas[linha.etapa] ?? linha.etapa}</th>
+                        <td className={estilos.numero}>{formatarInteiro(linha.chamadas)}</td>
+                        <td className={estilos.numero}>{formatarInteiro(linha.sucessos)}</td>
+                        <td className={estilos.numero}>{formatarUsd(linha.custoTotalUsd)}</td>
+                        <td><code className={estilos.codigo}>{linha.modeloMaisUsado ?? m.indicadores.semDado}</code></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ) : null}
 
-      <PainelRecomendacao intencao={intencaoRecomendacao} consulta={recomendacoes} />
+          <PainelRecomendacao intencao={intencaoRecomendacao} consulta={recomendacoes} />
 
-      <SimuladorCusto tetoUsd={dados?.tetoUsd ?? null} />
-      <ProvedoresGratis />
+          <SimuladorCusto tetoUsd={dados?.tetoUsd ?? null} />
+          <ProvedoresGratis />
+        </>
+      ) : <GastosEspeculativos periodo={periodo} />}
     </section>
   );
 }

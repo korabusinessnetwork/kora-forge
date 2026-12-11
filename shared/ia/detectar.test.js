@@ -12,6 +12,7 @@ describe('detectar o provedor pelo formato da chave', () => {
     ['nvapi-' + 'g'.repeat(40), 'nvidia'],
     ['hf_' + 'h'.repeat(30), 'huggingface'],
     ['fw_' + 'i'.repeat(24), 'fireworks'],
+    ['sk-ant-api03-' + 'j'.repeat(40), 'anthropic'],
   ])('%s -> %s', (chave, provedor) => {
     expect(detectarProvedor(chave)).toBe(provedor);
   });
@@ -28,10 +29,11 @@ describe('extrair chaves de um texto colado', () => {
   });
 
   it('linhas VAR=valor de outro .env usam a variável para saber o provedor', () => {
-    const texto = `MISTRAL_API_KEY=${'m'.repeat(32)}\nGROQ_API_KEY_2="gsk_${'x'.repeat(30)}"\n# comentario\nOUTRA=valor`;
+    const texto = `MISTRAL_API_KEY=${'m'.repeat(32)}\nGROQ_API_KEY_2="gsk_${'x'.repeat(30)}"\nANTHROPIC_API_KEY=sk-ant-api03-${'y'.repeat(40)}\n# comentario\nOUTRA=valor`;
     expect(extrairChaves(texto)).toEqual([
       { valor: 'm'.repeat(32), provedor: 'mistral' },
       { valor: `gsk_${'x'.repeat(30)}`, provedor: 'groq' },
+      { valor: `sk-ant-api03-${'y'.repeat(40)}`, provedor: 'anthropic' },
     ]);
   });
 

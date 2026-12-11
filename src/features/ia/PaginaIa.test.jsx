@@ -18,16 +18,22 @@ vi.mock('../../services/ia.js', () => ({
   removerChave: vi.fn(),
   obterRelatorioIa: vi.fn(),
   gerarRelatorioIa: vi.fn(),
+  obterMemoriaObsidiana: vi.fn(),
+  sincronizarMemoriaObsidiana: vi.fn(),
 }));
 import { obterHealth } from '../../services/health.js';
 import { criarCofre, destrancarCofre } from '../../services/cofre.js';
-import { obterMotor, iniciarMotor, obterProvedores, obterRanking, colarChaves, testarChave, obterRelatorioIa } from '../../services/ia.js';
+import {
+  obterMotor, iniciarMotor, obterProvedores, obterRanking, colarChaves, testarChave, obterRelatorioIa,
+  obterMemoriaObsidiana, sincronizarMemoriaObsidiana,
+} from '../../services/ia.js';
 
 const m = mensagens.ia;
 const health = (cofre) => ({ versao: '1', workspace: { configurado: false, caminho: null }, cofre, copiloto: { ligado: false } });
 const PROVEDORES = [
   { id: 'groq', nome: 'Groq', link: 'https://console.groq.com/keys', dica: 'Crie a chave.', tipo: 'grátis', formato: 'gsk_...', auto: true,
     chaves: [{ id: 'c1', alias: 'ia-groq-1', status: 'ativa', testadaEm: null }] },
+  { id: 'anthropic', nome: 'Claude API (Anthropic)', link: 'https://console.anthropic.com/settings/keys', dica: 'A geração pela API é paga. Salvar a chave aqui não ativa o Claude nem o motor de IA.', tipo: 'pago por uso', formato: 'sk-ant-...', auto: true, chaves: [] },
   { id: 'mistral', nome: 'Mistral', link: 'https://console.mistral.ai', dica: '', tipo: 'grátis', formato: '32 letras', auto: false, chaves: [] },
 ];
 const RANKING = [
@@ -41,6 +47,24 @@ beforeEach(() => {
   obterProvedores.mockResolvedValue(PROVEDORES);
   obterRanking.mockResolvedValue(RANKING);
   obterRelatorioIa.mockResolvedValue({ chamadas: { total: 3, falhas: 1 }, acoes: { total: 2, falhas: 0 }, porProvedor: [{ provedor: 'groq', chamadas: 3, falhas: 1, tempoMedio: 2.5, tiposFalha: { 'cota-diaria': 1 } }], porProjeto: [{ projeto: 'Loja', acoes: 2, falhas: 0 }], relatorio: '# Relatório de ações', resumo: null });
+  obterMemoriaObsidiana.mockResolvedValue({
+    estado: 'sincronizado',
+    vaultNome: 'Obsidian Kora Forge',
+    vaultPath: 'C:\\Users\\teste\\.kora-forge\\Obsidian Kora Forge',
+    vaultUri: 'obsidian://open?path=memory',
+    pendentes: 0,
+    ultimaSincronizacao: null,
+    detalhe: null,
+  });
+  sincronizarMemoriaObsidiana.mockResolvedValue({
+    estado: 'sincronizado',
+    vaultNome: 'Obsidian Kora Forge',
+    vaultPath: 'C:\\Users\\teste\\.kora-forge\\Obsidian Kora Forge',
+    vaultUri: 'obsidian://open?path=memory',
+    pendentes: 0,
+    ultimaSincronizacao: null,
+    detalhe: null,
+  });
   obterConfigCopiloto.mockResolvedValue({ ligado: false, provedor: 'ia-gratis' });
   alterarCopiloto.mockResolvedValue({ ligado: true, provedor: 'ia-gratis' });
 });
@@ -74,6 +98,16 @@ describe('PaginaIa', () => {
     const links = screen.getAllByRole('link', { name: /console\.groq\.com/ });
     expect(links[0]).toHaveAttribute('href', 'https://console.groq.com/keys');
     expect(screen.getByText(/sem cota até 21:00/)).toBeInTheDocument();
+  });
+
+  it('mostra Claude na galeria como serviço pago sem sugerir que já está ativo', async () => {
+    obterHealth.mockResolvedValue(health('destrancado'));
+    renderizarComProvedores(<PaginaIa />);
+    const cartao = (await screen.findByRole('heading', { name: 'Claude API (Anthropic)', level: 3 })).closest('article');
+    expect(within(cartao).getByText('pago por uso')).toBeInTheDocument();
+    expect(within(cartao).getByText(/salvar a chave aqui não ativa o Claude/i)).toBeInTheDocument();
+    expect(within(cartao).getByRole('link')).toHaveAttribute('href', 'https://console.anthropic.com/settings/keys');
+    expect(within(cartao).getByRole('button', { name: m.provedores.nova })).toBeInTheDocument();
   });
 
   it('colar chaves mostra o resumo do que foi adicionado', async () => {
@@ -132,5 +166,15 @@ describe('PaginaIa', () => {
     expect(await screen.findByText(/3 chamadas de API, 1 com falha/)).toBeInTheDocument();
     expect(screen.getByText('cota-diaria 1')).toBeInTheDocument();
     expect(screen.getByText('# Relatório de ações')).toBeInTheDocument();
+  });
+
+  it('mostra o vault dedicado e permite abrir e sincronizar a memória', async () => {
+    obterHealth.mockResolvedValue(health('destrancado'));
+    renderizarComProvedores(<PaginaIa />);
+    expect(await screen.findByText(m.relatorio.memoria.vault.replace('{vault}', 'Obsidian Kora Forge'))).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: m.relatorio.memoria.abrir })).toHaveAttribute('href', 'obsidian://open?path=memory');
+    expect(screen.getByText(m.relatorio.memoria.fallback)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: m.relatorio.memoria.sincronizar }));
+    await waitFor(() => expect(sincronizarMemoriaObsidiana).toHaveBeenCalled());
   });
 });

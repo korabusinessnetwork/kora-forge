@@ -1,6 +1,6 @@
 {
-  "versao": 1,
-  "atualizado_em": "2026-12-05",
+  "versao": 2,
+  "atualizado_em": "2026-12-10",
   "provedores": {
     "groq": {
       "nome": "Groq",
@@ -385,6 +385,23 @@
       "ranking": {
         "categoria": "C",
         "motivo": "Crédito de teste que acaba; depois é pago."
+      }
+    },
+    "anthropic": {
+      "nome": "Claude API (Anthropic)",
+      "env": "ANTHROPIC_API_KEY",
+      "link": "https://console.anthropic.com/settings/keys",
+      "dica": "A geração pela API é paga. Salvar a chave aqui não ativa o Claude nem o motor de IA.",
+      "tipo": "pago por uso",
+      "prefixo": "^sk-ant-[A-Za-z0-9_-]{20,}$",
+      "rota": "anthropic/",
+      "api_base": "https://api.anthropic.com/v1",
+      "formato": "sk-ant-...",
+      "enviar_ao_motor": false,
+      "participa_ranking": false,
+      "ranking": {
+        "categoria": "C",
+        "motivo": "API paga do Claude. A chave fica guardada e fora das filas do motor até existir integração explícita."
       }
     }
   }

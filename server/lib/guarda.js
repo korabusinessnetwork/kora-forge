@@ -49,7 +49,10 @@ export function criarGuarda({ tokenSessao, porta, portaDev }) {
       origin: request.headers.origin,
       token: request.headers['x-forge-token'] ?? tokenDoSubprotocolo(request.headers['sec-websocket-protocol']),
     }, listas);
-    if (permitido) return undefined;
+    if (permitido) {
+      request.forgeAutorizado = true;
+      return undefined;
+    }
     const erro = new ErroForge('FORGE_UNAUTHORIZED');
     reply.code(erro.status);
     return reply.send(envelopeDeErro(request, erro));

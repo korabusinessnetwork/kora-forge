@@ -278,3 +278,31 @@ export function simularMensal({ tokensEntrada, tokensSaida, chamadasPorMes, cach
     })
     .sort((a, b) => a.custoMensalUsd - b.custoMensalUsd || a.id.localeCompare(b.id));
 }
+
+const MODELOS_GASTO_ESPECULATIVO = ['claude-haiku-4-5', 'claude-sonnet-5', 'claude-opus-5'];
+
+export function projetarGastoEspeculativo({ periodo, uso }, catalogo = CATALOGO) {
+  const tokensEntrada = tokens(uso.tokensEntrada, 'tokensEntrada');
+  const tokensSaida = tokens(uso.tokensSaida, 'tokensSaida');
+  return {
+    periodo,
+    catalogoVersao: catalogo.versao,
+    catalogoAtualizadoEm: catalogo.atualizado_em,
+    catalogoFonte: catalogo.fonte,
+    tokensEntrada,
+    tokensSaida,
+    chamadasTotal: uso.chamadasTotal,
+    chamadasComUso: uso.chamadasComUso,
+    chamadasIncompletas: uso.chamadasIncompletas,
+    linhasInvalidas: uso.linhasInvalidas,
+    modelos: MODELOS_GASTO_ESPECULATIVO.map((id) => {
+      const modelo = obterModelo(id, catalogo);
+      return {
+        id: modelo.id,
+        nome: modelo.nome,
+        custoEstimadoUsd: calcularCustoUsd({ modelo: id, tokensEntrada, tokensSaida }, catalogo),
+        padraoKora: id === 'claude-sonnet-5',
+      };
+    }),
+  };
+}
