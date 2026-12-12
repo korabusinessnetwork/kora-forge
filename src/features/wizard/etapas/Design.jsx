@@ -1,13 +1,23 @@
 import { Link } from 'react-router-dom';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { mensagens } from '../../../mensagens.js';
 import { TOKENS_PADRAO } from '@shared/schemas/design.js';
+import { removerDesign } from '../../../services/design.js';
 import estilos from './Design.module.css';
 
 // A etapa só conduz ao Studio: o documento pertence ao seu serviço versionado, não às respostas
 // do blueprint. Assim, sair do Studio sem salvar preserva o mesmo padrão que o Forge já gerava.
 export default function Design({ projeto, estadoDesign }) {
   const m = mensagens.wizard.passos.design;
+  const clienteQuery = useQueryClient();
   const design = estadoDesign?.data ?? null;
+
+  const remover = useMutation({
+    mutationFn: () => removerDesign(projeto.id),
+    onSuccess: () => {
+      clienteQuery.invalidateQueries({ queryKey: ['design', projeto.id] });
+    },
+  });
 
   // Extrai tokens do design salvo ou usa o padrão Kora
   const tokens = design?.payload?.tokens ?? TOKENS_PADRAO;
@@ -25,7 +35,8 @@ export default function Design({ projeto, estadoDesign }) {
             <button
               type="button"
               className={estilos.previewReset}
-              onClick={() => window.location.reload()} // placeholder - integração real depois
+              disabled={remover.isPending}
+              onClick={() => remover.mutate()}
             >
               {m.preview.usarPadrao}
             </button>

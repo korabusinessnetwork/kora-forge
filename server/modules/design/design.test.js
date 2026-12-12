@@ -20,6 +20,7 @@ function workspace() {
 
 const post = (ctx, url, payload) => ctx.app.inject({ method: 'POST', url, headers: ctx.cabecalhos, payload });
 const get = (ctx, url) => ctx.app.inject({ method: 'GET', url, headers: ctx.cabecalhos });
+const del = (ctx, url) => ctx.app.inject({ method: 'DELETE', url, headers: ctx.cabecalhos });
 const patch = (ctx, url, payload) => ctx.app.inject({ method: 'PATCH', url, headers: ctx.cabecalhos, payload });
 const eventos = (ctx, projectId) => ctx.db.prepare('SELECT nome, payload_json FROM events WHERE project_id = ? ORDER BY id').all(projectId);
 
@@ -206,6 +207,61 @@ describe('POST /projects/:id/design', () => {
     const url = `/api/projects/${projeto.id}/design`;
     expect((await ctx.app.inject({ method: 'POST', url, headers: semToken, payload: {} })).statusCode).toBe(401);
     expect((await ctx.app.inject({ method: 'POST', url, headers: outraOrigem, payload: {} })).statusCode).toBe(401);
+    expect((await ctx.app.inject({ method: 'DELETE', url, headers: semToken })).statusCode).toBe(401);
+    expect((await ctx.app.inject({ method: 'DELETE', url, headers: outraOrigem })).statusCode).toBe(401);
+  });
+});
+
+describe('DELETE /projects/:id/design', () => {
+  it('remove todas as versões de design do projeto e deixa o design null (padrão Kora)', async () => {
+    const ctx = novo();
+    const projeto = await criar(ctx);
+    await post(ctx, `/api/projects/${projeto.id}/design`, documento());
+    await post(ctx, `/api/projects/${projeto.id}/design`, documento({ paginas: [] }));
+
+    const r = await del(ctx, `/api/projects/${projeto.id}/design`);
+    expect(r.statusCode).toBe(200);
+    expect(r.json().data).toEqual({ ok: true });
+
+    const consulta = await get(ctx, `/api/projects/${projeto.id}/design`);
+    expect(consulta.json().data).toEqual({ design: null });
+
+    const versoes = await get(ctx, `/api/projects/${projeto.id}/design/versoes`);
+    expect(versoes.json().data).toEqual([]);
+  });
+
+  it('é idempotente: remover projeto sem design retorna ok true', async () => {
+    const ctx = novo();
+    const projeto = await criar(ctx);
+    const r = await del(ctx, `/api/projects/${projeto.id}/design`);
+    expect(r.statusCode).toBe(200);
+    expect(r.json().data).toEqual({ ok: true });
+  });
+
+  it('emite evento design.removido quando havia versões', async () => {
+    const ctx = novo();
+    const projeto = await criar(ctx);
+    await post(ctx, `/api/projects/${projeto.id}/design`, documento());
+    await del(ctx, `/api/projects/${projeto.id}/design`);
+
+    const removidos = eventos(ctx, projeto.id).filter((e) => e.nome === 'design.removido');
+    expect(removidos).toHaveLength(1);
+    expect(JSON.parse(removidos[0].payload_json)).toEqual({ versoesRemovidas: 1 });
+  });
+
+  it('projeto inexistente responde 404', async () => {
+    const ctx = novo();
+    const r = await del(ctx, '/api/projects/nao-existe/design');
+    expect(r.statusCode).toBe(404);
+  });
+
+  it('projeto arquivado recusa com 400', async () => {
+    const ctx = novo();
+    const projeto = await criar(ctx);
+    await patch(ctx, `/api/projects/${projeto.id}`, { arquivado: true });
+    const r = await del(ctx, `/api/projects/${projeto.id}/design`);
+    expect(r.statusCode).toBe(400);
+    expect(r.json().error.mensagem).toContain('Restaure');
   });
 });
 
