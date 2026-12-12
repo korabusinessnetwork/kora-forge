@@ -78,10 +78,10 @@ describe('Escritorio', () => {
     expect(within(cartoes[0]).getByText(SUBAGENTE.tarefa)).toBeTruthy();
     expect(within(cartoes[0]).getByText(SUBAGENTE.atividade)).toBeTruthy();
     expect(within(cartoes[0]).getByText(m.escritorio.estados.trabalhando)).toBeTruthy();
-    expect(personagens[0].querySelector('svg').className.baseVal).toContain('caminhando');
-    expect(personagens[1].querySelector('svg').className.baseVal).not.toContain('caminhando');
-    expect(personagens[0].className).toMatch(/emMovimento/);
-    expect(personagens[1].className).not.toMatch(/emMovimento/);
+    expect(personagens[0].querySelector('svg').className.baseVal).toContain('emTrabalho');
+    expect(personagens[1].querySelector('svg').className.baseVal).not.toContain('emTrabalho');
+    expect(within(personagens[0]).getByText(SUBAGENTE.atividade)).toBeTruthy();
+    expect(within(personagens[1]).getByText(SUBAGENTE.atividade)).toBeTruthy();
   });
 
   it('limita texto da tarefa e remove quebras de linha de forma segura', () => {
@@ -101,6 +101,6 @@ describe('Escritorio', () => {
 
   it('mantém a regra de movimento reduzido no CSS sem depender do motor do JSDOM', () => {
     const css = readFileSync('src/features/autoforge/escritorio.module.css', 'utf8');
-    expect(css).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.caminhando[\s\S]*?animation:\s*none/);
+    expect(css).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.emTrabalho[\s\S]*?animation:\s*none/);
   });
 });

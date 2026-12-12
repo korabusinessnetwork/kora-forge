@@ -16,7 +16,7 @@ function textoCurto(valor, limite = 140) {
 function Personagem({ estado }) {
   return (
     <svg
-      className={`${estilos.personagem} ${estado === 'trabalhando' ? estilos.caminhando : ''}`}
+      className={`${estilos.personagem} ${estado === 'trabalhando' ? estilos.emTrabalho : ''}`}
       viewBox="0 0 24 40"
       aria-hidden="true"
       focusable="false"
@@ -94,6 +94,10 @@ export default function Escritorio({ rodada = null, carregando = false, erro = f
         : indisponivel
           ? m.escritorio.principalSemTelemetria
           : m.escritorio.principalTrabalhando,
+      // O balão do principal fala o que ele está fazendo, não repete o rótulo do estado.
+      fala: rodada.modo === 'audit'
+        ? m.escritorio.tarefaPrincipalAuditoria
+        : m.escritorio.tarefaPrincipal,
       estado: 'trabalhando',
     }
     : null;
@@ -119,11 +123,16 @@ export default function Escritorio({ rodada = null, carregando = false, erro = f
             {personagens.map((agente, indice) => (
               <li
                 key={agente.id}
-                className={`${estilos.estacaoPersonagem} ${agente.estado === 'trabalhando' ? estilos.emMovimento : ''}`}
+                className={estilos.estacaoPersonagem}
                 data-testid={agente.id === principal?.id ? 'personagem-principal' : 'personagem-subagente'}
               >
-                <Personagem estado={agente.estado} />
-                <span className={estilos.numeroEstacao}>{agente.id === principal?.id ? 'P' : indice}</span>
+                <span className={estilos.balao}>
+                  {textoCurto(agente.fala ?? agente.atividade, 60) || m.escritorio.atividadeSemDetalhes}
+                </span>
+                <span className={estilos.corpoPersonagem}>
+                  <Personagem estado={agente.estado} />
+                  <span className={estilos.numeroEstacao}>{agente.id === principal?.id ? 'P' : indice}</span>
+                </span>
               </li>
             ))}
           </ul>

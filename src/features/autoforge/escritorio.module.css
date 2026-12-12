@@ -42,9 +42,10 @@
 
 .camadaPersonagens {
   position: absolute;
-  inset: 12% var(--forge-space-3) 14%;
+  inset: 6% var(--forge-space-3) 10%;
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-end;
   align-content: center;
   justify-content: center;
   gap: var(--forge-space-2);
@@ -54,12 +55,50 @@
   list-style: none;
 }
 
+/* Cada boneco ocupa o próprio espaço com o balão acima; ninguém anda sem rumo. */
 .estacaoPersonagem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  max-width: 150px;
+}
+
+.corpoPersonagem {
   position: relative;
   display: grid;
   width: 42px;
   height: 62px;
   place-items: center;
+}
+
+/* Balão de gibi: papel claro com a atividade real do agente. */
+.balao {
+  position: relative;
+  max-width: 140px;
+  padding: 4px 8px;
+  border: 1px solid var(--forge-border);
+  border-radius: 10px;
+  background: #f4f1e8;
+  color: #16181d;
+  font-size: 11px;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.balao::after {
+  content: '';
+  position: absolute;
+  bottom: -5px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  background: #f4f1e8;
+  border-right: 1px solid var(--forge-border);
+  border-bottom: 1px solid var(--forge-border);
+  transform: translateX(-50%) rotate(45deg);
 }
 
 .placa,
@@ -236,42 +275,28 @@
   color: var(--forge-danger);
 }
 
-.caminhando .pernaEsquerda,
-.caminhando .pernaDireita {
-  transform-box: fill-box;
-  transform-origin: center top;
+/* Quem está trabalhando se mexe no lugar, como quem digita e confere o serviço. */
+.emTrabalho {
+  animation: trabalhar 2.6s ease-in-out infinite;
 }
 
-/* Quem está trabalhando percorre o corredor, em vez de ficar parado no centro. */
-.emMovimento {
-  animation: patrulha 4.5s ease-in-out infinite alternate;
-}
-
-.caminhando .pernaEsquerda {
-  animation: passo 520ms ease-in-out infinite alternate;
-}
-
-.caminhando .pernaDireita {
-  animation: passo 520ms ease-in-out infinite alternate-reverse;
-}
-
-@keyframes patrulha {
-  from {
-    transform: translateX(-70px);
+@keyframes trabalhar {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
   }
-  to {
-    transform: translateX(70px);
-  }
-}
 
-@keyframes passo {
-  to {
-    transform: rotate(11deg);
+  50% {
+    transform: translateY(-1.6px) rotate(-0.6deg);
   }
 }
 
 /* Na planta ampliada o boneco cresce junto com a cena. */
 .expandido .estacaoPersonagem {
+  max-width: 190px;
+}
+
+.expandido .corpoPersonagem {
   width: 54px;
   height: 78px;
 }
@@ -369,10 +394,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .emMovimento,
-  .caminhando,
-  .caminhando .pernaEsquerda,
-  .caminhando .pernaDireita {
+  .emTrabalho {
     animation: none;
   }
 }
