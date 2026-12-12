@@ -119,7 +119,7 @@ export default function Escritorio({ rodada = null, carregando = false, erro = f
             {personagens.map((agente, indice) => (
               <li
                 key={agente.id}
-                className={estilos.estacaoPersonagem}
+                className={`${estilos.estacaoPersonagem} ${agente.estado === 'trabalhando' ? estilos.emMovimento : ''}`}
                 data-testid={agente.id === principal?.id ? 'personagem-principal' : 'personagem-subagente'}
               >
                 <Personagem estado={agente.estado} />

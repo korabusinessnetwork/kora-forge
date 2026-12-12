@@ -80,6 +80,8 @@ describe('Escritorio', () => {
     expect(within(cartoes[0]).getByText(m.escritorio.estados.trabalhando)).toBeTruthy();
     expect(personagens[0].querySelector('svg').className.baseVal).toContain('caminhando');
     expect(personagens[1].querySelector('svg').className.baseVal).not.toContain('caminhando');
+    expect(personagens[0].className).toMatch(/emMovimento/);
+    expect(personagens[1].className).not.toMatch(/emMovimento/);
   });
 
   it('limita texto da tarefa e remove quebras de linha de forma segura', () => {

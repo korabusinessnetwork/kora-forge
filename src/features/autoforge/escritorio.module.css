@@ -48,7 +48,7 @@
   align-content: center;
   justify-content: center;
   gap: var(--forge-space-2);
-  overflow: auto;
+  overflow: hidden;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -236,14 +236,15 @@
   color: var(--forge-danger);
 }
 
-.caminhando {
-  animation: caminhada 1.6s ease-in-out infinite alternate;
-}
-
 .caminhando .pernaEsquerda,
 .caminhando .pernaDireita {
   transform-box: fill-box;
   transform-origin: center top;
+}
+
+/* Quem está trabalhando percorre o corredor, em vez de ficar parado no centro. */
+.emMovimento {
+  animation: patrulha 4.5s ease-in-out infinite alternate;
 }
 
 .caminhando .pernaEsquerda {
@@ -254,12 +255,12 @@
   animation: passo 520ms ease-in-out infinite alternate-reverse;
 }
 
-@keyframes caminhada {
+@keyframes patrulha {
   from {
-    transform: translate(-3px, 0);
+    transform: translateX(-70px);
   }
   to {
-    transform: translate(3px, -1.5px);
+    transform: translateX(70px);
   }
 }
 
@@ -368,6 +369,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .emMovimento,
   .caminhando,
   .caminhando .pernaEsquerda,
   .caminhando .pernaDireita {
