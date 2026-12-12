@@ -218,6 +218,8 @@ describe('autoforge', () => {
     });
     await execucao;
     expect(prompts[0]).toContain(JSON.stringify('Deixe o AutoForge mais claro.'));
+    expect(prompts[0]).toContain('A revisão final é sempre de outro agente');
+    expect(prompts[0]).toContain('subagente revisao');
     expect(prompts[0]).not.toContain('shell: true');
   });
 

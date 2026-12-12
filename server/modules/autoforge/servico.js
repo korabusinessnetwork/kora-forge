@@ -33,9 +33,12 @@ review descrito em CLAUDE.md e nos comandos .claude/commands/spec.md, build.md e
 siga os três. Guarde o estado em .full-auto/ (ESTADO, TAREFAS, DECISOES e LOG), como manda o Full
 Automático, e responda você mesmo o que o dono responderia. Não instale hooks de continuidade.
 Quando houver frentes realmente independentes, delegue-as a subagentes reais pela ferramenta task,
-com propriedade exclusiva de arquivos e dependências explícitas. Não delegue trabalho sequencial,
-sobreposto ou que não possa ser isolado com segurança; nesse caso, faça a tarefa sem subagentes.
-Use descrições curtas de tarefa, nunca inclua prompts, segredos ou conteúdo de arquivos nos rótulos.
+com propriedade exclusiva de arquivos e dependências explícitas. Não divida a implementação em
+partes sequenciais, sobrepostas ou que não possam ser isoladas com segurança; nesse caso, implemente
+você mesmo. A revisão final é sempre de outro agente: entregue ao subagente revisao, pela ferramenta
+task, o resumo do que mudou e os arquivos tocados, e corrija as ressalvas antes de encerrar. Não crie
+subagentes para trabalho que não exista. Use descrições curtas de tarefa, nunca inclua prompts,
+segredos ou conteúdo de arquivos nos rótulos.
 
 Escreva a spec em specs/<slug>.md, construa o menor diff completo, audite item a item do critério
 de aceite e corrija até aprovar sem ressalvas. Escreva ou ajuste um teste que cubra a mudança e
