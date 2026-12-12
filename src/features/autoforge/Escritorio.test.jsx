@@ -34,6 +34,19 @@ describe('Escritorio', () => {
     expect(screen.getByTestId('personagem-principal')).toBeTruthy();
   });
 
+  it('mostra no balão do agente principal o arquivo em que ele está mexendo', () => {
+    renderizarComProvedores(
+      <Escritorio rodada={{
+        atividadeEstado: 'disponivel',
+        atividadePrincipal: 'Mexendo em src/features/app.js',
+        subagentes: [],
+      }} />,
+    );
+    const principal = screen.getByTestId('personagem-principal');
+    expect(within(principal).getByText('Mexendo em src/features/app.js')).toBeTruthy();
+    expect(within(screen.getByTestId('cartao-agente-principal')).getByText('Mexendo em src/features/app.js')).toBeTruthy();
+  });
+
   it('distingue atividade aguardando ou indisponível na rodada ativa', () => {
     const { rerender } = renderizarComProvedores(
       <Escritorio rodada={{ atividadeEstado: 'aguardando', subagentes: [] }} />,

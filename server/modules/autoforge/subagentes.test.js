@@ -60,6 +60,49 @@ describe('telemetria de subagentes do AutoForge', () => {
     });
   });
 
+  it('exibe no balao o arquivo em que o subagente esta mexendo', () => {
+    const { rastreador } = iniciarRastreador();
+    rastreador.receberEvento(tarefa());
+    rastreador.receberEvento(evento('session.created', {
+      info: { id: 'filha-1', parentID: 'raiz' },
+    }));
+
+    rastreador.receberEvento(evento('message.part.updated', {
+      sessionID: 'filha-1',
+      part: {
+        type: 'tool',
+        tool: 'edit',
+        state: {
+          status: 'running',
+          input: { filePath: 'C:\\Users\\matheus\\Kora-forge\\src\\features\\autoforge\\Escritorio.jsx' },
+        },
+      },
+    }));
+
+    expect(rastreador.listar()[0]).toMatchObject({
+      atividade: 'Mexendo em autoforge/Escritorio.jsx',
+      estado: 'trabalhando',
+    });
+  });
+
+  it('acompanha o arquivo do agente principal sem cria-lo como subagente', () => {
+    const aoAtualizar = vi.fn();
+    const rastreador = criarRastreadorSubagentes(aoAtualizar);
+    rastreador.receberEvento(evento('session.created', { info: { id: 'raiz' } }));
+
+    rastreador.receberEvento(evento('message.part.updated', {
+      sessionID: 'raiz',
+      part: {
+        type: 'tool',
+        tool: 'write',
+        state: { status: 'running', input: { filePath: 'C:/projetos/x/src/app.js' } },
+      },
+    }));
+
+    expect(rastreador.listar()).toEqual([]);
+    expect(aoAtualizar).toHaveBeenLastCalledWith([], 'Mexendo em src/app.js');
+  });
+
   it('reflete espera e retomada sem ler texto ou saida das ferramentas', () => {
     const { rastreador } = iniciarRastreador();
     rastreador.receberEvento(tarefa());

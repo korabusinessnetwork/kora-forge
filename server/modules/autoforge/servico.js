@@ -607,6 +607,12 @@ export function criarServicoAutoForge({
     subagentes: linha.status === 'trabalhando'
       ? atividadesPorRodada.get(linha.id)?.subagentes ?? []
       : [],
+    // Só mostra o arquivo do agente principal quando a telemetria está de pé; senão a tela
+    // diz que não há detalhe, em vez de mostrar um arquivo velho.
+    atividadePrincipal: linha.status === 'trabalhando'
+      && atividadesPorRodada.get(linha.id)?.atividadeEstado === 'disponivel'
+      ? atividadesPorRodada.get(linha.id)?.atividadePrincipal ?? null
+      : null,
     criadoEm: linha.criado_em,
     atualizadoEm: linha.atualizado_em,
   });
@@ -799,7 +805,7 @@ export function criarServicoAutoForge({
 
   async function processarRodada(rodada, acesso, worktree) {
     const rastreador = criarRastreadorSubagentes(
-      (subagentes) => definirAtividade(rodada.id, { subagentes }),
+      (subagentes, atividadePrincipal) => definirAtividade(rodada.id, { subagentes, atividadePrincipal }),
       (evento) => registrarEvento('autoforge.ferramenta', evento),
     );
     try {
@@ -1014,6 +1020,7 @@ export function criarServicoAutoForge({
       atividadeEstado: 'aguardando',
       atividadeErro: null,
       subagentes: [],
+      atividadePrincipal: null,
     });
     const rodada = paraDto(stmts.obter.get(id));
     registrarEvento('autoforge.iniciado', { id, modo, ...(sugestaoId ? { sugestaoId } : {}) }, null);

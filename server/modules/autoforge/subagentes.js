@@ -10,6 +10,32 @@ const ATIVIDADE_POR_FERRAMENTA = {
   write: 'Escrevendo alterações',
 };
 
+const FERRAMENTAS_COM_ARQUIVO = new Map([
+  ['edit', 'Mexendo em'],
+  ['multiedit', 'Mexendo em'],
+  ['write', 'Mexendo em'],
+  ['read', 'Lendo'],
+]);
+
+// O balão mostra onde o agente está mexendo sem expor o caminho inteiro do disco.
+function nomeDoArquivo(caminho) {
+  const partes = String(caminho ?? '')
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .replace(/\\/g, '/')
+    .split('/')
+    .filter(Boolean);
+  if (!partes.length) return '';
+  return partes.slice(-2).join('/').slice(0, 48);
+}
+
+function atividadeDaFerramenta(parte) {
+  const entrada = parte?.state?.input ?? {};
+  const arquivo = nomeDoArquivo(entrada.filePath ?? entrada.path ?? entrada.file);
+  const prefixo = FERRAMENTAS_COM_ARQUIVO.get(parte?.tool);
+  if (arquivo && prefixo) return `${prefixo} ${arquivo}`;
+  return ATIVIDADE_POR_FERRAMENTA[parte?.tool] ?? 'Trabalhando na tarefa';
+}
+
 function limitarTexto(valor, limite) {
   return String(valor ?? '')
     .normalize('NFKC')
@@ -50,13 +76,14 @@ function criarAgente(id, tarefa) {
 
 export function criarRastreadorSubagentes(aoAtualizar = () => {}, aoFerramenta = () => {}) {
   let sessaoRaiz = null;
+  let atividadePrincipal = null;
   const sessoes = new Map();
   const chamadas = new Map();
   const agentes = new Map();
   const ferramentasRegistradas = new Set();
 
   function notificar() {
-    aoAtualizar(listar());
+    aoAtualizar(listar(), atividadePrincipal);
   }
 
   function obterChamada(pai, idSessao, idParte) {
@@ -155,13 +182,23 @@ export function criarRastreadorSubagentes(aoAtualizar = () => {}, aoFerramenta =
           aoFerramenta({ ferramenta: parte.tool, status: parte.state.status });
         }
       }
+      if (idSessao === sessaoRaiz && parte?.type === 'tool') {
+        const status = parte.state?.status;
+        if (status === 'running') {
+          atividadePrincipal = atividadeDaFerramenta(parte);
+          notificar();
+        } else if (status === 'error') {
+          atividadePrincipal = 'Investigando uma falha';
+          notificar();
+        }
+      }
       if (idSessao !== sessaoRaiz) {
         const agente = agentes.get(idSessao);
         if (agente && parte?.type === 'tool') {
           const status = parte.state?.status;
           if (status === 'running') {
             agente.estado = 'trabalhando';
-            agente.atividade = ATIVIDADE_POR_FERRAMENTA[parte.tool] ?? 'Trabalhando na tarefa';
+            agente.atividade = atividadeDaFerramenta(parte);
             notificar();
           } else if (status === 'error') {
             agente.atividade = 'Investigando uma falha';
@@ -204,6 +241,7 @@ export function criarRastreadorSubagentes(aoAtualizar = () => {}, aoFerramenta =
 
   function limpar() {
     sessaoRaiz = null;
+    atividadePrincipal = null;
     sessoes.clear();
     chamadas.clear();
     agentes.clear();

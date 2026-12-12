@@ -82,6 +82,7 @@ export default function Escritorio({ rodada = null, carregando = false, erro = f
   const indisponivel = rodada?.atividadeEstado === 'indisponivel';
   // O agente principal é real e está sempre trabalhando enquanto a rodada existe. Ele não é
   // subagente: tem cartão e marcador próprios.
+  const atividadePrincipal = textoCurto(rodada?.atividadePrincipal, 60);
   const principal = rodada
     ? {
       id: 'agente-principal',
@@ -89,15 +90,15 @@ export default function Escritorio({ rodada = null, carregando = false, erro = f
       tarefa: rodada.modo === 'audit'
         ? m.escritorio.tarefaPrincipalAuditoria
         : m.escritorio.tarefaPrincipal,
-      atividade: aguardandoAtividade
+      atividade: atividadePrincipal || (aguardandoAtividade
         ? m.escritorio.principalConectando
         : indisponivel
           ? m.escritorio.principalSemTelemetria
-          : m.escritorio.principalTrabalhando,
-      // O balão do principal fala o que ele está fazendo, não repete o rótulo do estado.
-      fala: rodada.modo === 'audit'
+          : m.escritorio.principalTrabalhando),
+      // O balão do principal fala o arquivo que ele está mexendo, ou o que está fazendo.
+      fala: atividadePrincipal || (rodada.modo === 'audit'
         ? m.escritorio.tarefaPrincipalAuditoria
-        : m.escritorio.tarefaPrincipal,
+        : m.escritorio.tarefaPrincipal),
       estado: 'trabalhando',
     }
     : null;

@@ -25,6 +25,7 @@ export const rodadaAutoForgeSchema = z.strictObject({
   atualizarPrograma: z.boolean(),
   atividadeEstado: z.enum(['aguardando', 'disponivel', 'indisponivel']),
   atividadeErro: z.string().nullable(),
+  atividadePrincipal: z.string().min(1).max(80).nullable(),
   subagentes: z.array(subagenteAutoForgeSchema).max(100),
   criadoEm: z.string(),
   atualizadoEm: z.string(),
