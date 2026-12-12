@@ -27,6 +27,11 @@ LOGS = IA_HOME / "logs"
 CONFIG = IA_HOME / "config"
 DATA = IA_HOME / "data"
 PROXY_URL = os.environ.get("IA_PROXY_URL", "http://127.0.0.1:4000").rstrip("/")
+TIMEOUT_PADRAO = int(os.environ.get("IA_TIMEOUT_PADRAO", "90"))
+TIMEOUT_CONEXAO = int(os.environ.get("IA_TIMEOUT_CONEXAO", "8"))
+COOLDOWN_PADRAO = int(os.environ.get("IA_COOLDOWN_PADRAO", "120"))
+NUM_RETRIES = int(os.environ.get("IA_NUM_RETRIES", "2"))
+ALLOWED_FAILS = int(os.environ.get("IA_ALLOWED_FAILS", "1"))
 
 _CATALOGO = json.loads((REPO / "shared" / "ia" / "provedores.json").read_text(encoding="utf-8"))
 PROVEDORES: dict = _CATALOGO["provedores"]

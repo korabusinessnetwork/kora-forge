@@ -50,7 +50,7 @@ CACHE_MODELOS = SAIDA / "config" / "modelos_cache.json"
 def listar_modelos_provedor(prov: str, var: str) -> list[str] | None:
     base, chave = comum.separar_conta(prov, ENV[var])
     try:
-        r = httpx.get(base.rstrip("/") + "/models", headers={"Authorization": f"Bearer {chave}"}, timeout=8)
+        r = httpx.get(base.rstrip("/") + "/models", headers={"Authorization": f"Bearer {chave}"}, timeout=comum.TIMEOUT_CONEXAO)
         r.raise_for_status()
         return [m["id"] for m in r.json().get("data", [])]
     except Exception as e:  # noqa: BLE001
@@ -180,13 +180,13 @@ def main() -> int:
             # dentro de cada area, usa sempre o menor "order" disponivel (o melhor modelo);
             # chaves com o mesmo order se revezam
             "routing_strategy": "simple-shuffle",
-            "num_retries": 2,
-            "timeout": 90,      # provedor que nao responde em 90s perde a vez
-            "allowed_fails": 1,      # 1 erro (ex.: 429 = cota acabou) ja tira o modelo da fila...
-            "cooldown_time": 120,    # ...por 2 min; depois ele volta a ser tentado primeiro
+            "num_retries": comum.NUM_RETRIES,
+            "timeout": comum.TIMEOUT_PADRAO,      # provedor que nao responde perde a vez
+            "allowed_fails": comum.ALLOWED_FAILS,      # 1 erro (ex.: 429 = cota acabou) ja tira o modelo da fila...
+            "cooldown_time": comum.COOLDOWN_PADRAO,    # ...por 2 min; depois ele volta a ser tentado primeiro
             "fallbacks": fallbacks,
         },
-        "litellm_settings": {"callbacks": ["roteador.roteador_auto"], "drop_params": True, "request_timeout": 90, "set_verbose": False},
+        "litellm_settings": {"callbacks": ["roteador.roteador_auto"], "drop_params": True, "request_timeout": comum.TIMEOUT_PADRAO, "set_verbose": False},
         "general_settings": {"master_key": "os.environ/LITELLM_MASTER_KEY"},
     }
     SAIDA.mkdir(parents=True, exist_ok=True)
