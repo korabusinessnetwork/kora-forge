@@ -12,12 +12,15 @@ Cada template é uma pasta com:
 |---|---|---|
 | `fundacao-kora` | 10 | `CLAUDE.md`, `README.md`, `memory/` e `docs/00` a `11`, com ADR-001 preenchido |
 | `config-base` | 20 | `.gitignore` e `.env.example` |
-| `vite-react` | 30 | `package.json`, `vite.config.js`, `index.html` e as raízes do app |
+| `vite-react` | 30 | `package.json`, `index.html` e as raízes do app (a configuração do Vite é gerada ou herdada via fundação padronizada) |
 | `design-tokens` | 35 | `src/styles/tokens.css` e `global.css` |
 | `camada-de-servicos` | 40 | `src/services/`, o único ponto que fala com o backend |
 
 A `ordem` segue RN-05.4: fundação, config, código. O plano sai nessa ordem e, dentro dela, por
 caminho.
+
+## Clarificação sobre configurações
+Cada template possui escopo estrito e versionado. O template `vite-react` fornece a estrutura base do React e `package.json`, enquanto configurações globais de build (`vite.config.js`) são tratadas pelo motor ou pela fundação correspondente, evitando redundâncias locais de arquivos de configuração em múltiplos diretórios de template.
 
 ## Placeholder
 
