@@ -153,6 +153,18 @@ describe('executar', () => {
     expect(linhas).toHaveLength(3);
   });
 
+  it('acrescenta só variáveis extras com nome válido e valor texto', async () => {
+    const { pasta, arquivo } = script('console.log(JSON.stringify([process.env.FORGE_TESTES_REAIS, process.env["x-ruim"], process.env.NUMERO]));');
+    const linhas = [];
+    const { terminou } = executar({
+      cmd: 'node', args: [arquivo], cwd: pasta, timeoutMs: 15000,
+      ambienteExtra: { FORGE_TESTES_REAIS: '0', 'x-ruim': '1', NUMERO: 5 },
+      onLinha: (stream, linha) => { if (stream === 'stdout') linhas.push(linha); },
+    });
+    await terminou;
+    expect(JSON.parse(linhas[0])).toEqual(['0', null, null]);
+  });
+
   it('exit code diferente de zero vira falha com o código', async () => {
     const { pasta, arquivo } = script('process.exit(3);');
     const { terminou } = executar({ cmd: 'node', args: [arquivo], cwd: pasta, timeoutMs: 15000 });

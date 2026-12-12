@@ -17,8 +17,10 @@ const req = (method, url, payload) => ctx.app.inject({ method, url: `/api${url}`
 function comandosFalsos({ commits = '1', testes = 'sucesso', build = 'sucesso', diff = ' src/App.jsx | 2 +-',
   diffEstado = 'sucesso' } = {}) {
   const chamadas = [];
-  const executarCmd = ({ cmd, args, onLinha }) => {
+  const ambientes = [];
+  const executarCmd = ({ cmd, args, onLinha, ambienteExtra }) => {
     chamadas.push([cmd, ...args].join(' '));
+    ambientes.push({ comando: [cmd, ...args].join(' '), ambienteExtra });
     let estado = 'sucesso';
     let saida = '';
     if (cmd === 'git' && args.includes('rev-list')) saida = commits;
@@ -29,7 +31,7 @@ function comandosFalsos({ commits = '1', testes = 'sucesso', build = 'sucesso', 
     if (saida && onLinha) onLinha('stdout', saida);
     return { terminou: Promise.resolve({ estado, exitCode: estado === 'sucesso' ? 0 : 1, erro: null }) };
   };
-  return { chamadas, executarCmd };
+  return { chamadas, ambientes, executarCmd };
 }
 
 function novo(opcoes = {}) {
@@ -470,25 +472,99 @@ describe('autoforge', () => {
     expect(chamadas).not.toContain('npm run build');
   });
 
-  it('a IA que não commita nada também falha, com testes e build verdes', async () => {
-    const { execucao } = await (async () => {
-      const { executarCmd } = comandosFalsos({ commits: '0' });
-      ctx = criarAppDeTeste({
-        config: {
-          autoforge: {
-            acessoIa: () => ({ url: 'http://127.0.0.1:4000', chave: 'sk-teste' }),
-            executarCmd,
-            iniciarAgente: async () => ({ codigo: 0 }),
-            prepararAmbiente: () => {},
-          },
-        },
-      });
-      return servico().criar();
-    })();
+  it('a IA que termina sem commit falha antes dos portões e libera a worktree', async () => {
+    const { chamadas } = novo({ commits: '0' });
+    const { rodada, execucao } = await servico().criar();
     const final = await execucao;
     expect(final.status).toBe('falhou');
-    expect(final.testes).toBe('ok');
-    expect(final.erro).toMatch(/não commitou/i);
+    expect(final.testes).toBeNull();
+    expect(final.build).toBeNull();
+    expect(final.erro).toMatch(/sem alterar nenhum arquivo/i);
+    expect(chamadas).not.toContain('npm test');
+    expect(chamadas).not.toContain('npm run build');
+    expect(chamadas.some((c) => c.includes('worktree remove'))).toBe(true);
+    expect(chamadas.some((c) => c.includes(`branch -D ${rodada.branch}`))).toBe(true);
+    expect(servico().log(rodada.id).texto).toMatch(/sem alterar nenhum arquivo/i);
+  });
+
+  it('rodada que falha com commit mantém a worktree para o dono olhar o código', async () => {
+    const { chamadas } = novo({ testes: 'falha' });
+    const { execucao } = await servico().criar();
+    expect((await execucao).status).toBe('falhou');
+    expect(chamadas.some((c) => c.includes('worktree remove'))).toBe(false);
+    expect(chamadas.some((c) => c.includes('branch -D'))).toBe(false);
+  });
+
+  it('os portões rodam npm test sem os testes de processo real', async () => {
+    const { ambientes } = novo();
+    const { execucao } = await servico().criar();
+    await execucao;
+    const testes = ambientes.find((a) => a.comando === 'npm test');
+    expect(testes.ambienteExtra).toEqual({ FORGE_TESTES_REAIS: '0' });
+  });
+
+  it('a rodada registra um único resumo das ferramentas usadas, não um evento por chamada', async () => {
+    novo({
+      iniciarAgente: async ({ aoEvento, aoEstado }) => {
+        aoEstado('disponivel');
+        aoEvento({ type: 'session.created', properties: { info: { id: 'raiz' } } });
+        const ferramenta = (id, tool, status) => aoEvento({
+          type: 'message.part.updated',
+          properties: { sessionID: 'raiz', part: { id, type: 'tool', tool, state: { status } } },
+        });
+        ferramenta('p1', 'read', 'running');
+        ferramenta('p1', 'read', 'completed');
+        ferramenta('p2', 'edit', 'running');
+        ferramenta('p2', 'edit', 'completed');
+        ferramenta('p3', 'edit', 'running');
+        ferramenta('p3', 'edit', 'error');
+        return { codigo: 0 };
+      },
+    });
+    const { rodada, execucao } = await servico().criar();
+    await execucao;
+    const eventos = ctx.db.prepare("SELECT nome, payload_json FROM events WHERE nome LIKE 'autoforge.ferramenta%'").all();
+    expect(eventos.map((e) => e.nome)).toEqual(['autoforge.ferramentas']);
+    expect(JSON.parse(eventos[0].payload_json)).toEqual({
+      id: rodada.id,
+      total: 3,
+      falhas: 1,
+      porFerramenta: { read: 1, edit: 2 },
+    });
+  });
+
+  it('apaga só logs antigos de rodadas encerradas fora das 30 mais recentes', () => {
+    novo();
+    const pasta = path.join(ctx.home, 'autoforge');
+    fs.mkdirSync(pasta, { recursive: true });
+    const velho = new Date(Date.now() - 40 * 24 * 3600 * 1000);
+    const inserir = ctx.db.prepare(`INSERT INTO autoforge_rodadas (id, branch, status, log_caminho, criado_em, atualizado_em)
+      VALUES (?, ?, ?, ?, ?, ?)`);
+    const ids = [];
+    for (let i = 0; i < 34; i += 1) {
+      const id = `r${String(i).padStart(2, '0')}`;
+      // r00 é a mais antiga; r33 a mais recente.
+      const criado = new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString();
+      const status = id === 'r01' ? 'revisao' : 'aprovada';
+      inserir.run(id, `autoforge/${id}`, status, path.join(pasta, `${id}.log`), criado, criado);
+      fs.writeFileSync(path.join(pasta, `${id}.log`), 'log');
+      if (id !== 'r02') fs.utimesSync(path.join(pasta, `${id}.log`), velho, velho);
+      ids.push(id);
+    }
+    fs.writeFileSync(path.join(pasta, 'lote1-planejamento.log'), 'plano');
+    fs.utimesSync(path.join(pasta, 'lote1-planejamento.log'), velho, velho);
+    fs.writeFileSync(path.join(pasta, 'lote2-reparo.log'), 'reparo');
+
+    const apagados = servico().limparLogsAntigos();
+
+    // r00 e r03 saem: encerradas, velhas e fora das 30 mais recentes. r01 está em revisão,
+    // r02 foi mexida há pouco e r04 em diante estão entre as 30 mais recentes.
+    expect(apagados).toBe(3);
+    expect(fs.existsSync(path.join(pasta, 'r00.log'))).toBe(false);
+    expect(fs.existsSync(path.join(pasta, 'r03.log'))).toBe(false);
+    for (const id of ['r01', 'r02', 'r04', 'r33']) expect(fs.existsSync(path.join(pasta, `${id}.log`))).toBe(true);
+    expect(fs.existsSync(path.join(pasta, 'lote1-planejamento.log'))).toBe(false);
+    expect(fs.existsSync(path.join(pasta, 'lote2-reparo.log'))).toBe(true);
   });
 
   it('aprovar só vale em revisão, com testes e build verdes, e pede reinício', async () => {

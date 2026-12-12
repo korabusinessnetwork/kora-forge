@@ -85,8 +85,12 @@ function descreverFalhaAoIniciar(cmd, erro) {
   return { codigo: 'FORGE_RUN_FAILED', mensagem: erro?.message ?? 'O processo não pôde ser iniciado.' };
 }
 
-export function executar({ cmd, args, cwd, timeoutMs, onLinha = () => {}, longaDuracao = false }) {
+export function executar({ cmd, args, cwd, timeoutMs, onLinha = () => {}, longaDuracao = false, ambienteExtra = {} }) {
   validarComando({ cmd, args });
+  // Só acrescenta variáveis declaradas pelo servidor (ex.: FORGE_TESTES_REAIS nos portões do
+  // AutoForge). O ambiente mínimo continua sendo a base: segredo do processo pai não vaza.
+  const extra = Object.fromEntries(Object.entries(ambienteExtra)
+    .filter(([nome, valor]) => /^[A-Z][A-Z0-9_]*$/.test(nome) && typeof valor === 'string'));
 
   // A validação acima vale sobre o comando declarado no preset. A resolução abaixo é interna: sai
   // de `process.execPath` e do `PATH`, nunca de entrada do usuário. Por isso ela pode produzir um
@@ -97,7 +101,7 @@ export function executar({ cmd, args, cwd, timeoutMs, onLinha = () => {}, longaD
   const processo = spawn(arquivo, [...prefixo, ...args], {
     cwd,
     shell: false,
-    env: ambienteMinimo(),
+    env: { ...ambienteMinimo(), ...extra },
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
     // Em POSIX o filho lidera o próprio grupo, para o grupo inteiro poder ser morto sem levar o

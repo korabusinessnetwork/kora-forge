@@ -191,7 +191,9 @@ describe('motor de IA, estados', () => {
 
 // Integração de verdade: sobe o LiteLLM com uma chave falsa e confere que ele responde.
 const homeReal = process.env.FORGE_HOME || path.join(os.homedir(), '.kora-forge');
-describe.skipIf(!estadoRuntime(homeReal).instalado)('motor de IA, processo real', () => {
+// Sobe o proxy de verdade numa porta fixa: depende da máquina, não do código. Os portões do
+// AutoForge desligam com FORGE_TESTES_REAIS=0 para uma rodada não levar a culpa do ambiente.
+describe.skipIf(!estadoRuntime(homeReal).instalado || process.env.FORGE_TESTES_REAIS === '0')('motor de IA, processo real', () => {
   it('sobe o proxy de verdade e responde no /health/liveliness', async () => {
     const h = criarPastaTemporaria('kora-forge-motor-real-');
     pastas.push(h);

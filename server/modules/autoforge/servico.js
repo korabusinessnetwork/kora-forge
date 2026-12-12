@@ -22,6 +22,13 @@ const TIMEOUT_TESTES_MS = 900_000;
 const TIMEOUT_BUILD_MS = 300_000;
 const TIMEOUT_LOTE_MS = 600_000;
 const TIMEOUT_TELEMETRIA_MS = 10_000;
+// Retenção dos logs: rodadas encerradas guardam o log por 30 dias, e as 30 mais recentes (as que a
+// tela lista) nunca perdem o seu.
+const RETENCAO_LOG_MS = 30 * 24 * 3600 * 1000;
+const RODADAS_COM_LOG_GARANTIDO = 30;
+// Testes que sobem processo real (proxy de IA numa porta fixa) dependem da máquina, não da rodada.
+const AMBIENTE_DOS_PORTOES = { FORGE_TESTES_REAIS: '0' };
+const ERRO_SEM_MUDANCA = 'A IA terminou sem alterar nenhum arquivo. O relatório dela não corresponde a uma mudança real.';
 const ERRO_TELEMETRIA = 'A atividade dos subagentes não está disponível nesta rodada.';
 
 const BRIEF_BASE = `Você é o AutoForge, o agente que melhora o próprio Kora Forge. Rode em Full Automático,
@@ -505,6 +512,8 @@ export function criarServicoAutoForge({
       VALUES (@id, @branch, @modo, @pedido, 'trabalhando', NULL, NULL, NULL, NULL, NULL, 0, @logCaminho, @agora, @agora)
     `),
     listar: db.prepare('SELECT * FROM autoforge_rodadas ORDER BY criado_em DESC LIMIT 30'),
+    listarParaRetencao: db.prepare('SELECT id, status FROM autoforge_rodadas ORDER BY criado_em DESC'),
+    listarLotesGerando: db.prepare("SELECT id FROM autoforge_lotes WHERE status = 'gerando'"),
     contarAtualizacaoPendente: db.prepare('SELECT EXISTS(SELECT 1 FROM autoforge_rodadas WHERE atualizar_programa = 1) AS pendente'),
     obter: db.prepare('SELECT * FROM autoforge_rodadas WHERE id = ?'),
     contarTrabalhando: db.prepare("SELECT COUNT(*) AS n FROM autoforge_rodadas WHERE status = 'trabalhando'"),
@@ -683,10 +692,10 @@ export function criarServicoAutoForge({
     return paraDto(stmts.obter.get(id));
   }
 
-  async function rodar({ cmd, args, cwd, timeoutMs, aoLinha = null }) {
+  async function rodar({ cmd, args, cwd, timeoutMs, aoLinha = null, ambienteExtra = undefined }) {
     const linhas = [];
     const { terminou } = executarCmd({
-      cmd, args, cwd, timeoutMs,
+      cmd, args, cwd, timeoutMs, ...(ambienteExtra ? { ambienteExtra } : {}),
       onLinha: (fluxo, linha) => {
         linhas.push(linha);
         aoLinha?.(linha);
@@ -824,9 +833,18 @@ export function criarServicoAutoForge({
   }
 
   async function processarRodada(rodada, acesso, worktree) {
+    // Um evento por chamada de ferramenta inundava a memória operacional. A rodada conta e
+    // registra um resumo só, no fim.
+    const ferramentas = { total: 0, falhas: 0, porFerramenta: {} };
     const rastreador = criarRastreadorSubagentes(
       (subagentes, atividadePrincipal) => definirAtividade(rodada.id, { subagentes, atividadePrincipal }),
-      (evento) => registrarEvento('autoforge.ferramenta', evento),
+      ({ ferramenta, status }) => {
+        if (status !== 'completed' && status !== 'error') return;
+        ferramentas.total += 1;
+        if (status === 'error') ferramentas.falhas += 1;
+        const nome = String(ferramenta ?? 'desconhecida').slice(0, 40);
+        ferramentas.porFerramenta[nome] = (ferramentas.porFerramenta[nome] ?? 0) + 1;
+      },
     );
     try {
       const caminhos = caminhosRuntime(home);
@@ -880,8 +898,31 @@ export function criarServicoAutoForge({
         });
       }
 
+      // O commit é conferido antes dos portões: uma IA que só descreveu a mudança, sem editar nada,
+      // não merece 2 a 15 minutos de testes e build para descobrir isso no fim.
+      const commits = await git(['rev-list', '--count', `main..${rodada.branch}`]);
+      if (commits.estado !== 'sucesso') {
+        anotar('== não foi possível verificar os commits da rodada ==');
+        registrarEvento('autoforge.falhou', null, null);
+        return atualizar(rodada.id, {
+          status: 'falhou',
+          erro: 'Não foi possível verificar os commits da rodada. Ela não pode ser aprovada ainda.',
+        });
+      }
+      const semCommit = commits.saida === '0';
+      if (semCommit && rodada.modo !== 'audit') {
+        anotar(`== ${ERRO_SEM_MUDANCA} ==`);
+        registrarEvento('autoforge.falhou', { id: rodada.id, motivo: 'sem_mudanca' }, null);
+        const falhou = atualizar(rodada.id, { status: 'falhou', erro: ERRO_SEM_MUDANCA });
+        // Sem commit não há nada a revisar na worktree: ela e a branch saem agora, o log fica.
+        await limpar(rodada.id, rodada.branch);
+        return falhou;
+      }
+
       anotar('\n== npm test ==');
-      const testes = await rodar({ cmd: 'npm', args: ['test'], cwd: worktree, timeoutMs: TIMEOUT_TESTES_MS, aoLinha: anotar });
+      const testes = await rodar({
+        cmd: 'npm', args: ['test'], cwd: worktree, timeoutMs: TIMEOUT_TESTES_MS, aoLinha: anotar, ambienteExtra: AMBIENTE_DOS_PORTOES,
+      });
       if (testes.estado !== 'sucesso') {
         anotar('== testes falharam ==');
         registrarEvento('autoforge.falhou', null, null);
@@ -903,32 +944,16 @@ export function criarServicoAutoForge({
         return atualizar(rodada.id, { status: 'falhou', testes: 'ok', build: 'falhou', erro: 'O build falhou nesta rodada. Veja o log.' });
       }
 
-      const commits = await git(['rev-list', '--count', `main..${rodada.branch}`]);
-      if (commits.estado !== 'sucesso') {
-        anotar('== não foi possível verificar os commits da rodada ==');
-        registrarEvento('autoforge.falhou', null, null);
+      if (semCommit) {
+        anotar('== auditoria concluída: nenhuma mudança necessária ==');
+        registrarEvento('autoforge.concluido', null, null);
         return atualizar(rodada.id, {
-          status: 'falhou',
+          status: 'revisao',
           testes: 'ok',
           build: 'ok',
-          erro: 'Não foi possível verificar os commits da rodada. Ela não pode ser aprovada ainda.',
+          commitResumo: null,
+          diffEstatistica: null,
         });
-      }
-      if (commits.saida === '0') {
-        if (rodada.modo === 'audit') {
-          anotar('== auditoria concluída: nenhuma mudança necessária ==');
-          registrarEvento('autoforge.concluido', null, null);
-          return atualizar(rodada.id, {
-            status: 'revisao',
-            testes: 'ok',
-            build: 'ok',
-            commitResumo: null,
-            diffEstatistica: null,
-          });
-        }
-        anotar('== a IA não commitou nenhuma mudança ==');
-        registrarEvento('autoforge.falhou', null, null);
-        return atualizar(rodada.id, { status: 'falhou', testes: 'ok', build: 'ok', erro: 'A IA não commitou nenhuma mudança.' });
       }
       const resumo = await git(['log', '-1', '--oneline', rodada.branch]);
       if (resumo.estado !== 'sucesso') {
@@ -967,6 +992,7 @@ export function criarServicoAutoForge({
     } catch (erro) {
       return atualizar(rodada.id, { status: 'falhou', erro: erro?.message ?? 'Erro inesperado no AutoForge.' });
     } finally {
+      registrarEvento('autoforge.ferramentas', { id: rodada.id, ...ferramentas }, null);
       rastreador.limpar();
       atividadesPorRodada.delete(rodada.id);
     }
@@ -1312,6 +1338,39 @@ export function criarServicoAutoForge({
     await git(['branch', '-D', branch]);
   }
 
+  // Logs crescem sem limite (cada rodada deixa centenas de KB). Fica o log de quem ainda pode ser
+  // revisto: rodada em andamento ou em revisão, as 30 mais recentes e qualquer arquivo recente.
+  function limparLogsAntigos(agora = Date.now()) {
+    if (!fs.existsSync(pastaBase)) return 0;
+    const limite = agora - RETENCAO_LOG_MS;
+    const protegidos = new Set();
+    stmts.listarParaRetencao.all().forEach((linha, indice) => {
+      if (indice < RODADAS_COM_LOG_GARANTIDO || ['trabalhando', 'revisao'].includes(linha.status)) protegidos.add(linha.id);
+    });
+    for (const { id } of stmts.listarLotesGerando.all()) protegidos.add(id);
+    let apagados = 0;
+    for (const nome of fs.readdirSync(pastaBase)) {
+      const dono = nome.match(/^(.+?)(?:-planejamento|-reparo)?\.log$/)?.[1];
+      if (!dono || protegidos.has(dono)) continue;
+      const arquivo = path.join(pastaBase, nome);
+      try {
+        const info = fs.statSync(arquivo);
+        if (!info.isFile() || info.mtimeMs >= limite) continue;
+        fs.unlinkSync(arquivo);
+        apagados += 1;
+      } catch {
+        registrarEvento('autoforge.log.limpeza_falhou', { arquivo: nome.slice(0, 80) }, null);
+      }
+    }
+    if (apagados) registrarEvento('autoforge.logs.limpos', { apagados }, null);
+    return apagados;
+  }
+  try {
+    limparLogsAntigos();
+  } catch {
+    registrarEvento('autoforge.log.limpeza_falhou', null, null);
+  }
+
   async function aprovar(id) {
     const rodada = obterOuFalhar(id);
     if (rodada.status !== 'revisao') throw new ErroForge('FORGE_CONFLICT', 'Esta rodada não está aguardando revisão.');
@@ -1405,5 +1464,6 @@ export function criarServicoAutoForge({
     descartar,
     solicitarAtualizacao,
     log,
+    limparLogsAntigos,
   };
 }
