@@ -1,15 +1,27 @@
 {
-  "id": "seg-pagamento-exige-edge-function",
-  "versao": 1,
-  "severidade": "bloqueio",
-  "resolucao": "humana",
-  "dispensavel": false,
-  "titulo": "Dinheiro não é calculado no cliente",
-  "explicacao": "Cálculo de valor e confirmação de pagamento vivem no servidor, em Edge Function. No cliente, qualquer pessoa muda o preço. O plano precisa da função e de um ADR de segurança.",
-  "etapa": "seguranca",
   "campo": "seguranca.dadoFinanceiro",
+  "dispensavel": false,
+  "efeitos": [
+    {
+      "tipo": "bloquear"
+    },
+    {
+      "template": "adr-pagamento",
+      "tipo": "exigir_adr"
+    },
+    {
+      "template": "functions/pagamento",
+      "tipo": "adicionar_arquivo"
+    },
+    {
+      "texto": "Testar o fluxo de pagamento em sandbox",
+      "tipo": "adicionar_item_backlog"
+    }
+  ],
+  "etapa": "seguranca",
+  "explicacao": "Cálculo de valor e confirmação de pagamento vivem no servidor, em Edge Function. No cliente, qualquer pessoa muda o preço. O plano precisa da função e de um ADR de segurança.",
+  "id": "seg-pagamento-exige-edge-function",
   "quando": {
-    "operador": "ou",
     "condicoes": [
       {
         "campo": "seguranca.dadoFinanceiro",
@@ -21,23 +33,11 @@
         "operador": "contem",
         "valor": "pagamento"
       }
-    ]
+    ],
+    "operador": "ou"
   },
-  "efeitos": [
-    {
-      "tipo": "bloquear"
-    },
-    {
-      "tipo": "exigir_adr",
-      "template": "adr-pagamento"
-    },
-    {
-      "tipo": "adicionar_arquivo",
-      "template": "functions/pagamento"
-    },
-    {
-      "tipo": "adicionar_item_backlog",
-      "texto": "Testar o fluxo de pagamento em sandbox"
-    }
-  ]
+  "resolucao": "humana",
+  "severidade": "bloqueio",
+  "titulo": "Dinheiro não é calculado no cliente",
+  "versao": 1
 }

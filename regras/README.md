@@ -18,3 +18,24 @@ metade.
 
 Regra sem teste não entra no catálogo: cada uma tem um contexto que dispara e um que não dispara
 em `shared/regras.test.js`.
+
+## Regras Ativas no Catálogo
+
+Abaixo estão listadas automaticamente todas as regras ativas na pasta `regras/`:
+
+- `arq-auth-exige-rota-protegida.json`
+- `arq-multitenant-obrigatorio.json`
+- `arq-offline-first.json`
+- `custo-servico-pago.json`
+- `doc-fundacao-obrigatoria.json`
+- `qa-funcao-pura-com-teste.json`
+- `seg-bind-localhost.json`
+- `seg-dado-pessoal-lgpd.json`
+- `seg-pagamento-exige-edge-function.json`
+- `seg-rls-obrigatorio.json`
+- `seg-runner-ferramenta-ausente.json`
+- `seg-service-role-no-front.json`
+- `seg-token-sessao-local.json`
+- `seg-whitelist-comandos.json`
+- `seo-meta-obrigatorio.json`
+- `ux-tem-ui-exige-design-system.json`

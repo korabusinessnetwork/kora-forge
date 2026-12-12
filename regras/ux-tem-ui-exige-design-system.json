@@ -1,14 +1,18 @@
 {
-  "id": "ux-tem-ui-exige-design-system",
-  "versao": 1,
-  "severidade": "bloqueio",
-  "resolucao": "humana",
   "dispensavel": false,
-  "titulo": "Projeto com interface precisa passar pela etapa de Design",
-  "explicacao": "Sem design system, cada tela inventa a própria cor e espaçamento, e o projeto nasce inconsistente. Passe pela etapa de Design ou pule para aceitar o tema padrão do menu.",
+  "efeitos": [
+    {
+      "tipo": "bloquear"
+    },
+    {
+      "template": "src/styles/tokens",
+      "tipo": "adicionar_arquivo"
+    }
+  ],
   "etapa": "design",
+  "explicacao": "Sem design system, cada tela inventa a própria cor e espaçamento, e o projeto nasce inconsistente. Passe pela etapa de Design ou pule para aceitar o tema padrão do menu.",
+  "id": "ux-tem-ui-exige-design-system",
   "quando": {
-    "operador": "e",
     "condicoes": [
       {
         "campo": "temUi",
@@ -30,15 +34,11 @@
         "operador": "nao_contem",
         "valor": "design"
       }
-    ]
+    ],
+    "operador": "e"
   },
-  "efeitos": [
-    {
-      "tipo": "bloquear"
-    },
-    {
-      "tipo": "adicionar_arquivo",
-      "template": "src/styles/tokens"
-    }
-  ]
+  "resolucao": "humana",
+  "severidade": "bloqueio",
+  "titulo": "Projeto com interface precisa passar pela etapa de Design",
+  "versao": 1
 }

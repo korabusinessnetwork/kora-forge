@@ -1,15 +1,19 @@
 {
-  "id": "seg-service-role-no-front",
-  "versao": 1,
-  "severidade": "bloqueio",
-  "resolucao": "humana",
-  "dispensavel": false,
-  "titulo": "Chave service_role não pode ir para o front",
-  "explicacao": "A service_role ignora RLS e dá acesso total ao banco. No cliente ela vaza para qualquer visitante. Use a chave anon no front e deixe a service_role só no servidor.",
-  "etapa": "arquitetura",
   "campo": "arquitetura.stack",
+  "dispensavel": false,
+  "efeitos": [
+    {
+      "tipo": "bloquear"
+    },
+    {
+      "controle": "S-SERVICE-ROLE",
+      "tipo": "marcar_seguranca"
+    }
+  ],
+  "etapa": "arquitetura",
+  "explicacao": "A service_role ignora RLS e dá acesso total ao banco. No cliente ela vaza para qualquer visitante. Use a chave anon no front e deixe a service_role só no servidor.",
+  "id": "seg-service-role-no-front",
   "quando": {
-    "operador": "ou",
     "condicoes": [
       {
         "campo": "arquitetura.stack",
@@ -21,15 +25,11 @@
         "operador": "contem",
         "valor": "service_role"
       }
-    ]
+    ],
+    "operador": "ou"
   },
-  "efeitos": [
-    {
-      "tipo": "bloquear"
-    },
-    {
-      "tipo": "marcar_seguranca",
-      "controle": "S-SERVICE-ROLE"
-    }
-  ]
+  "resolucao": "humana",
+  "severidade": "bloqueio",
+  "titulo": "Chave service_role não pode ir para o front",
+  "versao": 1
 }
