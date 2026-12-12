@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { documentoDesignSchema } from '@shared/schemas/design.js';
-import { obterDesign, salvarDesign, listarVersoesDesign } from './design.js';
+import { obterDesign, salvarDesign, listarVersoesDesign, removerDesign } from './design.js';
 
 const resposta = (data) => ({ status: 200, ok: true, json: async () => ({ data, error: null, meta: { requestId: 'r', duracaoMs: 1 } }) });
 const payload = documentoDesignSchema.parse({ paginas: [{ id: 'inicio', nome: 'Início', rota: '/', regioes: [] }] });
@@ -37,6 +37,14 @@ describe('serviço de design', () => {
     globalThis.fetch = vi.fn().mockResolvedValue(resposta([]));
     await listarVersoesDesign('a/b?c');
     expect(globalThis.fetch.mock.calls[0][0]).toBe('/api/projects/a%2Fb%3Fc/design/versoes');
+  });
+
+  it('removerDesign envia DELETE e valida a resposta de sucesso', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue(resposta({ ok: true }));
+    expect(await removerDesign('p1')).toEqual({ ok: true });
+    const [url, opcoes] = globalThis.fetch.mock.calls[0];
+    expect(url).toBe('/api/projects/p1/design');
+    expect(opcoes.method).toBe('DELETE');
   });
 
   it('erro da API vira ErroApi com o código estável, sem virar exceção crua', async () => {

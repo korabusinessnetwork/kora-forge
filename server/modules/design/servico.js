@@ -25,6 +25,7 @@ export function criarServicoDesign({ db, projetos, catalogo, registrarEvento = (
       INSERT INTO design_documents (id, project_id, versao, tokens_json, paginas_json, criado_em)
       VALUES (@id, @project_id, @versao, @tokens_json, @paginas_json, @agora)
     `),
+    remover: db.prepare('DELETE FROM design_documents WHERE project_id = ?'),
   };
 
   function paraRegistro(linha) {
@@ -87,5 +88,16 @@ export function criarServicoDesign({ db, projetos, catalogo, registrarEvento = (
     return linhas.map((linha, indice) => ({ versao: linha.versao, ativo: indice === 0, criadoEm: linha.criado_em }));
   }
 
-  return { obter, salvar, listarVersoes };
+  function remover(id) {
+    projetos.obterOuFalhar(id);
+    const { projeto } = projetos.obterOuFalhar(id);
+    if (projeto.status === 'arquivado') throw erroCampo('', 'Projeto arquivado. Restaure antes de remover o design.');
+    const resultado = stmts.remover.run(id);
+    if (resultado.changes > 0) {
+      registrarEvento('design.removido', { versoesRemovidas: resultado.changes }, id);
+    }
+    return { ok: true };
+  }
+
+  return { obter, salvar, listarVersoes, remover };
 }

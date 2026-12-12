@@ -1,14 +1,15 @@
-import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { describe, it, expect, vi } from 'vitest';
+import { screen, fireEvent, waitFor } from '@testing-library/react';
 import Design from './Design.jsx';
 import { mensagens } from '../../../mensagens.js';
 import { TOKENS_PADRAO } from '@shared/schemas/design.js';
+import { renderizarComProvedores } from '../../../testes/renderizar.jsx';
+import * as servicoDesign from '../../../services/design.js';
 
 const m = mensagens.wizard.passos.design;
 
 function montar(estadoDesign) {
-  return render(<MemoryRouter><Design projeto={{ id: 'p1' }} estadoDesign={estadoDesign} /></MemoryRouter>);
+  return renderizarComProvedores(<Design projeto={{ id: 'p1' }} estadoDesign={estadoDesign} />);
 }
 
 // Design salvo mínimo para testes
@@ -32,11 +33,15 @@ describe('etapa Design', () => {
   });
 
   it('expõe os estados do documento sem esconder o caminho padrão', () => {
-    const { rerender } = montar({ isPending: true, data: undefined });
+    const { unmount } = montar({ isPending: true, data: undefined });
     expect(screen.getByRole('status')).toHaveTextContent(m.carregando);
-    rerender(<MemoryRouter><Design projeto={{ id: 'p1' }} estadoDesign={{ isSuccess: true, data: null }} /></MemoryRouter>);
+    unmount();
+
+    const { unmount: unmount2 } = montar({ isSuccess: true, data: null });
     expect(screen.getByText(m.padrao)).toBeInTheDocument();
-    rerender(<MemoryRouter><Design projeto={{ id: 'p1' }} estadoDesign={{ isSuccess: true, data: { versao: 2 } }} /></MemoryRouter>);
+    unmount2();
+
+    montar({ isSuccess: true, data: { versao: 2 } });
     expect(screen.getByText(m.salvo(2))).toBeInTheDocument();
   });
 
@@ -61,6 +66,19 @@ describe('etapa Design', () => {
     const preview = screen.getByText(m.preview.titulo).closest('div');
     expect(preview).toHaveStyle({ '--preview-cor-fundo': TOKENS_PADRAO.cor.fundo });
     expect(preview).toHaveStyle({ '--preview-cor-acento': TOKENS_PADRAO.cor.acento });
+  });
+
+  it('clicar em "Usar o padrão Kora" chama removerDesign do projeto', async () => {
+    const espiRemover = vi.spyOn(servicoDesign, 'removerDesign').mockResolvedValue({ ok: true });
+    montar({ isSuccess: true, data: designSalvo });
+
+    const botao = screen.getByRole('button', { name: m.preview.usarPadrao });
+    fireEvent.click(botao);
+
+    await waitFor(() => {
+      expect(espiRemover).toHaveBeenCalledWith('p1');
+    });
+    espiRemover.mockRestore();
   });
 
   it('mostra estado de carregamento', () => {

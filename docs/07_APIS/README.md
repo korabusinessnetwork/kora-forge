@@ -69,6 +69,7 @@ cliente. Os schemas vivem em `shared/schemas/` e são os mesmos no servidor e no
 | PATCH | `/projects/:id/regras/:hitId` | `{ estado, justificativa? }`. `dispensado` exige justificativa de 10 caracteres e regra dispensável |
 | GET | `/projects/:id/design` | `{ design }` com o documento ativo, ou `{ design: null }` quando o projeto usa o padrão Kora. Ausência é estado normal, **não** 404 |
 | POST | `/projects/:id/design` | salva o documento do Studio. Cria a versão n+1 e a anterior fica no histórico. Corpo idêntico ao ativo **não** versiona de novo |
+| DELETE | `/projects/:id/design` | remove todas as versões de design do projeto, retornando ao padrão Kora |
 | GET | `/projects/:id/design/versoes` | `[{ versao, ativo, criadoEm }]`, da mais nova para a mais antiga |
 | POST | `/projects/:id/plano` | **dry-run**. Devolve `{ hashBlueprint, raiz, arquivos, comandos, pendencias, totais }` e não escreve nada. Recusa com `FORGE_PLAN_BLOQUEADO` se houver bloqueio aberto, e com `FORGE_VALIDATION` em `workspace` se a pasta raiz não estiver configurada |
 | POST | `/projects/:id/materializar` | recebe **só** `{ hashBlueprint }`. O servidor regera o plano, com o documento de design ativo, e só executa se o hash bater, senão `FORGE_PLAN_STALE`. Checa requisitos antes de escrever qualquer byte, escreve os arquivos e começa a fila de comandos |
