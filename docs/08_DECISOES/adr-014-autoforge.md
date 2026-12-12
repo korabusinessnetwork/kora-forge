@@ -27,7 +27,12 @@ do app em execução pode quebrar o produto que ele está usando.
    (fora do commit) e o loop **spec, build e review** do próprio projeto (`.claude/commands/`).
 3. O servidor, não a IA, roda `npm test` e `npm run build` depois da sessão. Um commit sem os dois
    verdes não chega à revisão. A saída dos portões entra no mesmo log da sessão, e a tela acompanha
-   a rodada em andamento ao vivo.
+   a rodada em andamento ao vivo. Antes dos portões o servidor confere o commit: uma rodada de melhoria
+   sem commit falha na hora, sem gastar testes e build, e libera worktree e branch (o log fica). Os
+   portões rodam com `FORGE_TESTES_REAIS=0`, que desliga testes que sobem processo real numa porta
+   fixa, porque eles dependem da máquina e não da rodada. A telemetria de ferramentas vira um único
+   evento `autoforge.ferramentas` por rodada, e logs de rodadas encerradas com mais de 30 dias, fora
+   das 30 mais recentes, são apagados no boot (spec `autoforge-operacional.md`).
 4. O merge na `main` é **aprovação explícita do dono** na tela. Descartar remove worktree e branch.
 5. Uma rodada por vez. O que ficou `trabalhando` num boot anterior vira `interrompida`.
 6. Mudança aprovada não reinicia a instância automaticamente. A tela mostra `Atualizar programa`

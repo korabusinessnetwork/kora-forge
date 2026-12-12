@@ -32,6 +32,7 @@ const TELA_DA_ROTA = [
   [/^\/novo$/, mensagens.app.telas.novo],
   [/^\/chat/, mensagens.menu.chat],
   [/^\/ia/, mensagens.menu.ia],
+  [/^\/autoforge\/agentes/, mensagens.app.telas.agentes],
   [/^\/autoforge/, mensagens.menu.autoforge],
   [/^\/eficiencia/, mensagens.menu.eficiencia],
   [/^\/config/, mensagens.menu.config],

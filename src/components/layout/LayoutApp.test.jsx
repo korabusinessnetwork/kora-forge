@@ -40,6 +40,7 @@ const renderizar = (rota = '/config') => renderizarComProvedores(
     <Route element={<LayoutApp />}>
       <Route path="/" element={<TelaQualquer />} />
       <Route path="/config" element={<TelaQualquer />} />
+      <Route path="/autoforge/*" element={<TelaQualquer />} />
       <Route path="/projetos/:id/*" element={<TelaQualquer />} />
     </Route>
   </Routes>,
@@ -123,6 +124,11 @@ describe('topo e aba', () => {
     renderizar('/config');
     expect(screen.getByText(mensagens.app.semProjetoAtivo)).toBeInTheDocument();
     await waitFor(() => expect(document.title).toBe(mensagens.app.tituloDaAba(mensagens.menu.config)));
+  });
+
+  it('a página de agentes tem título próprio na aba', async () => {
+    renderizar('/autoforge/agentes');
+    await waitFor(() => expect(document.title).toBe(mensagens.app.tituloDaAba(mensagens.app.telas.agentes)));
   });
 
   it('dentro de um projeto, o topo mostra o nome dele e a trilha até a subtela', async () => {

@@ -23,6 +23,16 @@ describe('Escritorio', () => {
     expect(screen.queryByTestId('personagem-principal')).toBeNull();
   });
 
+  it('mostra o planejador enquanto um lote é gerado e não há rodada', () => {
+    renderizarComProvedores(<Escritorio planejando />);
+    expect(screen.getByRole('status')).toHaveTextContent(m.escritorio.planejandoSemSubagentes);
+    const principal = screen.getByTestId('cartao-agente-principal');
+    expect(within(principal).getByText(m.escritorio.agentePlanejador)).toBeTruthy();
+    expect(within(principal).getByText(m.escritorio.tarefaPlanejador)).toBeTruthy();
+    expect(screen.getByTestId('personagem-principal')).toBeTruthy();
+    expect(screen.queryByText(m.escritorio.semRodada)).toBeNull();
+  });
+
   it('mostra o agente principal em rodada ativa mesmo sem subagentes', () => {
     renderizarComProvedores(
       <Escritorio rodada={{ atividadeEstado: 'disponivel', subagentes: [] }} />,

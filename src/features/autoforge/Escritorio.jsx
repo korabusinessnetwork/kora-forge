@@ -7,9 +7,11 @@ import { textoCurto } from './textoCurto.js';
 const m = mensagens.autoforge;
 
 // Planta do escritório com um boneco por agente ativo e, abaixo, o cartão de texto de cada um.
-export default function Escritorio({ rodada = null, carregando = false, erro = false, expandido = false }) {
+// `planejando`: um lote está sendo gerado. O planejador ocupa a estação principal quando não há rodada.
+export default function Escritorio({ rodada = null, planejando = false, carregando = false, erro = false, expandido = false }) {
   const subagentes = Array.isArray(rodada?.subagentes) ? rodada.subagentes : [];
-  const semRodada = !rodada && !carregando && !erro;
+  const planejador = !rodada && planejando;
+  const semRodada = !rodada && !planejador && !carregando && !erro;
   const aguardandoAtividade = rodada?.atividadeEstado === 'aguardando';
   const indisponivel = rodada?.atividadeEstado === 'indisponivel';
   // O agente principal é real e está sempre trabalhando enquanto a rodada existe. Ele não é
@@ -33,7 +35,16 @@ export default function Escritorio({ rodada = null, carregando = false, erro = f
         : m.escritorio.tarefaPrincipal),
       estado: 'trabalhando',
     }
-    : null;
+    : planejador
+      ? {
+        id: 'agente-principal',
+        papel: m.escritorio.agentePlanejador,
+        tarefa: m.escritorio.tarefaPlanejador,
+        atividade: m.escritorio.atividadePlanejador,
+        fala: m.escritorio.tarefaPlanejador,
+        estado: 'trabalhando',
+      }
+      : null;
   const personagens = principal ? [principal, ...subagentes] : subagentes;
   const tituloId = 'titulo-escritorio-autoforge';
 
@@ -76,6 +87,7 @@ export default function Escritorio({ rodada = null, carregando = false, erro = f
         {carregando ? <p role="status">{m.escritorio.carregando}</p> : null}
         {erro ? <p role="alert" className={estilos.erroCarregamento}>{m.escritorio.erroCarregamento}</p> : null}
         {semRodada ? <p role="status" className={estilos.semRodada}>{m.escritorio.semRodada}</p> : null}
+        {planejador && !carregando && !erro ? <p role="status">{m.escritorio.planejandoSemSubagentes}</p> : null}
         {rodada && !carregando && !erro && subagentes.length === 0 ? (
           <p role="status">
             {aguardandoAtividade
