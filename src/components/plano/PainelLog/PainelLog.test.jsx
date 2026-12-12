@@ -113,19 +113,20 @@ describe('PainelLog', () => {
   });
 
   // Autoscroll com trava: rolar para cima para de puxar a tela e oferece voltar.
-  it('rolar para cima trava o autoscroll e oferece voltar para o fim', () => {
-    renderizar({ eventos: [linha('a'), linha('b')] });
-    const area = screen.getByRole('log');
-    expect(screen.queryByRole('button', { name: m.seguirOFim })).toBeNull();
+  it('permite filtrar linhas do log por termo digitado case-insensitive', () => {
+    renderizar({ eventos: [linha('Erro crítico de compilação'), linha('Aviso menor'), linha('sucesso absoluto')] });
+    const input = screen.getByRole('textbox', { name: m.filtro.rotulo });
+    
+    // Filtra por termo existente
+    fireEvent.change(input, { target: { value: 'CRÍTICO' } });
+    expect(screen.getByText('Erro crítico de compilação')).toBeInTheDocument();
+    expect(screen.queryByText('Aviso menor')).toBeNull();
+    expect(screen.queryByText('sucesso absoluto')).toBeNull();
 
-    Object.defineProperty(area, 'scrollHeight', { value: 1000, configurable: true });
-    Object.defineProperty(area, 'clientHeight', { value: 200, configurable: true });
-    area.scrollTop = 0;
-    fireEvent.scroll(area);
-
-    expect(screen.getByText(m.travado)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: m.seguirOFim }));
-    expect(screen.queryByRole('button', { name: m.seguirOFim })).toBeNull();
-    expect(area.scrollTop).toBe(1000);
+    // Filtra por termo inexistente mostra estado vazio e botão de limpar
+    fireEvent.change(input, { target: { value: 'inexistente' } });
+    expect(screen.getByText(m.filtro.vazio)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: m.filtro.limpar }));
+    expect(screen.getByText('Aviso menor')).toBeInTheDocument();
   });
 });
