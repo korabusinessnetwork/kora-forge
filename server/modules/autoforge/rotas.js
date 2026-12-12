@@ -43,6 +43,23 @@ export default async function rotasAutoForge(app, { autoforge, solicitarEncerram
     return { proposta: autoforge.descartarProposta(loteId, propostaId) };
   });
 
+  app.post('/autoforge/lotes/:loteId/propostas/:propostaId/desaprovar', {
+    config: { schemaSaida: acaoPropostaLoteAutoForgeSchema },
+  }, async (request) => {
+    validar(acaoLoteAutoForgeSchema, request.body ?? {});
+    const { loteId, propostaId } = validar(parametrosPropostaLoteAutoForgeSchema, request.params);
+    return { proposta: autoforge.desaprovarProposta(loteId, propostaId) };
+  });
+
+  app.post('/autoforge/lotes/:loteId/executar-selecionadas', {
+    config: { schemaSaida: loteAutoForgeSchema },
+  }, async (request, reply) => {
+    validar(acaoLoteAutoForgeSchema, request.body ?? {});
+    const { lote } = autoforge.executarSelecionadas(request.params.loteId);
+    reply.code(202);
+    return lote;
+  });
+
   app.post('/autoforge/lotes/:loteId/propostas/:propostaId/executar', {
     config: { schemaSaida: executarPropostaLoteAutoForgeSchema },
   }, async (request, reply) => {

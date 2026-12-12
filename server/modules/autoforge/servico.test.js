@@ -188,6 +188,32 @@ describe('lotes do autoforge', () => {
     expect(concluida.status).toBe('concluida');
   });
 
+  it('desmarca a escolha e roda as propostas marcadas em ordem, uma rodada por vez', async () => {
+    novo({ iniciarAgente: agenteGeradorDeLote(propostasLoteTeste()) });
+    const { lote, execucao: gerar } = await servico().gerarLote();
+    await gerar;
+
+    const [primeira, segunda] = servico().listar().lotes.find((item) => item.id === lote.id).propostas;
+    expect(servico().aprovarProposta(lote.id, primeira.id).status).toBe('aprovada');
+    expect(servico().desaprovarProposta(lote.id, primeira.id).status).toBe('proposta');
+    expect(() => servico().executarSelecionadas(lote.id)).toThrow(/ao menos uma/i);
+
+    servico().aprovarProposta(lote.id, primeira.id);
+    servico().aprovarProposta(lote.id, segunda.id);
+    const { lote: emFila, execucao } = servico().executarSelecionadas(lote.id);
+    expect(emFila.emExecucao).toBe(true);
+    expect(() => servico().executarSelecionadas(lote.id)).toThrow(/sequência de melhorias em andamento/i);
+    await execucao;
+
+    const final = servico().listar().lotes.find((item) => item.id === lote.id);
+    expect(final.emExecucao).toBe(false);
+    expect(final.propostas.map((p) => p.status)).toEqual([
+      'revisao', 'revisao',
+      ...Array(8).fill('proposta'),
+    ]);
+    expect(servico().listar().rodadas).toHaveLength(2);
+  });
+
   it('rejeita dados inválidos e evidências fora da raiz', () => {
     const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'lote-autoforge-'));
     try {

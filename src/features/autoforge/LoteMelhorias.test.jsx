@@ -33,7 +33,7 @@ const lote = {
 };
 
 describe('LoteMelhorias', () => {
-  it('apresenta a proposta fundamentada e permite aprovar ou descartar sem executar', () => {
+  it('apresenta a proposta e permite escolher ou excluir sem executar nada sozinho', () => {
     const onAprovar = vi.fn();
     const onDescartar = vi.fn();
     const onExecutar = vi.fn();
@@ -49,47 +49,78 @@ describe('LoteMelhorias', () => {
 
     expect(screen.getByRole('heading', { name: new RegExp(proposta.titulo) })).toBeTruthy();
     expect(screen.getByText(proposta.evidencias[0].caminho)).toBeTruthy();
+    const escolher = screen.getByRole('checkbox', { name: m.acoes.escolherDe(proposta.titulo) });
+    expect(escolher.checked).toBe(false);
     expect(screen.queryByRole('button', { name: m.acoes.executarDe(proposta.titulo) })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: m.acoes.aprovarDe(proposta.titulo) }));
-    fireEvent.click(screen.getByRole('button', { name: m.acoes.descartarDe(proposta.titulo) }));
+    expect(screen.getByRole('button', { name: m.acoes.rodarEscolhidas(0) }).disabled).toBe(true);
+
+    fireEvent.click(escolher);
+    fireEvent.click(screen.getByRole('button', { name: m.acoes.excluirDe(proposta.titulo) }));
 
     expect(onAprovar).toHaveBeenCalledWith(lote.id, proposta.id);
     expect(onDescartar).toHaveBeenCalledWith(lote.id, proposta.id);
     expect(onExecutar).not.toHaveBeenCalled();
   });
 
-  it('só oferece execução após aprovação e a mantém bloqueada durante outra tarefa', () => {
+  it('escolhida pode ser desmarcada, roda sozinha e entra na fila em ordem', () => {
     const aprovada = { ...proposta, status: 'aprovada' };
+    const onDesaprovar = vi.fn();
     const onExecutar = vi.fn();
+    const onExecutarSelecionadas = vi.fn();
+    renderizarComProvedores(
+      <LoteMelhorias
+        lotes={[{ ...lote, propostas: [aprovada] }]}
+        onGerar={vi.fn()}
+        onAprovar={vi.fn()}
+        onDesaprovar={onDesaprovar}
+        onDescartar={vi.fn()}
+        onExecutar={onExecutar}
+        onExecutarSelecionadas={onExecutarSelecionadas}
+      />,
+    );
+
+    const escolher = screen.getByRole('checkbox', { name: m.acoes.escolherDe(proposta.titulo) });
+    expect(escolher.checked).toBe(true);
+    fireEvent.click(escolher);
+    expect(onDesaprovar).toHaveBeenCalledWith(lote.id, proposta.id);
+
+    fireEvent.click(screen.getByRole('button', { name: m.acoes.executarDe(proposta.titulo) }));
+    expect(onExecutar).toHaveBeenCalledWith(lote.id, proposta.id);
+
+    fireEvent.click(screen.getByRole('button', { name: m.acoes.rodarEscolhidas(1) }));
+    expect(onExecutarSelecionadas).toHaveBeenCalledWith(lote.id);
+  });
+
+  it('trava tudo durante uma tarefa e avisa quando a fila está rodando', () => {
+    const aprovada = { ...proposta, status: 'aprovada' };
     const { rerender } = renderizarComProvedores(
       <LoteMelhorias
         lotes={[{ ...lote, propostas: [aprovada] }]}
         onGerar={vi.fn()}
         onAprovar={vi.fn()}
         onDescartar={vi.fn()}
-        onExecutar={onExecutar}
-      />,
-    );
-
-    const executar = screen.getByRole('button', { name: m.acoes.executarDe(proposta.titulo) });
-    expect(executar.disabled).toBe(false);
-    fireEvent.click(executar);
-    expect(onExecutar).toHaveBeenCalledWith(lote.id, proposta.id);
-
-    rerender(
-      <LoteMelhorias
-        lotes={[{ ...lote, propostas: [aprovada] }]}
-        onGerar={vi.fn()}
-        onAprovar={vi.fn()}
-        onDescartar={vi.fn()}
-        onExecutar={onExecutar}
+        onExecutar={vi.fn()}
         bloqueado
       />,
     );
     expect(screen.getByRole('button', { name: m.acoes.executarDe(proposta.titulo) }).disabled).toBe(true);
+
+    rerender(
+      <LoteMelhorias
+        lotes={[{ ...lote, propostas: [aprovada], emExecucao: true }]}
+        onGerar={vi.fn()}
+        onAprovar={vi.fn()}
+        onDescartar={vi.fn()}
+        onExecutar={vi.fn()}
+        onExecutarSelecionadas={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('checkbox', { name: m.acoes.escolherDe(proposta.titulo) }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: m.acoes.rodarEscolhidas(1) }).disabled).toBe(true);
+    expect(screen.getByText(m.avisos.rodandoSequencia)).toBeTruthy();
   });
 
-  it('proposta que falhou mostra o motivo e não oferece nova execução', () => {
+  it('proposta que falhou mostra o motivo e só permite excluir', () => {
     const falhada = {
       ...proposta,
       status: 'falhou',
@@ -106,7 +137,8 @@ describe('LoteMelhorias', () => {
     );
 
     expect(screen.getByText(/motorIa\/servico\.test\.js/)).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: m.acoes.escolherDe(falhada.titulo) })).toBeNull();
     expect(screen.queryByRole('button', { name: m.acoes.executarDe(falhada.titulo) })).toBeNull();
-    expect(screen.getByRole('button', { name: m.acoes.descartarDe(falhada.titulo) })).toBeTruthy();
+    expect(screen.getByRole('button', { name: m.acoes.excluirDe(falhada.titulo) })).toBeTruthy();
   });
 });

@@ -34,6 +34,13 @@ export async function aprovarPropostaLote(loteId, propostaId) {
   );
 }
 
+export async function desaprovarPropostaLote(loteId, propostaId) {
+  return validarContrato(
+    acaoPropostaLoteAutoForgeSchema,
+    await enviar(`/autoforge/lotes/${encodeURIComponent(loteId)}/propostas/${encodeURIComponent(propostaId)}/desaprovar`, {}),
+  );
+}
+
 export async function descartarPropostaLote(loteId, propostaId) {
   return validarContrato(
     acaoPropostaLoteAutoForgeSchema,
@@ -45,6 +52,13 @@ export async function executarPropostaLote(loteId, propostaId) {
   return validarContrato(
     executarPropostaLoteAutoForgeSchema,
     await enviar(`/autoforge/lotes/${encodeURIComponent(loteId)}/propostas/${encodeURIComponent(propostaId)}/executar`, {}),
+  );
+}
+
+export async function executarSelecionadasLote(loteId) {
+  return validarContrato(
+    loteAutoForgeSchema,
+    await enviar(`/autoforge/lotes/${encodeURIComponent(loteId)}/executar-selecionadas`, {}),
   );
 }
 

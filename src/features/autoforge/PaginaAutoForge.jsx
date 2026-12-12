@@ -8,9 +8,11 @@ import {
   aprovarPropostaLote,
   aprovarRodada,
   criarRodada,
+  desaprovarPropostaLote,
   descartarPropostaLote,
   descartarRodada,
   executarPropostaLote,
+  executarSelecionadasLote,
   gerarLoteAutoForge,
   obterLog,
   obterRodadas,
@@ -43,6 +45,7 @@ export default function PaginaAutoForge() {
       const rodadaAtiva = (dados?.rodadas ?? []).some((rodada) => rodada.status === 'trabalhando');
       const loteAtivo = (dados?.lotes ?? []).some((lote) => (
         lote.status === 'gerando'
+        || lote.emExecucao
         || lote.propostas.some((proposta) => proposta.status === 'executando')
       ));
       return rodadaAtiva || loteAtivo ? 2000 : false;
@@ -93,12 +96,20 @@ export default function PaginaAutoForge() {
     mutationFn: ({ loteId, propostaId }) => aprovarPropostaLote(loteId, propostaId),
     onSuccess: atualizar,
   });
+  const desaprovarProposta = useMutation({
+    mutationFn: ({ loteId, propostaId }) => desaprovarPropostaLote(loteId, propostaId),
+    onSuccess: atualizar,
+  });
   const descartarProposta = useMutation({
     mutationFn: ({ loteId, propostaId }) => descartarPropostaLote(loteId, propostaId),
     onSuccess: atualizar,
   });
   const executarProposta = useMutation({
     mutationFn: ({ loteId, propostaId }) => executarPropostaLote(loteId, propostaId),
+    onSuccess: atualizar,
+  });
+  const executarSelecionadas = useMutation({
+    mutationFn: (loteId) => executarSelecionadasLote(loteId),
     onSuccess: atualizar,
   });
   const solicitarAtualizacao = useMutation({
@@ -111,8 +122,18 @@ export default function PaginaAutoForge() {
   const loteGerando = lotes.some((lote) => lote.status === 'gerando');
   const rodadaAguardandoRevisao = (rodadas.data?.rodadas ?? []).some((rodada) => rodada.status === 'revisao');
   const bloqueadoParaLote = trabalhando || loteGerando || rodadaAguardandoRevisao;
-  const ocupadaAcaoLote = gerarLote.isPending || aprovarProposta.isPending || descartarProposta.isPending || executarProposta.isPending;
-  const erroLote = gerarLote.error ?? aprovarProposta.error ?? descartarProposta.error ?? executarProposta.error;
+  const ocupadaAcaoLote = gerarLote.isPending
+    || aprovarProposta.isPending
+    || desaprovarProposta.isPending
+    || descartarProposta.isPending
+    || executarProposta.isPending
+    || executarSelecionadas.isPending;
+  const erroLote = gerarLote.error
+    ?? aprovarProposta.error
+    ?? desaprovarProposta.error
+    ?? descartarProposta.error
+    ?? executarProposta.error
+    ?? executarSelecionadas.error;
   const atualizacaoPendente = Boolean(rodadas.data?.atualizacaoPendente)
     || (rodadas.data?.rodadas ?? []).some((rodada) => rodada.atualizarPrograma);
 
@@ -253,13 +274,16 @@ export default function PaginaAutoForge() {
         lotes={lotes}
         onGerar={() => { setAviso(null); gerarLote.mutate(); }}
         onAprovar={(loteId, propostaId) => aprovarProposta.mutate({ loteId, propostaId })}
+        onDesaprovar={(loteId, propostaId) => desaprovarProposta.mutate({ loteId, propostaId })}
         onDescartar={(loteId, propostaId) => descartarProposta.mutate({ loteId, propostaId })}
         onExecutar={(loteId, propostaId) => executarProposta.mutate({ loteId, propostaId })}
+        onExecutarSelecionadas={(loteId) => executarSelecionadas.mutate(loteId)}
         erro={erroLote?.message ?? rodadas.error?.message}
         carregando={rodadas.isPending}
         ocupado={ocupadaAcaoLote}
         gerando={gerarLote.isPending || loteGerando}
         bloqueado={bloqueadoParaLote}
+        trabalhando={trabalhando}
       />
     </section>
   );

@@ -547,6 +547,11 @@ export function criarServicoAutoForge({
       SET status = 'aprovada', erro = NULL, atualizado_em = ?
       WHERE id = ? AND lote_id = ? AND status = 'proposta'
     `),
+    desaprovarSugestao: db.prepare(`
+      UPDATE autoforge_sugestoes
+      SET status = 'proposta', erro = NULL, atualizado_em = ?
+      WHERE id = ? AND lote_id = ? AND status = 'aprovada'
+    `),
     descartarSugestao: db.prepare(`
       UPDATE autoforge_sugestoes
       SET status = 'descartada', erro = NULL, atualizado_em = ?
@@ -641,6 +646,7 @@ export function criarServicoAutoForge({
     status: linha.status,
     erro: linha.erro,
     propostas: stmts.listarSugestoes.all(linha.id).map(paraPropostaDto),
+    emExecucao: loteEmSequencia === linha.id,
     criadoEm: linha.criado_em,
     atualizadoEm: linha.atualizado_em,
   });
@@ -969,9 +975,12 @@ export function criarServicoAutoForge({
   // janela, e a contagem no banco cobre o resto da rodada.
   let criando = false;
   let gerandoLote = false;
+  // Uma sequência por vez: o dono escolhe várias melhorias e elas rodam em fila, cada uma numa
+  // rodada isolada, esperando a anterior terminar para começar a seguinte.
+  let loteEmSequencia = null;
 
   async function criar(entrada = {}) {
-    if (criando || gerandoLote) throw new ErroForge('FORGE_CONFLICT', 'Já existe uma tarefa do AutoForge em andamento.');
+    if (criando || gerandoLote || loteEmSequencia) throw new ErroForge('FORGE_CONFLICT', 'Já existe uma tarefa do AutoForge em andamento.');
     criando = true;
     try {
       return await criarInterno(entrada);
@@ -1100,7 +1109,7 @@ export function criarServicoAutoForge({
   }
 
   async function gerarLote() {
-    if (gerandoLote || criando || stmts.contarLoteGerando.get().n > 0 || stmts.contarRodadasAtivas.get().n > 0) {
+    if (gerandoLote || criando || loteEmSequencia || stmts.contarLoteGerando.get().n > 0 || stmts.contarRodadasAtivas.get().n > 0) {
       throw new ErroForge('FORGE_CONFLICT', 'Já existe uma tarefa do AutoForge em andamento.');
     }
     if (!fs.existsSync(path.join(RAIZ, '.git'))) {
@@ -1155,14 +1164,29 @@ export function criarServicoAutoForge({
     return paraPropostaDto(stmts.obterSugestao.get(proposta.id, loteId));
   }
 
-  async function executarProposta(loteId, propostaId) {
+  function desaprovarProposta(loteId, propostaId) {
+    const proposta = obterPropostaOuFalhar(loteId, propostaId);
+    const atualizada = stmts.desaprovarSugestao.run(new Date().toISOString(), proposta.id, loteId);
+    if (atualizada.changes !== 1) {
+      throw new ErroForge('FORGE_CONFLICT', 'Esta proposta não pode ser desmarcada agora.');
+    }
+    atualizarStatusLote(loteId);
+    registrarEvento('autoforge.sugestao.desmarcada', { loteId, propostaId, ordem: proposta.ordem }, null);
+    return paraPropostaDto(stmts.obterSugestao.get(proposta.id, loteId));
+  }
+
+  async function executarProposta(loteId, propostaId, { emSequencia = false } = {}) {
     const proposta = obterPropostaOuFalhar(loteId, propostaId);
     // Uma proposta que falhou já consumiu uma rodada inteira. Repetir a mesma ideia cai no mesmo
     // defeito; o caminho é descartar e pedir um lote novo, com o motivo da falha em mãos.
     if (proposta.status !== 'aprovada') {
       throw new ErroForge('FORGE_CONFLICT', 'Esta proposta não pode ser executada de novo. Descarte e gere um lote novo.');
     }
-    if (gerandoLote || criando || stmts.contarRodadasAtivas.get().n > 0) {
+    if (emSequencia) {
+      if (loteEmSequencia !== loteId || gerandoLote || criando || stmts.contarTrabalhando.get().n > 0) {
+        throw new ErroForge('FORGE_CONFLICT', 'A sequência de melhorias não pode continuar agora.');
+      }
+    } else if (loteEmSequencia || gerandoLote || criando || stmts.contarRodadasAtivas.get().n > 0) {
       throw new ErroForge('FORGE_CONFLICT', 'Conclua ou descarte a tarefa do AutoForge em andamento antes de iniciar outra.');
     }
     criando = true;
@@ -1190,6 +1214,56 @@ export function criarServicoAutoForge({
     } finally {
       criando = false;
     }
+  }
+
+  // Roda as propostas marcadas em ordem de apresentação, uma rodada por vez. A próxima só começa
+  // quando a anterior termina; nenhuma entra na main sem a revisão do dono.
+  function executarSelecionadas(loteId) {
+    const lote = stmts.obterLote.get(loteId);
+    if (!lote) throw new ErroForge('FORGE_NOT_FOUND', 'Lote de melhorias não encontrado.');
+    if (loteEmSequencia) throw new ErroForge('FORGE_CONFLICT', 'Já existe uma sequência de melhorias em andamento.');
+    if (gerandoLote || criando || stmts.contarTrabalhando.get().n > 0) {
+      throw new ErroForge('FORGE_CONFLICT', 'Conclua ou descarte a rodada atual antes de rodar as escolhidas.');
+    }
+    const selecionadas = stmts.listarSugestoes.all(loteId).filter((proposta) => proposta.status === 'aprovada');
+    if (!selecionadas.length) throw erroCampo('propostas', 'Marque ao menos uma melhoria para rodar.');
+
+    loteEmSequencia = loteId;
+    registrarEvento('autoforge.sequencia.iniciada', { loteId, total: selecionadas.length }, null);
+    const execucao = (async () => {
+      let interrompida = false;
+      try {
+        for (const selecionada of selecionadas) {
+          const atual = stmts.obterSugestao.get(selecionada.id, loteId);
+          if (!atual || atual.status !== 'aprovada') continue;
+          try {
+            const resultado = await executarProposta(loteId, selecionada.id, { emSequencia: true });
+            await resultado.execucao;
+          } catch (erro) {
+            interrompida = true;
+            registrarEvento('autoforge.sequencia.interrompida', {
+              loteId,
+              propostaId: selecionada.id,
+              codigo: erro?.codigo ?? 'FORGE_INTERNAL',
+            }, null);
+            break;
+          }
+          const final = stmts.obterSugestao.get(selecionada.id, loteId);
+          if (final?.status === 'falhou') {
+            interrompida = true;
+            break;
+          }
+        }
+      } finally {
+        loteEmSequencia = null;
+        atualizarStatusLote(loteId);
+        registrarEvento('autoforge.sequencia.concluida', { loteId, interrompida }, null);
+      }
+    })();
+    execucao.catch((erro) => {
+      registrarEvento('autoforge.sequencia.falha_interna', { loteId, codigo: erro?.codigo ?? 'FORGE_INTERNAL' }, null);
+    });
+    return { lote: paraLoteDto(lote), execucao };
   }
 
   function obterOuFalhar(id) {
@@ -1290,8 +1364,10 @@ export function criarServicoAutoForge({
     }),
     gerarLote,
     aprovarProposta,
+    desaprovarProposta,
     descartarProposta,
     executarProposta,
+    executarSelecionadas,
     aprovar,
     descartar,
     solicitarAtualizacao,

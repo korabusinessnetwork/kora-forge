@@ -68,6 +68,7 @@ export const loteAutoForgeSchema = z.strictObject({
   status: z.enum(['gerando', 'revisao', 'falhou', 'interrompido', 'concluido']),
   erro: z.string().nullable(),
   propostas: z.array(propostaLoteAutoForgeSchema).max(10),
+  emExecucao: z.boolean().optional(),
   criadoEm: z.string(),
   atualizadoEm: z.string(),
 });

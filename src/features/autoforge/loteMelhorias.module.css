@@ -156,7 +156,36 @@
 .acoes {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--forge-space-2);
+}
+
+.selecao {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--forge-space-2);
+  color: var(--forge-text);
+  font-size: var(--forge-text-sm);
+  cursor: pointer;
+}
+
+.selecao input {
+  margin: 0;
+}
+
+.lote > .sequencia {
+  margin: 0 var(--forge-space-3) var(--forge-space-3);
+}
+
+.sequencia {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--forge-space-3);
+}
+
+.sequencia .aviso {
+  margin: 0;
 }
 
 .aviso,
