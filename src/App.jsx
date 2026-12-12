@@ -1,19 +1,21 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { Suspense, lazy } from 'react';
 import LayoutApp from './components/layout/LayoutApp.jsx';
 import SemSessao from './features/sessao/SemSessao.jsx';
 import PaginaRegistry from './features/registry/PaginaRegistry.jsx';
-import PaginaNovoProjeto from './features/registry/PaginaNovoProjeto.jsx';
-import PaginaProjeto from './features/registry/PaginaProjeto.jsx';
-import PaginaWizard from './features/wizard/PaginaWizard.jsx';
-import PaginaStudio from './features/studio/PaginaStudio.jsx';
-import PaginaConfig from './features/config/PaginaConfig.jsx';
-import PaginaIa from './features/ia/PaginaIa.jsx';
-import PaginaAutoForge from './features/autoforge/PaginaAutoForge.jsx';
-import PaginaAgentesAutoForge from './features/autoforge/PaginaAgentesAutoForge.jsx';
-import PaginaChat from './features/chat/PaginaChat.jsx';
-import PaginaEficiencia from './features/eficiencia/PaginaEficiencia.jsx';
 import { obterToken } from './services/sessao.js';
+
+const PaginaNovoProjeto = lazy(() => import('./features/registry/PaginaNovoProjeto.jsx'));
+const PaginaProjeto = lazy(() => import('./features/registry/PaginaProjeto.jsx'));
+const PaginaWizard = lazy(() => import('./features/wizard/PaginaWizard.jsx'));
+const PaginaStudio = lazy(() => import('./features/studio/PaginaStudio.jsx'));
+const PaginaConfig = lazy(() => import('./features/config/PaginaConfig.jsx'));
+const PaginaIa = lazy(() => import('./features/ia/PaginaIa.jsx'));
+const PaginaAutoForge = lazy(() => import('./features/autoforge/PaginaAutoForge.jsx'));
+const PaginaAgentesAutoForge = lazy(() => import('./features/autoforge/PaginaAgentesAutoForge.jsx'));
+const PaginaChat = lazy(() => import('./features/chat/PaginaChat.jsx'));
+const PaginaEficiencia = lazy(() => import('./features/eficiencia/PaginaEficiencia.jsx'));
 
 const clienteQuery = new QueryClient({
   defaultOptions: {
@@ -21,6 +23,10 @@ const clienteQuery = new QueryClient({
     mutations: { retry: false },
   },
 });
+
+function CarregandoRota() {
+  return <div role="status" aria-busy="true" className="carregando-rota">Carregando…</div>;
+}
 
 export default function App() {
   if (!obterToken()) return <SemSessao />;
@@ -30,17 +36,17 @@ export default function App() {
         <Routes>
           <Route element={<LayoutApp />}>
             <Route index element={<PaginaRegistry />} />
-            <Route path="novo" element={<PaginaNovoProjeto />} />
-            <Route path="projetos/:id" element={<PaginaProjeto />} />
-            <Route path="projetos/:id/wizard" element={<PaginaWizard />} />
-            <Route path="projetos/:id/wizard/:etapa" element={<PaginaWizard />} />
-            <Route path="projetos/:id/studio" element={<PaginaStudio />} />
-            <Route path="eficiencia" element={<PaginaEficiencia />} />
-            <Route path="ia" element={<PaginaIa />} />
-            <Route path="autoforge" element={<PaginaAutoForge />} />
-            <Route path="autoforge/agentes" element={<PaginaAgentesAutoForge />} />
-            <Route path="chat" element={<PaginaChat />} />
-            <Route path="config" element={<PaginaConfig />} />
+            <Route path="novo" element={<Suspense fallback={<CarregandoRota />}> <PaginaNovoProjeto /> </Suspense>} />
+            <Route path="projetos/:id" element={<Suspense fallback={<CarregandoRota />}> <PaginaProjeto /> </Suspense>} />
+            <Route path="projetos/:id/wizard" element={<Suspense fallback={<CarregandoRota />}> <PaginaWizard /> </Suspense>} />
+            <Route path="projetos/:id/wizard/:etapa" element={<Suspense fallback={<CarregandoRota />}> <PaginaWizard /> </Suspense>} />
+            <Route path="projetos/:id/studio" element={<Suspense fallback={<CarregandoRota />}> <PaginaStudio /> </Suspense>} />
+            <Route path="eficiencia" element={<Suspense fallback={<CarregandoRota />}> <PaginaEficiencia /> </Suspense>} />
+            <Route path="ia" element={<Suspense fallback={<CarregandoRota />}> <PaginaIa /> </Suspense>} />
+            <Route path="autoforge" element={<Suspense fallback={<CarregandoRota />}> <PaginaAutoForge /> </Suspense>} />
+            <Route path="autoforge/agentes" element={<Suspense fallback={<CarregandoRota />}> <PaginaAgentesAutoForge /> </Suspense>} />
+            <Route path="chat" element={<Suspense fallback={<CarregandoRota />}> <PaginaChat /> </Suspense>} />
+            <Route path="config" element={<Suspense fallback={<CarregandoRota />}> <PaginaConfig /> </Suspense>} />
           </Route>
         </Routes>
       </BrowserRouter>
