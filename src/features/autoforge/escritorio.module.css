@@ -11,30 +11,38 @@
 
 .planta {
   position: relative;
-  min-height: 180px;
+  min-height: 200px;
   overflow: hidden;
   border: 1px solid var(--forge-border);
   border-radius: var(--forge-radius-lg);
-  background: var(--forge-surface-2);
+  background: var(--forge-bg);
 }
 
 .expandido .planta {
-  height: min(360px, 60vh);
-  min-height: 300px;
+  height: min(360px, 58vh);
+  min-height: 320px;
 }
 
-.salapixel {
+.sala {
   position: absolute;
   inset: 0;
-  background-image: url('./assets/escritorio-pixel.svg');
+  background-image: url('./assets/escritorio-cartoon.svg');
   background-position: center;
   background-size: cover;
-  image-rendering: pixelated;
+}
+
+/* A vinheta escurece só as bordas: o recorte do cenário não vira uma linha dura. */
+.sala::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(14, 15, 18, 0.28), transparent 26%, transparent 74%, rgba(14, 15, 18, 0.36));
+  pointer-events: none;
 }
 
 .camadaPersonagens {
   position: absolute;
-  inset: 44px var(--forge-space-3) 34px;
+  inset: 12% var(--forge-space-3) 14%;
   display: flex;
   flex-wrap: wrap;
   align-content: center;
@@ -49,20 +57,22 @@
 .estacaoPersonagem {
   position: relative;
   display: grid;
-  width: 36px;
-  height: 48px;
+  width: 42px;
+  height: 62px;
   place-items: center;
 }
 
 .placa,
 .seloSala {
   position: absolute;
+  z-index: 2;
   padding: var(--forge-space-1) var(--forge-space-2);
   border: 1px solid var(--forge-border);
-  border-radius: var(--forge-radius-sm);
-  background: var(--forge-bg);
+  border-radius: 999px;
+  background: rgba(14, 15, 18, 0.82);
   color: var(--forge-text);
   font-size: var(--forge-text-xs);
+  font-variant-numeric: tabular-nums;
 }
 
 .placa {
@@ -109,9 +119,8 @@
 }
 
 .personagem {
-  width: 26px;
-  height: 44px;
-  image-rendering: pixelated;
+  width: 34px;
+  height: 56px;
 }
 
 .pele {
@@ -127,24 +136,48 @@
 }
 
 .calca {
-  fill: var(--forge-surface);
+  fill: var(--forge-accent-weak);
 }
 
 .sapato {
+  fill: var(--forge-text);
+}
+
+/* Contorno escuro é o que faz a figura ler como boneco cartoon, não como bloco. */
+.traco {
+  stroke: var(--forge-bg);
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+}
+
+.olho {
   fill: var(--forge-bg);
+}
+
+.boca {
+  fill: none;
+  stroke: var(--forge-bg);
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+
+.sombra {
+  fill: #000;
+  opacity: 0.5;
 }
 
 .numeroEstacao {
   position: absolute;
   right: 0;
   bottom: 0;
-  min-width: 16px;
-  padding: 1px 3px;
+  min-width: 17px;
+  padding: 1px 4px;
   border: 1px solid var(--forge-border);
-  border-radius: var(--forge-radius-sm);
+  border-radius: 999px;
   background: var(--forge-bg);
-  color: var(--forge-text);
-  font-size: var(--forge-text-xs);
+  color: var(--forge-text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
   text-align: center;
 }
 
@@ -188,7 +221,7 @@
 }
 
 .trabalhando {
-  color: var(--forge-info);
+  color: var(--forge-accent);
 }
 
 .aguardando {
@@ -204,34 +237,47 @@
 }
 
 .caminhando {
-  animation: caminhada 420ms steps(2, end) infinite alternate;
+  animation: caminhada 1.6s ease-in-out infinite alternate;
 }
 
-.caminhando .pernaEsquerda {
-  transform-box: fill-box;
-  transform-origin: center top;
-  animation: passo 420ms steps(2, end) infinite alternate;
-}
-
+.caminhando .pernaEsquerda,
 .caminhando .pernaDireita {
   transform-box: fill-box;
   transform-origin: center top;
-  animation: passo 420ms steps(2, end) infinite alternate-reverse;
+}
+
+.caminhando .pernaEsquerda {
+  animation: passo 520ms ease-in-out infinite alternate;
+}
+
+.caminhando .pernaDireita {
+  animation: passo 520ms ease-in-out infinite alternate-reverse;
 }
 
 @keyframes caminhada {
   from {
-    transform: translate(-4px, 0);
+    transform: translate(-3px, 0);
   }
   to {
-    transform: translate(4px, -2px);
+    transform: translate(3px, -1.5px);
   }
 }
 
 @keyframes passo {
   to {
-    transform: rotate(12deg);
+    transform: rotate(11deg);
   }
+}
+
+/* Na planta ampliada o boneco cresce junto com a cena. */
+.expandido .estacaoPersonagem {
+  width: 54px;
+  height: 78px;
+}
+
+.expandido .personagem {
+  width: 44px;
+  height: 72px;
 }
 
 /* Caixa de correio: o cabeçalho da lista e a carta que abre dentro do cartão. */
@@ -331,12 +377,12 @@
 
 @media (max-width: 480px) {
   .planta {
-    min-height: 132px;
+    min-height: 160px;
   }
 
   .expandido .planta {
-    height: 300px;
-    min-height: 300px;
+    height: 340px;
+    min-height: 340px;
   }
 
   .listaAgentes {

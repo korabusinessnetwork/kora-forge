@@ -186,7 +186,7 @@ describe('PaginaAutoForge', () => {
     fireEvent.click(await screen.findByRole('button', { name: m.escritorio.verAgentes }));
     expect(await screen.findByRole('heading', { name: m.escritorio.paginaAgentesTitulo })).toBeTruthy();
     expect(screen.getByText('Atualizar tela do escritório')).toBeTruthy();
-    expect(screen.getByText(m.escritorio.estados.trabalhando)).toBeTruthy();
+    expect(within(screen.getByTestId('cartao-subagente')).getByText(m.escritorio.estados.trabalhando)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: m.escritorio.voltarAutoForge }));
     expect(await screen.findByRole('heading', { name: m.titulo })).toBeTruthy();

@@ -20,23 +20,32 @@ function Personagem({ estado }) {
       viewBox="0 0 24 40"
       aria-hidden="true"
       focusable="false"
-      shapeRendering="crispEdges"
     >
-      <rect className={estilos.pele} x="7" y="1" width="10" height="9" />
-      <rect className={estilos.cabelo} x="6" y="0" width="12" height="4" />
-      <rect className={estilos.cabelo} x="5" y="4" width="3" height="5" />
-      <rect className={estilos.blusa} x="8" y="11" width="8" height="13" />
-      <rect className={estilos.pele} x="4" y="12" width="4" height="11" />
-      <rect className={estilos.pele} x="16" y="12" width="4" height="11" />
-      <rect className={`${estilos.calca} ${estilos.pernaEsquerda}`} x="7" y="24" width="4" height="13" />
-      <rect className={`${estilos.calca} ${estilos.pernaDireita}`} x="13" y="24" width="4" height="13" />
-      <rect className={estilos.sapato} x="5" y="36" width="7" height="3" />
-      <rect className={estilos.sapato} x="12" y="36" width="7" height="3" />
+      <ellipse className={estilos.sombra} cx="12" cy="38.4" rx="6.4" ry="1.6" />
+      <g className={estilos.pernaEsquerda}>
+        <rect className={`${estilos.calca} ${estilos.traco}`} x="8" y="23.4" width="3.6" height="10.6" rx="1.8" />
+        <rect className={`${estilos.sapato} ${estilos.traco}`} x="6.6" y="33.6" width="6.2" height="4.4" rx="2.2" />
+      </g>
+      <g className={estilos.pernaDireita}>
+        <rect className={`${estilos.calca} ${estilos.traco}`} x="12.4" y="23.4" width="3.6" height="10.6" rx="1.8" />
+        <rect className={`${estilos.sapato} ${estilos.traco}`} x="11.2" y="33.6" width="6.2" height="4.4" rx="2.2" />
+      </g>
+      <rect className={`${estilos.blusa} ${estilos.traco}`} x="7.2" y="12.4" width="9.6" height="11.6" rx="3.4" />
+      <rect className={`${estilos.blusa} ${estilos.traco}`} x="4.5" y="13.4" width="3.2" height="8.6" rx="1.6" transform="rotate(-8 6.1 17.7)" />
+      <rect className={`${estilos.blusa} ${estilos.traco}`} x="16.3" y="13.4" width="3.2" height="8.6" rx="1.6" transform="rotate(8 17.9 17.7)" />
+      <rect className={`${estilos.pele} ${estilos.traco}`} x="5.5" y="21.4" width="3.2" height="3.4" rx="1.7" />
+      <rect className={`${estilos.pele} ${estilos.traco}`} x="15.3" y="21.4" width="3.2" height="3.4" rx="1.7" />
+      <rect className={`${estilos.pele} ${estilos.traco}`} x="8.8" y="10.6" width="6.4" height="3" rx="1.5" />
+      <rect className={`${estilos.pele} ${estilos.traco}`} x="6.2" y="0.6" width="11.6" height="11.2" rx="5.6" />
+      <rect className={`${estilos.cabelo} ${estilos.traco}`} x="6" y="0.4" width="12" height="6" rx="5" />
+      <circle className={estilos.olho} cx="9.6" cy="8.2" r="1" />
+      <circle className={estilos.olho} cx="14.4" cy="8.2" r="1" />
+      <path className={estilos.boca} d="M10.2 9.8c1 1 2.6 1 3.6 0" />
     </svg>
   );
 }
 
-function CartaoSubagente({ subagente }) {
+function CartaoSubagente({ subagente, testId = 'cartao-subagente' }) {
   const estado = estados[subagente.estado] ?? {
     rotulo: m.escritorio.estadoIndisponivel,
     classe: estilos.aguardando,
@@ -46,7 +55,7 @@ function CartaoSubagente({ subagente }) {
   const atividade = textoCurto(subagente.atividade, 100) || m.escritorio.atividadeSemDetalhes;
 
   return (
-    <li className={estilos.cartaoAgente} data-testid="cartao-subagente">
+    <li className={estilos.cartaoAgente} data-testid={testId}>
       <div className={estilos.detalhesAgente}>
         <h3 className={estilos.papel}>{papel}</h3>
         <p className={estilos.campoAgente}>
@@ -71,6 +80,24 @@ export default function Escritorio({ rodada = null, carregando = false, erro = f
   const semRodada = !rodada && !carregando && !erro;
   const aguardandoAtividade = rodada?.atividadeEstado === 'aguardando';
   const indisponivel = rodada?.atividadeEstado === 'indisponivel';
+  // O agente principal é real e está sempre trabalhando enquanto a rodada existe. Ele não é
+  // subagente: tem cartão e marcador próprios.
+  const principal = rodada
+    ? {
+      id: 'agente-principal',
+      papel: m.escritorio.agentePrincipal,
+      tarefa: rodada.modo === 'audit'
+        ? m.escritorio.tarefaPrincipalAuditoria
+        : m.escritorio.tarefaPrincipal,
+      atividade: aguardandoAtividade
+        ? m.escritorio.principalConectando
+        : indisponivel
+          ? m.escritorio.principalSemTelemetria
+          : m.escritorio.principalTrabalhando,
+      estado: 'trabalhando',
+    }
+    : null;
+  const personagens = principal ? [principal, ...subagentes] : subagentes;
   const tituloId = 'titulo-escritorio-autoforge';
 
   return (
@@ -84,15 +111,19 @@ export default function Escritorio({ rodada = null, carregando = false, erro = f
         role="img"
         aria-label={m.escritorio.descricaoPlanta}
       >
-        <div className={estilos.salapixel} aria-hidden="true" />
+        <div className={estilos.sala} aria-hidden="true" />
         <span className={estilos.placa}>{m.escritorio.placa}</span>
         <span className={estilos.seloSala}>{m.escritorio.salas}</span>
-        {subagentes.length > 0 ? (
+        {personagens.length > 0 ? (
           <ul className={estilos.camadaPersonagens} aria-hidden="true">
-            {subagentes.map((subagente, indice) => (
-              <li key={subagente.id} className={estilos.estacaoPersonagem}>
-                <Personagem estado={subagente.estado} />
-                <span className={estilos.numeroEstacao}>{indice + 1}</span>
+            {personagens.map((agente, indice) => (
+              <li
+                key={agente.id}
+                className={estilos.estacaoPersonagem}
+                data-testid={agente.id === principal?.id ? 'personagem-principal' : 'personagem-subagente'}
+              >
+                <Personagem estado={agente.estado} />
+                <span className={estilos.numeroEstacao}>{agente.id === principal?.id ? 'P' : indice}</span>
               </li>
             ))}
           </ul>
@@ -109,7 +140,7 @@ export default function Escritorio({ rodada = null, carregando = false, erro = f
               ? m.escritorio.atividadeAguardando
               : indisponivel
                 ? m.escritorio.atividadeIndisponivel
-                : m.escritorio.rodadaSemSubagentes}
+                : m.escritorio.principalSemSubagentes}
           </p>
         ) : null}
         {rodada && aguardandoAtividade && subagentes.length > 0 ? (
@@ -123,8 +154,11 @@ export default function Escritorio({ rodada = null, carregando = false, erro = f
         ) : null}
       </div>
 
-      {subagentes.length > 0 && !erro ? (
+      {personagens.length > 0 && !erro ? (
         <ul className={estilos.listaAgentes} aria-label={m.escritorio.listaSubagentes} aria-live="polite" aria-relevant="additions text">
+          {principal ? (
+            <CartaoSubagente subagente={principal} testId="cartao-agente-principal" />
+          ) : null}
           {subagentes.map((subagente) => (
             <CartaoSubagente key={subagente.id} subagente={subagente} />
           ))}

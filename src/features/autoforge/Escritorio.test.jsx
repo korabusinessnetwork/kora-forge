@@ -15,19 +15,29 @@ const SUBAGENTE = {
 };
 
 describe('Escritorio', () => {
-  it('não mostra personagens sem subagentes reais e distingue ausência de rodada', () => {
+  it('não mostra personagens sem rodada e distingue ausência de rodada', () => {
     renderizarComProvedores(<Escritorio />);
     expect(screen.getByRole('status')).toHaveTextContent(m.escritorio.semRodada);
     expect(screen.queryByTestId('cartao-subagente')).toBeNull();
+    expect(screen.queryByTestId('cartao-agente-principal')).toBeNull();
+    expect(screen.queryByTestId('personagem-principal')).toBeNull();
   });
 
-  it('distingue rodada ativa sem subagentes da atividade aguardando ou indisponível', () => {
-    const { rerender } = renderizarComProvedores(
+  it('mostra o agente principal em rodada ativa mesmo sem subagentes', () => {
+    renderizarComProvedores(
       <Escritorio rodada={{ atividadeEstado: 'disponivel', subagentes: [] }} />,
     );
-    expect(screen.getByRole('status')).toHaveTextContent(m.escritorio.rodadaSemSubagentes);
+    expect(screen.getByRole('status')).toHaveTextContent(m.escritorio.principalSemSubagentes);
+    const principal = screen.getByTestId('cartao-agente-principal');
+    expect(within(principal).getByText(m.escritorio.agentePrincipal)).toBeTruthy();
+    expect(within(principal).getByText(m.escritorio.principalTrabalhando)).toBeTruthy();
+    expect(screen.getByTestId('personagem-principal')).toBeTruthy();
+  });
 
-    rerender(<Escritorio rodada={{ atividadeEstado: 'aguardando', subagentes: [] }} />);
+  it('distingue atividade aguardando ou indisponível na rodada ativa', () => {
+    const { rerender } = renderizarComProvedores(
+      <Escritorio rodada={{ atividadeEstado: 'aguardando', subagentes: [] }} />,
+    );
     expect(screen.getByRole('status')).toHaveTextContent(m.escritorio.atividadeAguardando);
 
     rerender(<Escritorio rodada={{
@@ -37,6 +47,7 @@ describe('Escritorio', () => {
     }} />);
     expect(screen.getByRole('status')).toHaveTextContent(m.escritorio.atividadeIndisponivel);
     expect(screen.getByText('telemetria sem resposta')).toBeTruthy();
+    expect(within(screen.getByTestId('cartao-agente-principal')).getByText(m.escritorio.principalSemTelemetria)).toBeTruthy();
   });
 
   it('anuncia carregamento e falha da consulta como estados distintos', () => {
@@ -47,7 +58,7 @@ describe('Escritorio', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(m.escritorio.erroCarregamento);
   });
 
-  it('mostra exatamente um personagem por subagente e todos os campos em texto', () => {
+  it('mostra exatamente um personagem por subagente, além do agente principal', () => {
     const subagentes = [
       SUBAGENTE,
       { ...SUBAGENTE, id: 'agente-2', papel: 'Revisão', estado: 'aguardando' },
@@ -56,18 +67,19 @@ describe('Escritorio', () => {
       <Escritorio rodada={{ atividadeEstado: 'disponivel', subagentes }} />,
     );
 
-    const planta = screen.getByRole('img', { name: m.escritorio.descricaoPlanta });
-    const personagens = planta.querySelectorAll('svg');
+    const personagens = screen.getAllByTestId('personagem-subagente');
     const cartoes = screen.getAllByTestId('cartao-subagente');
     expect(personagens).toHaveLength(2);
     expect(cartoes).toHaveLength(2);
+    expect(screen.getAllByTestId('personagem-principal')).toHaveLength(1);
+    expect(screen.getAllByTestId('cartao-agente-principal')).toHaveLength(1);
     expect(cartoes[0].querySelectorAll('svg')).toHaveLength(0);
     expect(within(cartoes[0]).getByText(SUBAGENTE.papel)).toBeTruthy();
     expect(within(cartoes[0]).getByText(SUBAGENTE.tarefa)).toBeTruthy();
     expect(within(cartoes[0]).getByText(SUBAGENTE.atividade)).toBeTruthy();
     expect(within(cartoes[0]).getByText(m.escritorio.estados.trabalhando)).toBeTruthy();
-    expect(personagens[0].className.baseVal).toContain('caminhando');
-    expect(personagens[1].className.baseVal).not.toContain('caminhando');
+    expect(personagens[0].querySelector('svg').className.baseVal).toContain('caminhando');
+    expect(personagens[1].querySelector('svg').className.baseVal).not.toContain('caminhando');
   });
 
   it('limita texto da tarefa e remove quebras de linha de forma segura', () => {

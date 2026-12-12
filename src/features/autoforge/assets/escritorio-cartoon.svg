@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" role="presentation">
+  <defs>
+    <pattern id="piso" width="26" height="26" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#282c34" />
+    </pattern>
+    <radialGradient id="luz" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#f2a65a" stop-opacity="0.16" />
+      <stop offset="1" stop-color="#f2a65a" stop-opacity="0" />
+    </radialGradient>
+    <style>
+      .piso { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
+      .sala { fill: #20242b; stroke: #282c34; stroke-width: 2.5; }
+      .movel { fill: #2f343d; stroke: #12141a; stroke-width: 2; }
+      .cadeira { fill: #16181d; stroke: #3a404a; stroke-width: 1.5; }
+      .tela { fill: #f2a65a; }
+      .tela-fria { fill: #5b9bd5; opacity: 0.24; }
+      .rotulo { fill: #6b727c; font-size: 10px; font-weight: 600; letter-spacing: 2px; }
+      .porta { fill: none; stroke: #3a404a; stroke-width: 2; }
+      .planta { fill: #4caf7d; }
+      .planta-escura { fill: #3f9468; }
+      .vaso { fill: #3a2a18; stroke: #12141a; stroke-width: 2; }
+      .papel { fill: #e8eaed; }
+    </style>
+  </defs>
+
+  <!-- Piso de estúdio -->
+  <rect width="1200" height="440" fill="#0e0f12" />
+  <rect x="16" y="16" width="1168" height="408" rx="24" fill="#16181d" stroke="#282c34" stroke-width="3" />
+  <rect x="28" y="28" width="1144" height="384" rx="18" fill="url(#piso)" />
+
+  <!-- Circulação -->
+  <rect x="36" y="196" width="1128" height="48" rx="14" fill="#12141a" stroke="#282c34" stroke-width="2" />
+  <path d="M60 220h1080" stroke="#2f343d" stroke-width="2" stroke-dasharray="14 12" opacity="0.5" />
+
+  <!-- Salas -->
+  <rect class="sala" x="36" y="36" width="356" height="148" rx="14" />
+  <rect class="sala" x="420" y="36" width="344" height="148" rx="14" />
+  <rect class="sala" x="792" y="36" width="372" height="148" rx="14" />
+  <rect class="sala" x="36" y="256" width="300" height="148" rx="14" />
+  <rect class="sala" x="364" y="256" width="200" height="148" rx="14" />
+  <rect class="sala" x="592" y="256" width="572" height="148" rx="14" />
+
+  <!-- Portas -->
+  <path class="porta" d="M200 184v-22a22 22 0 0 0-22 22" />
+  <path class="porta" d="M600 184v-22a22 22 0 0 0-22 22" />
+  <path class="porta" d="M990 184v-22a22 22 0 0 0-22 22" />
+  <path class="porta" d="M240 256v22a22 22 0 0 1-22-22" />
+  <path class="porta" d="M470 256v22a22 22 0 0 1-22-22" />
+  <path class="porta" d="M880 256v22a22 22 0 0 1-22-22" />
+
+  <!-- Luzes do corredor -->
+  <rect x="110" y="206" width="90" height="6" rx="3" fill="#f2a65a" opacity="0.55" />
+  <rect x="330" y="206" width="90" height="6" rx="3" fill="#2f343d" />
+  <rect x="550" y="206" width="90" height="6" rx="3" fill="#2f343d" />
+  <rect x="770" y="206" width="90" height="6" rx="3" fill="#2f343d" />
+  <rect x="990" y="206" width="90" height="6" rx="3" fill="#2f343d" />
+
+  <text class="piso rotulo" x="52" y="62">DESENVOLVIMENTO</text>
+  <text class="piso rotulo" x="436" y="62">ESTÚDIO</text>
+  <text class="piso rotulo" x="808" y="62">REVISÃO</text>
+  <text class="piso rotulo" x="52" y="392">REUNIÃO</text>
+  <text class="piso rotulo" x="380" y="392">COPA</text>
+  <text class="piso rotulo" x="608" y="392">DESCANSO</text>
+
+  <!-- Sala de desenvolvimento: três estações -->
+  <g>
+    <rect x="72" y="70" width="56" height="30" rx="5" fill="#12141a" />
+    <rect class="tela" x="76" y="74" width="48" height="22" rx="3" opacity="0.9" />
+    <rect class="movel" x="56" y="94" width="88" height="36" rx="8" />
+    <rect x="74" y="108" width="52" height="6" rx="3" fill="#16181d" />
+    <rect class="cadeira" x="88" y="134" width="24" height="18" rx="6" />
+  </g>
+  <g transform="translate(100 0)">
+    <rect x="72" y="70" width="56" height="30" rx="5" fill="#12141a" />
+    <rect class="tela" x="76" y="74" width="48" height="22" rx="3" opacity="0.9" />
+    <rect class="movel" x="56" y="94" width="88" height="36" rx="8" />
+    <rect x="74" y="108" width="52" height="6" rx="3" fill="#16181d" />
+    <rect class="cadeira" x="88" y="134" width="24" height="18" rx="6" />
+  </g>
+  <g transform="translate(200 0)">
+    <rect x="72" y="70" width="56" height="30" rx="5" fill="#12141a" />
+    <rect class="tela" x="76" y="74" width="48" height="22" rx="3" opacity="0.9" />
+    <rect class="movel" x="56" y="94" width="88" height="36" rx="8" />
+    <rect x="74" y="108" width="52" height="6" rx="3" fill="#16181d" />
+    <rect class="cadeira" x="88" y="134" width="24" height="18" rx="6" />
+  </g>
+
+  <!-- Estúdio: mesa de desenho, paleta e tripé -->
+  <ellipse cx="600" cy="112" rx="124" ry="62" fill="#16181d" opacity="0.7" />
+  <rect class="movel" x="452" y="92" width="150" height="46" rx="10" />
+  <rect x="466" y="72" width="122" height="34" rx="5" fill="#12141a" />
+  <rect class="tela-fria" x="470" y="76" width="114" height="26" rx="4" />
+  <path d="M486 120h44" stroke="#f2a65a" stroke-width="3" stroke-linecap="round" />
+  <rect x="668" y="56" width="76" height="9" rx="4" fill="#282c34" />
+  <circle cx="672" cy="76" r="6" fill="#f2a65a" />
+  <circle cx="692" cy="76" r="6" fill="#5b9bd5" />
+  <circle cx="712" cy="76" r="6" fill="#4caf7d" />
+  <circle cx="732" cy="76" r="6" fill="#e0574a" />
+  <circle cx="672" cy="132" r="9" fill="#12141a" stroke="#2f343d" stroke-width="2" />
+  <path d="M672 141l-16 19M672 141v21M672 141l16 19" stroke="#3a404a" stroke-width="2" stroke-linecap="round" />
+
+  <!-- Revisão: mesa de leitura, cadeiras, estante -->
+  <rect class="movel" x="828" y="96" width="136" height="44" rx="8" />
+  <rect class="papel" x="842" y="86" width="44" height="22" rx="2" opacity="0.55" />
+  <rect class="papel" x="896" y="90" width="54" height="18" rx="2" opacity="0.35" />
+  <rect class="cadeira" x="852" y="144" width="26" height="16" rx="6" />
+  <rect class="cadeira" x="916" y="144" width="26" height="16" rx="6" />
+  <rect x="1076" y="60" width="72" height="10" rx="4" fill="#282c34" />
+  <rect x="1084" y="70" width="6" height="28" fill="#5b9bd5" opacity="0.55" />
+  <rect x="1094" y="74" width="6" height="24" fill="#f2a65a" opacity="0.55" />
+  <rect x="1104" y="68" width="6" height="30" fill="#4caf7d" opacity="0.55" />
+  <path d="M1118 96v14" stroke="#2f343d" stroke-width="2" />
+  <circle cx="1118" cy="92" r="9" fill="#f2a65a" opacity="0.25" />
+
+  <!-- Reunião: mesa redonda -->
+  <ellipse cx="186" cy="332" rx="64" ry="34" fill="#282c34" stroke="#12141a" stroke-width="2" />
+  <circle cx="186" cy="326" r="6" fill="#f2a65a" />
+  <rect class="cadeira" x="168" y="290" width="36" height="10" rx="5" />
+  <rect class="cadeira" x="168" y="368" width="36" height="10" rx="5" />
+  <rect class="cadeira" x="108" y="318" width="10" height="28" rx="5" />
+  <rect class="cadeira" x="254" y="318" width="10" height="28" rx="5" />
+
+  <!-- Copa: bancada e máquina de café -->
+  <rect class="movel" x="382" y="300" width="164" height="34" rx="8" />
+  <rect x="398" y="262" width="40" height="44" rx="8" fill="#12141a" stroke="#2f343d" stroke-width="2" />
+  <circle cx="418" cy="276" r="3" fill="#4caf7d" />
+  <rect class="papel" x="410" y="298" width="15" height="11" rx="2" opacity="0.7" />
+  <rect class="papel" x="470" y="308" width="8" height="12" rx="2" opacity="0.5" />
+  <rect class="papel" x="484" y="310" width="8" height="10" rx="2" opacity="0.4" />
+  <path class="vaso" d="M520 330h24l-4 24h-16z" />
+  <ellipse class="planta" cx="532" cy="324" rx="14" ry="10" />
+  <ellipse class="planta-escura" cx="524" cy="318" rx="8" ry="6" />
+
+  <!-- Descanso: sofá, mesa e plantas -->
+  <ellipse cx="780" cy="330" rx="150" ry="52" fill="#16181d" opacity="0.7" />
+  <rect class="movel" x="640" y="296" width="196" height="58" rx="18" />
+  <rect x="652" y="306" width="82" height="34" rx="12" fill="#1d2026" />
+  <rect x="742" y="306" width="82" height="34" rx="12" fill="#1d2026" />
+  <rect x="708" y="362" width="88" height="16" rx="6" fill="#12141a" stroke="#2f343d" stroke-width="1.5" />
+  <circle cx="752" cy="358" r="5" fill="#f2a65a" />
+  <g>
+    <path class="vaso" d="M888 332h28l-5 26h-18z" />
+    <ellipse class="planta" cx="902" cy="322" rx="18" ry="12" />
+    <ellipse class="planta-escura" cx="890" cy="314" rx="10" ry="7" />
+  </g>
+  <g>
+    <path class="vaso" d="M940 336h24l-4 22h-16z" />
+    <ellipse class="planta" cx="952" cy="328" rx="15" ry="10" />
+    <ellipse class="planta-escura" cx="960" cy="320" rx="9" ry="7" />
+  </g>
+  <g>
+    <path class="vaso" d="M990 334h26l-4 24h-18z" />
+    <ellipse class="planta" cx="1003" cy="324" rx="17" ry="11" />
+    <ellipse class="planta-escura" cx="994" cy="316" rx="9" ry="7" />
+  </g>
+  <path d="M1080 296v76" stroke="#2f343d" stroke-width="3" stroke-linecap="round" />
+  <path d="M1066 296h28l-8-24h-12z" fill="#f2a65a" opacity="0.35" />
+  <ellipse cx="1080" cy="296" rx="34" ry="12" fill="url(#luz)" />
+</svg>
