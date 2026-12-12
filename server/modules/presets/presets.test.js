@@ -35,6 +35,20 @@ describe('presetSchema', () => {
     expect(issuesDe({ ...base(), versao: 0 })).toContain('versao');
   });
 
+  it('rejeita preset com campos obrigatórios ausentes', () => {
+    const camposObrigatorios = [
+      'id', 'nome', 'descricao', 'versao', 'categoria', 'icone',
+      'etapas', 'defaults', 'arvore', 'regras_extras', 'skills',
+      'mcps', 'requisitos', 'comandos', 'definition_of_done'
+    ];
+    for (const campo of camposObrigatorios) {
+      const preset = { ...base() };
+      delete preset[campo];
+      const issues = issuesDe(preset);
+      expect(issues).toContain(campo);
+    }
+  });
+
   it('os três presets reais do repositório passam no contrato', () => {
     const lista = carregarPresetsBuiltin();
     expect(lista.map((p) => p.id)).toEqual(['criar-aplicacao-local', 'criar-aplicacao-web', 'criar-site']);
