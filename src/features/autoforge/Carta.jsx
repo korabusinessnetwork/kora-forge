@@ -18,7 +18,7 @@ export default function Carta({ rodada, resumo = '' }) {
     .join(' | ');
   return (
     <section className={estilos.carta} aria-label={m.carta.oQueFoi}>
-      <p className={estilos.cartaRotulo}>{m.carta.oQueFoi}</p>
+      <h3 className={estilos.cartaRotulo}>{m.carta.oQueFoi}</h3>
       <p className={estilos.cartaResumo}>
         {resumo || rodada.commitResumo || m.carta.semCommit}
       </p>

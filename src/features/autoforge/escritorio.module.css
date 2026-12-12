@@ -36,7 +36,13 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(14, 15, 18, 0.28), transparent 26%, transparent 74%, rgba(14, 15, 18, 0.36));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--forge-bg) 28%, transparent),
+    transparent 26%,
+    transparent 74%,
+    color-mix(in srgb, var(--forge-bg) 36%, transparent)
+  );
   pointer-events: none;
 }
 
@@ -61,7 +67,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  gap: 4px;
+  gap: var(--forge-space-1);
   max-width: 150px;
 }
 
@@ -73,32 +79,33 @@
   place-items: center;
 }
 
-/* Balão de gibi: papel claro com a atividade real do agente. */
+/* Balão de gibi: o "papel" claro é o próprio texto do tema, e a letra é o fundo. Assim o balão
+   inverte junto com o tema e nenhuma cor nova entra na paleta. */
 .balao {
   position: relative;
   max-width: 140px;
-  padding: 4px 8px;
-  border: 1px solid var(--forge-border);
-  border-radius: 10px;
-  background: #f4f1e8;
-  color: #16181d;
-  font-size: 11px;
-  line-height: 1.25;
+  padding: var(--forge-space-1) var(--forge-space-2);
+  border-radius: var(--forge-radius-md);
+  background: var(--forge-text);
+  color: var(--forge-bg);
+  font-size: var(--forge-text-xs);
+  line-height: var(--forge-leading-xs);
   text-align: center;
   overflow-wrap: anywhere;
+  box-shadow: var(--forge-shadow-1);
 }
 
+/* O rabicho do balão é um triângulo recortado, sem borda. */
 .balao::after {
   content: '';
   position: absolute;
-  bottom: -5px;
+  bottom: calc(var(--forge-space-1) * -1);
   left: 50%;
-  width: 8px;
-  height: 8px;
-  background: #f4f1e8;
-  border-right: 1px solid var(--forge-border);
-  border-bottom: 1px solid var(--forge-border);
-  transform: translateX(-50%) rotate(45deg);
+  width: var(--forge-space-2);
+  height: var(--forge-space-1);
+  background: var(--forge-text);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  transform: translateX(-50%);
 }
 
 .placa,
@@ -107,8 +114,8 @@
   z-index: 2;
   padding: var(--forge-space-1) var(--forge-space-2);
   border: 1px solid var(--forge-border);
-  border-radius: 999px;
-  background: rgba(14, 15, 18, 0.82);
+  border-radius: var(--forge-radius-pill);
+  background: color-mix(in srgb, var(--forge-bg) 82%, transparent);
   color: var(--forge-text);
   font-size: var(--forge-text-xs);
   font-variant-numeric: tabular-nums;
@@ -117,8 +124,7 @@
 .placa {
   top: var(--forge-space-3);
   left: var(--forge-space-3);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-weight: 600;
 }
 
 .seloSala {
@@ -136,6 +142,20 @@
   margin: 0;
 }
 
+.semRodada {
+  padding: var(--forge-space-4);
+  border: 1px dashed var(--forge-border-strong);
+  border-radius: var(--forge-radius-md);
+}
+
+.erroCarregamento {
+  padding: var(--forge-space-3);
+  border: 1px solid var(--forge-danger);
+  border-radius: var(--forge-radius-md);
+  background: var(--forge-danger-weak);
+  color: var(--forge-text);
+}
+
 .erroAtividade {
   margin-top: var(--forge-space-1) !important;
 }
@@ -151,7 +171,7 @@
 
 .cartaoAgente {
   min-width: 0;
-  padding: var(--forge-space-3);
+  padding: var(--forge-space-4);
   border: 1px solid var(--forge-border);
   border-radius: var(--forge-radius-md);
   background: var(--forge-surface);
@@ -201,8 +221,8 @@
 }
 
 .sombra {
-  fill: #000;
-  opacity: 0.5;
+  fill: var(--forge-bg);
+  opacity: 0.7;
 }
 
 .numeroEstacao {
@@ -212,10 +232,11 @@
   min-width: 17px;
   padding: 1px 4px;
   border: 1px solid var(--forge-border);
-  border-radius: 999px;
+  border-radius: var(--forge-radius-pill);
   background: var(--forge-bg);
   color: var(--forge-text-muted);
-  font-size: 11px;
+  font-size: var(--forge-text-xs);
+  line-height: var(--forge-leading-xs);
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -234,8 +255,8 @@
 .estadoAgente {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  margin: 0 0 var(--forge-space-2);
+  gap: var(--forge-space-1);
+  margin: 0 0 var(--forge-space-3);
   overflow-wrap: anywhere;
   color: var(--forge-text);
   font-size: var(--forge-text-sm);
@@ -250,16 +271,39 @@
 .rotuloAgente {
   color: var(--forge-text-muted);
   font-size: var(--forge-text-xs);
-  font-weight: 600;
+  line-height: var(--forge-leading-xs);
 }
 
 .estadoAgente {
-  padding-left: var(--forge-space-2);
-  border-left: 3px solid currentColor;
+  align-items: flex-start;
+}
+
+/* Estado em selo: ponto na frente e fundo tingido do mesmo tom, legível sem depender de faixa. */
+.seloEstado {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--forge-space-2);
+  min-height: var(--forge-control-sm);
+  padding: 0 var(--forge-space-3);
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-pill);
+  background: var(--forge-surface-2);
+  font-size: var(--forge-text-xs);
+  line-height: var(--forge-leading-xs);
   font-weight: 600;
 }
 
+.seloEstado::before {
+  content: '';
+  width: var(--forge-space-2);
+  height: var(--forge-space-2);
+  border-radius: var(--forge-radius-pill);
+  background: currentColor;
+}
+
 .trabalhando {
+  border-color: transparent;
+  background: var(--forge-accent-weak);
   color: var(--forge-accent);
 }
 
@@ -268,10 +312,14 @@
 }
 
 .concluido {
+  border-color: transparent;
+  background: var(--forge-success-weak);
   color: var(--forge-success);
 }
 
 .falhou {
+  border-color: transparent;
+  background: var(--forge-danger-weak);
   color: var(--forge-danger);
 }
 
@@ -306,63 +354,20 @@
   height: 72px;
 }
 
-/* Caixa de correio: o cabeçalho da lista e a carta que abre dentro do cartão. */
-.inbox {
-  display: flex;
-  align-items: center;
-  gap: var(--forge-space-2);
-  margin: 0;
-  font-size: var(--forge-text-md);
-}
-
-.envelope {
-  position: relative;
-  display: inline-block;
-  width: 18px;
-  height: 13px;
-  border: 1px solid var(--forge-accent);
-  border-radius: 2px;
-}
-
-.envelope::before,
-.envelope::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  width: 11px;
-  height: 1px;
-  background: var(--forge-accent);
-}
-
-.envelope::before {
-  left: 0;
-  transform: rotate(32deg);
-  transform-origin: left top;
-}
-
-.envelope::after {
-  right: 0;
-  transform: rotate(-32deg);
-  transform-origin: right top;
-}
-
+/* A carta abre dentro do cartão da rodada: sem caixa própria, para não aninhar cartão. */
 .carta {
   display: flex;
   flex-direction: column;
   gap: var(--forge-space-2);
-  padding: var(--forge-space-4);
-  border: 1px solid var(--forge-border);
-  border-left: 3px solid var(--forge-accent);
-  border-radius: var(--forge-radius-md);
-  background: var(--forge-surface-2);
+  max-width: var(--forge-measure);
 }
 
 .cartaRotulo {
   margin: 0;
-  color: var(--forge-text-muted);
-  font-size: var(--forge-text-xs);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  color: var(--forge-text);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+  font-weight: 600;
 }
 
 .cartaTexto {

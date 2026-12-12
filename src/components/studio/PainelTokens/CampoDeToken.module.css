@@ -1,0 +1,79 @@
+/* Campo de um token. UI da ferramenta: só --forge-* (P-06). */
+
+.cor {
+  display: flex;
+  gap: var(--forge-space-2);
+  align-items: center;
+}
+
+/* O seletor nativo vira uma amostra quadrada da cor, do tamanho de um controle. */
+.seletor {
+  flex: none;
+  width: var(--forge-control-md);
+  height: var(--forge-control-md);
+  padding: 3px;
+  background: var(--forge-bg);
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-md);
+  cursor: pointer;
+  transition: border-color var(--forge-motion-fast);
+}
+
+.seletor:hover:not(:disabled) {
+  border-color: var(--forge-border-strong);
+}
+
+.seletor:disabled {
+  cursor: not-allowed;
+}
+
+.seletor::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.seletor::-webkit-color-swatch {
+  border: 0;
+  border-radius: var(--forge-radius-sm);
+}
+
+.seletor:focus-visible {
+  box-shadow: var(--forge-focus-ring);
+  outline: none;
+}
+
+.texto {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--forge-control-md);
+  padding: 0 var(--forge-space-3);
+  background: var(--forge-bg);
+  color: var(--forge-text);
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-md);
+  font-family: var(--forge-font-mono);
+  font-size: var(--forge-text-sm);
+  transition: border-color var(--forge-motion-fast);
+}
+
+.texto:hover:not(:read-only) {
+  border-color: var(--forge-border-strong);
+}
+
+.texto:read-only {
+  color: var(--forge-text-muted);
+}
+
+.texto:focus-visible {
+  border-color: var(--forge-accent);
+}
+
+.texto[aria-invalid="true"] {
+  border-color: var(--forge-danger);
+}
+
+.nota {
+  margin: 0;
+  font-size: var(--forge-text-xs);
+  line-height: var(--forge-leading-xs);
+  color: var(--forge-text-muted);
+}

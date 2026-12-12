@@ -1,7 +1,7 @@
 .painel {
   display: flex;
   flex-direction: column;
-  gap: var(--forge-space-5);
+  gap: var(--forge-space-6);
 }
 
 .cabecalho {
@@ -11,29 +11,64 @@
   gap: var(--forge-space-2);
 }
 
+.titulo {
+  font-size: var(--forge-text-lg);
+  line-height: var(--forge-leading-lg);
+  letter-spacing: var(--forge-tracking-tight);
+}
+
 .resumo {
+  max-width: var(--forge-measure);
   font-size: var(--forge-text-sm);
   line-height: var(--forge-leading-sm);
+  color: var(--forge-text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .nota {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--forge-space-2);
   font-size: var(--forge-text-xs);
   line-height: var(--forge-leading-xs);
-  color: var(--forge-text-muted);
-  font-style: italic;
+  color: var(--forge-info);
 }
 
-.subtitulo {
-  font-size: var(--forge-text-xs);
-  line-height: var(--forge-leading-xs);
+.secao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-3);
+}
+
+.subtitulo,
+.subtituloAlerta {
+  font-size: var(--forge-text-md);
+  line-height: var(--forge-leading-md);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--forge-text-muted);
-  margin-bottom: var(--forge-space-2);
+  color: var(--forge-text);
 }
 
-.conflitos {
+.subtituloAlerta {
+  display: flex;
+  align-items: center;
+  gap: var(--forge-space-2);
+}
+
+.iconePerigo {
+  color: var(--forge-danger);
+}
+
+.iconeAviso {
+  color: var(--forge-warning);
+}
+
+/* Conflitos e pendências: caixa com borda inteira no tom e fundo neutro, para as linhas de
+   conflito (já tingidas) continuarem legíveis lá dentro. */
+.conflitos,
+.pendencias {
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-3);
   padding: var(--forge-space-4);
   border: 1px solid var(--forge-danger);
   border-radius: var(--forge-radius-md);
@@ -41,21 +76,20 @@
 }
 
 .pendencias {
-  padding: var(--forge-space-4);
-  border: 1px solid var(--forge-warning);
-  border-radius: var(--forge-radius-md);
-  background: var(--forge-surface);
+  border-color: var(--forge-warning);
+  background: var(--forge-warning-weak);
 }
 
 .aviso {
+  max-width: var(--forge-measure);
   font-size: var(--forge-text-sm);
   line-height: var(--forge-leading-sm);
-  color: var(--forge-text-muted);
-  margin-bottom: var(--forge-space-3);
+  color: var(--forge-text);
 }
 
 .lista,
-.listaSimples {
+.listaSimples,
+.comandos {
   display: flex;
   flex-direction: column;
   gap: var(--forge-space-1);
@@ -64,43 +98,64 @@
   list-style: none;
 }
 
-.listaSimples {
+.listaSimples,
+.comandos {
   gap: var(--forge-space-2);
   font-size: var(--forge-text-sm);
   line-height: var(--forge-leading-sm);
 }
 
-.listaSimples li {
+.listaSimples li,
+.comandos li {
   display: flex;
   align-items: center;
   gap: var(--forge-space-2);
   flex-wrap: wrap;
 }
 
+.motivo {
+  color: var(--forge-text);
+}
+
 .grupo {
-  margin-bottom: var(--forge-space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-1);
+}
+
+.grupo + .grupo {
+  margin-top: var(--forge-space-3);
 }
 
 .pasta {
+  padding: 0 var(--forge-space-3);
   font-family: var(--forge-font-mono);
   font-size: var(--forge-text-xs);
   line-height: var(--forge-leading-xs);
-  color: var(--forge-accent);
-  margin-bottom: var(--forge-space-1);
+  font-weight: 600;
+  color: var(--forge-text-muted);
 }
 
 .mono {
   font-family: var(--forge-font-mono);
   font-size: var(--forge-text-xs);
-  padding: var(--forge-space-1) var(--forge-space-2);
-  background: var(--forge-surface-2);
+  line-height: var(--forge-leading-xs);
+  padding: 2px var(--forge-space-2);
+  border: 1px solid var(--forge-border);
   border-radius: var(--forge-radius-sm);
+  background: var(--forge-bg);
+  color: var(--forge-text);
+  overflow-wrap: anywhere;
 }
 
 .tagComando {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 0 var(--forge-space-2);
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-pill);
   font-size: var(--forge-text-xs);
   line-height: var(--forge-leading-xs);
   color: var(--forge-text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }

@@ -1,28 +1,71 @@
 .tela {
+  --final-tom: var(--forge-success);
+  --final-fundo: var(--forge-success-weak);
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--forge-space-3);
-  padding: var(--forge-space-5);
-  border: 1px solid var(--forge-success);
+  align-items: stretch;
+  gap: var(--forge-space-5);
+  padding: var(--forge-space-6);
+  border: 1px solid var(--forge-border);
   border-radius: var(--forge-radius-lg);
   background: var(--forge-surface);
 }
 
+/* Abortada não é sucesso: o tom troca para aviso, a estrutura continua a mesma. */
 .tela[data-estado='abortada'] {
-  border-color: var(--forge-warning);
+  --final-tom: var(--forge-warning);
+  --final-fundo: var(--forge-warning-weak);
+}
+
+.cabecalho {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--forge-space-4);
+}
+
+.selo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--forge-control-lg);
+  height: var(--forge-control-lg);
+  border-radius: var(--forge-radius-pill);
+  background: var(--final-fundo);
+  color: var(--final-tom);
+}
+
+.cabecalhoTexto {
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-1);
+  min-width: 0;
 }
 
 .titulo {
   font-size: var(--forge-text-lg);
   line-height: var(--forge-leading-lg);
+  letter-spacing: var(--forge-tracking-tight);
 }
 
 .micro,
 .detalhe {
+  max-width: var(--forge-measure);
   font-size: var(--forge-text-sm);
   line-height: var(--forge-leading-sm);
   color: var(--forge-text-muted);
+}
+
+.detalhe {
+  font-variant-numeric: tabular-nums;
+}
+
+.projeto {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--forge-space-2);
+  padding-top: var(--forge-space-5);
+  border-top: 1px solid var(--forge-border);
 }
 
 .nome {
@@ -32,80 +75,128 @@
 }
 
 .resumo {
-  font-size: var(--forge-text-md);
-  line-height: var(--forge-leading-md);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+  color: var(--forge-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.saidas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-2);
+  padding-top: var(--forge-space-5);
+  border-top: 1px solid var(--forge-border);
 }
 
 .acoes {
   display: flex;
   align-items: center;
-  gap: var(--forge-space-3);
+  gap: var(--forge-space-2);
   flex-wrap: wrap;
+  margin-bottom: var(--forge-space-1);
 }
 
+/* Os dois links têm a cara dos botões do Forge: abrir no editor é a ação primária da tela. */
 .atalho,
 .link {
   display: inline-flex;
   align-items: center;
-  min-height: 32px;
-  padding: var(--forge-space-2) var(--forge-space-4);
+  min-height: var(--forge-control-md);
+  padding: 0 var(--forge-space-4);
+  border: 1px solid transparent;
   border-radius: var(--forge-radius-md);
   font-size: var(--forge-text-sm);
   line-height: var(--forge-leading-sm);
+  font-weight: 600;
   text-decoration: none;
-  transition: background var(--forge-motion-fast), border-color var(--forge-motion-fast);
+  white-space: nowrap;
+  transition: background-color var(--forge-motion-fast), border-color var(--forge-motion-fast);
 }
 
 .atalho {
   background: var(--forge-accent);
-  color: var(--forge-bg);
-  font-weight: 600;
+  color: var(--forge-on-accent);
 }
 
 .atalho:hover {
-  background: var(--forge-warning);
+  background: var(--forge-accent-hover);
 }
 
 .link {
-  border: 1px solid var(--forge-border);
+  border-color: var(--forge-border-strong);
+  background: transparent;
   color: var(--forge-text);
 }
 
 .link:hover {
-  border-color: var(--forge-accent);
+  background: var(--forge-surface-2);
+}
+
+.atalho:active,
+.link:active {
+  transform: translateY(1px);
 }
 
 .atalho:focus-visible,
-.link:focus-visible {
+.link:focus-visible,
+.url:focus-visible {
   outline: none;
   box-shadow: var(--forge-focus-ring);
 }
 
-/* Endereço do projeto rodando. Só aparece quando um comando de longa duração anunciou URL (B-01). */
+/* Endereço do projeto rodando. Só aparece quando um comando de longa duração anunciou URL (B-01).
+   Separado por divisória, não por cartão: já estamos dentro de um painel. */
 .endereco {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--forge-space-2);
-  width: 100%;
-  padding: var(--forge-space-4);
-  border: 1px solid var(--forge-border);
-  border-radius: var(--forge-radius-md);
-  background: var(--forge-surface-2);
+  padding-top: var(--forge-space-5);
+  border-top: 1px solid var(--forge-border);
 }
 
 .subtitulo {
-  font-size: var(--forge-text-xs);
-  line-height: var(--forge-leading-xs);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--forge-text-muted);
+  color: var(--forge-text);
+}
+
+.url {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--forge-space-2);
+  min-height: var(--forge-control-md);
+  font-family: var(--forge-font-mono);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+  color: var(--forge-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  border-radius: var(--forge-radius-sm);
+  overflow-wrap: anywhere;
+}
+
+.url:hover {
+  color: var(--forge-accent-hover);
 }
 
 /* Falha ao abrir a pasta. Não derruba a tela: o caminho continua copiável logo acima. */
 .erro {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--forge-space-2);
+  padding: var(--forge-space-3) var(--forge-space-4);
+  border: 1px solid var(--forge-danger);
+  border-radius: var(--forge-radius-md);
+  background: var(--forge-danger-weak);
+  color: var(--forge-text);
   font-size: var(--forge-text-sm);
   line-height: var(--forge-leading-sm);
+}
+
+.erroIcone {
+  margin-top: 2px;
   color: var(--forge-danger);
 }

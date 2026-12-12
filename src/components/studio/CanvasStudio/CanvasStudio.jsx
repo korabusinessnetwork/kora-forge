@@ -36,7 +36,7 @@ export default function CanvasStudio({
       <div className={estilos.barra}>
         <h2 id="titulo-canvas" className={estilos.titulo}>{m.titulo}</h2>
         <div className={estilos.controles}>
-          <Campo id="canvas-vista" rotulo={m.vista} microtexto={m.vistaMicro}>
+          <Campo id="canvas-vista" rotulo={m.vista} microtexto={m.vistaMicro} className={estilos.controle}>
             <Selecao
               id="canvas-vista"
               valor={vista}
@@ -48,7 +48,7 @@ export default function CanvasStudio({
             />
           </Campo>
           {vista === 'pagina' ? (
-            <Campo id="canvas-zoom" rotulo={m.zoom} microtexto={m.zoomMicro} padrao={`${ZOOM_PADRAO}%`}>
+            <Campo id="canvas-zoom" rotulo={m.zoom} microtexto={m.zoomMicro} padrao={`${ZOOM_PADRAO}%`} className={estilos.controle}>
               <Selecao
                 id="canvas-zoom"
                 valor={zoom}
@@ -69,7 +69,7 @@ export default function CanvasStudio({
   function desenho() {
     if (!pagina) {
       return (
-        <div className={estilos.estado} role="status">
+        <div className={`${estilos.estado} ${estilos.estadoVazio}`} role="status">
           <p className={estilos.estadoTitulo}>{m.semPagina.titulo}</p>
           <p className={estilos.estadoTexto}>{m.semPagina.texto}</p>
         </div>
@@ -84,7 +84,7 @@ export default function CanvasStudio({
           ))}
         </PalcoProjeto>
         {pagina.regioes.length === 0 ? (
-          <div className={estilos.estado} role="status">
+          <div className={`${estilos.estado} ${estilos.estadoVazio}`} role="status">
             <p className={estilos.estadoTitulo}>{m.paginaVazia.titulo}</p>
             <p className={estilos.estadoTexto}>{m.paginaVazia.texto}</p>
           </div>

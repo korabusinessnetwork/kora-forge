@@ -20,7 +20,7 @@ export default function Fundacao({ valor, onChange, etapas, concluidas, assumida
     <>
       <section className={estilos.bloco}>
         <h2 className={estilos.titulo}>{m.gerado}</h2>
-        <ul className={estilos.lista}>
+        <ul className={estilos.arquivos}>
           {ARQUIVOS_DA_FUNDACAO.map((arquivo) => <li key={arquivo}><code className={estilos.mono}>{arquivo}</code></li>)}
         </ul>
       </section>

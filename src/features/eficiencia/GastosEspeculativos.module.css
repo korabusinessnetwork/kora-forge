@@ -1,17 +1,21 @@
+/* A aba inteira é uma seção sem caixa própria: a faixa de métricas e a tabela são as superfícies,
+   assim nada fica com cartão dentro de cartão. */
 .painel {
   display: flex;
   flex-direction: column;
-  gap: var(--forge-space-4);
-  padding: var(--forge-space-5);
-  background: var(--forge-surface);
-  border: 1px solid var(--forge-border);
-  border-radius: var(--forge-radius-lg);
+  gap: var(--forge-space-5);
 }
 
 .cabecalho {
   display: flex;
   flex-direction: column;
-  gap: var(--forge-space-2);
+  gap: var(--forge-space-1);
+}
+
+.cabecalho p {
+  max-width: var(--forge-measure);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
 }
 
 .cabecalho p,
@@ -22,27 +26,12 @@
 
 .indicadores {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: var(--forge-space-3);
-}
-
-.indicador {
-  display: flex;
-  flex-direction: column;
-  gap: var(--forge-space-2);
-  padding: var(--forge-space-4);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
   border: 1px solid var(--forge-border);
-  border-radius: var(--forge-radius-md);
-}
-
-.indicador span {
-  color: var(--forge-text-muted);
-  font-size: var(--forge-text-sm);
-}
-
-.indicador strong {
-  font-size: var(--forge-text-xl);
-  font-variant-numeric: tabular-nums;
+  border-radius: var(--forge-radius-lg);
+  background: var(--forge-border);
 }
 
 .cenarios,
@@ -52,34 +41,65 @@
   gap: var(--forge-space-3);
 }
 
+.cenarios h3 {
+  font-size: var(--forge-text-md);
+  line-height: var(--forge-leading-md);
+}
+
 .vazio {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--forge-space-2);
+  margin: 0;
   padding: var(--forge-space-4);
-  border: 1px dashed var(--forge-border);
+  border: 1px dashed var(--forge-border-strong);
   border-radius: var(--forge-radius-md);
   color: var(--forge-text-muted);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+}
+
+.iconeVazio {
+  flex: none;
+  margin-top: calc(var(--forge-space-1) / 2);
+  color: var(--forge-info);
 }
 
 .rolagem {
   overflow-x: auto;
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-lg);
+  background: var(--forge-surface);
 }
 
 .tabela {
   width: 100%;
   border-collapse: collapse;
   font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
 }
 
 .tabela th,
 .tabela td {
-  padding: var(--forge-space-3);
+  padding: var(--forge-space-2) var(--forge-space-4);
   border-bottom: 1px solid var(--forge-border);
   text-align: left;
 }
 
+.tabela tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.tabela tbody tr:hover {
+  background: var(--forge-surface-2);
+}
+
+/* Cabeçalho de coluna em texto pequeno, sem caixa alta. */
 .tabela thead th {
   color: var(--forge-text-muted);
   font-size: var(--forge-text-xs);
-  text-transform: uppercase;
+  line-height: var(--forge-leading-xs);
+  font-weight: 500;
 }
 
 .numero {
@@ -88,38 +108,44 @@
   white-space: nowrap;
 }
 
-.selo {
-  margin-left: var(--forge-space-2);
-  padding: 2px var(--forge-space-2);
-  border-radius: var(--forge-radius-sm);
-  background: var(--forge-accent-weak);
-  color: var(--forge-accent);
-  font-size: var(--forge-text-xs);
-  font-weight: 600;
-  white-space: nowrap;
+.modelo {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--forge-space-2);
 }
 
 .avisos {
+  max-width: var(--forge-measure);
   font-size: var(--forge-text-sm);
-}
-
-.avisos a {
-  color: var(--forge-accent);
+  line-height: var(--forge-leading-sm);
 }
 
 .erro {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--forge-space-3);
-  padding: var(--forge-space-4);
+  padding: var(--forge-space-3) var(--forge-space-4);
   border: 1px solid var(--forge-danger);
   border-radius: var(--forge-radius-md);
-  background: var(--forge-surface);
+  background: var(--forge-danger-weak);
+  color: var(--forge-text);
+  font-size: var(--forge-text-sm);
 }
 
-@media (max-width: 520px) {
-  .painel {
-    padding: var(--forge-space-4);
+.erro p {
+  flex: 1;
+  min-width: 0;
+}
+
+.iconeErro {
+  flex: none;
+  color: var(--forge-danger);
+}
+
+@media (max-width: 720px) {
+  .indicadores {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

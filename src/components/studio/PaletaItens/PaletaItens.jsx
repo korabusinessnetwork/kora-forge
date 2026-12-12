@@ -1,4 +1,5 @@
 import Botao from '../../shared/Botao/Botao.jsx';
+import Icone from '../../shared/Icone/Icone.jsx';
 import { mensagens } from '../../../mensagens.js';
 import estilos from './PaletaItens.module.css';
 
@@ -28,12 +29,13 @@ export default function PaletaItens({ itens, nomeDaSelecao, temPagina, onAdicion
           {itens.map((item) => (
             <li key={item.id}>
               <Botao
-                variante="secundario"
+                variante="fantasma"
                 className={estilos.item}
                 onClick={() => onAdicionar(item)}
                 desabilitado={somenteLeitura}
                 aria-label={m.adicionarRotulo(item.nome)}
               >
+                <Icone nome="mais" tamanho={16} className={estilos.icone} />
                 <span className={estilos.nome}>{item.nome}</span>
                 <span className={estilos.itemMicro}>{item.microtexto}</span>
               </Botao>

@@ -2,82 +2,139 @@
   display: flex;
   flex-direction: column;
   gap: var(--forge-space-5);
+  max-width: var(--forge-content-narrow);
 }
 
-.estado {
+/* Carregando ocupa o lugar do painel, para o atalho do motor não pular quando o form chega. */
+.carregando {
+  display: flex;
+  align-items: center;
+  min-height: 240px;
+  padding: var(--forge-space-5);
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-lg);
+  background: var(--forge-surface);
   color: var(--forge-text-muted);
 }
 
+.painelTitulo {
+  font-size: var(--forge-text-md);
+  line-height: var(--forge-leading-md);
+}
+
+.formulario,
 .motor {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--forge-space-2);
-  max-width: 560px;
-  padding: var(--forge-space-4);
-  background: var(--forge-surface);
-  border: 1px solid var(--forge-border);
-  border-radius: var(--forge-radius-lg);
-}
-
-.motorTitulo {
-  margin: 0;
-  font-size: var(--forge-text-md);
-}
-
-.motorTexto {
-  margin: 0;
-  color: var(--forge-text-muted);
-  font-size: var(--forge-text-sm);
-}
-
-.motorLink {
-  color: var(--forge-accent);
-  font-size: var(--forge-text-sm);
-}
-
-.motorLink:focus-visible {
-  outline: none;
-  box-shadow: var(--forge-focus-ring);
-  border-radius: var(--forge-radius-sm);
-}
-
-.erroPainel {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--forge-space-3);
-  padding: var(--forge-space-4);
-  border: 1px solid var(--forge-danger);
-  border-radius: var(--forge-radius-md);
-  background: var(--forge-surface);
-}
-
-.formulario {
-  display: flex;
-  flex-direction: column;
   gap: var(--forge-space-5);
-  max-width: 560px;
   padding: var(--forge-space-5);
   background: var(--forge-surface);
   border: 1px solid var(--forge-border);
   border-radius: var(--forge-radius-lg);
 }
 
+.motor {
+  align-items: flex-start;
+  gap: var(--forge-space-3);
+}
+
+.motorTexto {
+  max-width: var(--forge-measure);
+  color: var(--forge-text-muted);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+}
+
+/* Atalho com cara de Botao secundário: navega para outra página, então é link. */
+.motorLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--forge-space-2);
+  min-height: var(--forge-control-md);
+  padding: 0 var(--forge-space-4);
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-md);
+  background: var(--forge-surface-2);
+  color: var(--forge-text);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color var(--forge-motion-fast), border-color var(--forge-motion-fast);
+}
+
+.motorLink:hover {
+  border-color: var(--forge-border-strong);
+  background: var(--forge-surface-3);
+  color: var(--forge-text);
+}
+
+.motorLink:active {
+  transform: translateY(1px);
+}
+
+.erroPainel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--forge-space-3);
+  padding: var(--forge-space-4);
+  border: 1px solid var(--forge-danger);
+  border-radius: var(--forge-radius-md);
+  background: var(--forge-danger-weak);
+  color: var(--forge-text);
+}
+
 .acoes {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--forge-space-4);
+  padding-top: var(--forge-space-4);
+  border-top: 1px solid var(--forge-border);
 }
 
 .sucesso {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--forge-space-2);
+  color: var(--forge-text);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+  animation: surgir var(--forge-motion-enter);
+}
+
+.sucessoIcone {
   color: var(--forge-success);
+}
+
+@keyframes surgir {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.erro {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--forge-space-3);
+  padding: var(--forge-space-3) var(--forge-space-4);
+  border: 1px solid var(--forge-danger);
+  border-radius: var(--forge-radius-md);
+  background: var(--forge-danger-weak);
+  color: var(--forge-text);
   font-size: var(--forge-text-sm);
   line-height: var(--forge-leading-sm);
 }
 
-.erro {
+.erroIcone {
+  flex-shrink: 0;
+  margin-top: 2px;
   color: var(--forge-danger);
-  font-size: var(--forge-text-sm);
-  line-height: var(--forge-leading-sm);
 }

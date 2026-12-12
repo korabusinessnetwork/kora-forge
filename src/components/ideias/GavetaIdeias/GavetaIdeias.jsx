@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { listarIdeias, registrarIdeia, descartarIdeia } from '../../../services/ideias.js';
 import Botao from '../../shared/Botao/Botao.jsx';
 import Campo from '../../shared/Campo/Campo.jsx';
+import Icone from '../../shared/Icone/Icone.jsx';
 import CartaoIdeia from '../CartaoIdeia/CartaoIdeia.jsx';
 import { mensagens } from '../../../mensagens.js';
 import estilos from './GavetaIdeias.module.css';
 
 const m = mensagens.ideias;
+
+const FOCAVEIS = 'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 // Organism. Captura de ideia sem sair do fluxo (RN-10, fluxo F-07). Não muda de rota, não abre
 // projeto e não pergunta nada além do título. Fechar devolve o foco a quem abriu, que é o que
@@ -19,6 +22,7 @@ export default function GavetaIdeias({ aberta, onFechar, origem }) {
   const [confirmado, setConfirmado] = useState(false);
 
   const campoTitulo = useRef(null);
+  const painel = useRef(null);
   const focoAnterior = useRef(null);
 
   const ideias = useQuery({ queryKey: ['ideias'], queryFn: listarIdeias, enabled: aberta });
@@ -43,6 +47,14 @@ export default function GavetaIdeias({ aberta, onFechar, origem }) {
     onSuccess: () => clienteQuery.invalidateQueries({ queryKey: ['ideias'] }),
   });
 
+  // Prevenção de erro: com texto digitado, fechar pergunta antes. Clique fora não fecha nunca
+  // nesse caso, porque clique acidental não pode custar a ideia.
+  const temTexto = titulo.trim() !== '' || proximoPasso.trim() !== '';
+  const pedirParaFechar = useCallback(() => {
+    if (temTexto && !globalThis.confirm?.(m.fecharComTexto)) return;
+    onFechar();
+  }, [temTexto, onFechar]);
+
   // Guarda quem tinha o foco antes de abrir e devolve ao fechar.
   useEffect(() => {
     if (!aberta) return undefined;
@@ -54,11 +66,29 @@ export default function GavetaIdeias({ aberta, onFechar, origem }) {
   useEffect(() => {
     if (!aberta) return undefined;
     const aoTeclar = (evento) => {
-      if (evento.key === 'Escape') onFechar();
+      if (evento.key === 'Escape') {
+        pedirParaFechar();
+        return;
+      }
+      // Modal de verdade: Tab e Shift+Tab giram dentro da gaveta, nunca escapam para a tela de trás.
+      if (evento.key !== 'Tab' || !painel.current) return;
+      const focaveis = [...painel.current.querySelectorAll(FOCAVEIS)];
+      if (focaveis.length === 0) return;
+      const primeiro = focaveis[0];
+      const ultimo = focaveis[focaveis.length - 1];
+      const ativo = globalThis.document?.activeElement;
+      const dentro = painel.current.contains(ativo);
+      if (evento.shiftKey && (ativo === primeiro || !dentro)) {
+        evento.preventDefault();
+        ultimo.focus();
+      } else if (!evento.shiftKey && (ativo === ultimo || !dentro)) {
+        evento.preventDefault();
+        primeiro.focus();
+      }
     };
     globalThis.addEventListener?.('keydown', aoTeclar);
     return () => globalThis.removeEventListener?.('keydown', aoTeclar);
-  }, [aberta, onFechar]);
+  }, [aberta, pedirParaFechar]);
 
   if (!aberta) return null;
 
@@ -71,8 +101,9 @@ export default function GavetaIdeias({ aberta, onFechar, origem }) {
   };
 
   return (
-    <div className={estilos.fundo} onMouseDown={onFechar}>
+    <div className={estilos.fundo} onMouseDown={temTexto ? undefined : onFechar}>
       <section
+        ref={painel}
         className={estilos.gaveta}
         role="dialog"
         aria-modal="true"
@@ -80,8 +111,13 @@ export default function GavetaIdeias({ aberta, onFechar, origem }) {
         onMouseDown={(evento) => evento.stopPropagation()}
       >
         <header className={estilos.cabecalho}>
-          <h2 id="titulo-gaveta-ideias" className={estilos.titulo}>{m.titulo}</h2>
-          <Botao variante="fantasma" onClick={onFechar}>{m.fechar}</Botao>
+          <h2 id="titulo-gaveta-ideias" className={estilos.titulo}>
+            <Icone nome="ideia" tamanho={18} className={estilos.iconeTitulo} />
+            {m.titulo}
+          </h2>
+          <Botao variante="fantasma" onClick={pedirParaFechar} aria-label={m.fechar} className={estilos.fechar}>
+            <Icone nome="fechar" tamanho={16} />
+          </Botao>
         </header>
         <p className={estilos.micro}>{m.micro}</p>
 
@@ -110,7 +146,12 @@ export default function GavetaIdeias({ aberta, onFechar, origem }) {
 
           <div className={estilos.acoes}>
             <Botao tipo="submit" variante="primario" carregando={registrar.isPending} desabilitado={semTitulo}>{m.guardar}</Botao>
-            {confirmado ? <span role="status" className={estilos.confirmado}>{m.guardada}</span> : null}
+            {confirmado ? (
+              <span role="status" className={estilos.confirmado}>
+                <Icone nome="ok" tamanho={14} />
+                {m.guardada}
+              </span>
+            ) : null}
           </div>
 
           {registrar.isError ? (
@@ -118,12 +159,18 @@ export default function GavetaIdeias({ aberta, onFechar, origem }) {
           ) : null}
         </form>
 
-        <h3 className={estilos.subtitulo}>{m.listaTitulo}</h3>
+        <hr />
+
+        <h3 className={estilos.subtitulo}>
+          {m.listaTitulo}
+          {ideias.data?.length > 0 ? <span className={estilos.contagem}>{ideias.data.length}</span> : null}
+        </h3>
         {ideias.isPending ? <p className={estilos.micro}>{mensagens.estados.carregando}</p> : null}
         {ideias.isError ? (
           <p role="alert" className={estilos.erro}>{ideias.error?.message ?? mensagens.estados.erroGenerico}</p>
         ) : null}
-        {ideias.data?.length === 0 ? <p className={estilos.micro}>{m.vazio}</p> : null}
+        {descartar.isError ? <p role="alert" className={estilos.erro}>{m.descartarFalhou}</p> : null}
+        {ideias.data?.length === 0 ? <p className={estilos.vazio}>{m.vazio}</p> : null}
         {ideias.data?.length > 0 ? (
           <ul className={estilos.lista}>
             {ideias.data.map((ideia) => (

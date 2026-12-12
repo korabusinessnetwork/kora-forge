@@ -6,6 +6,26 @@ export const mensagens = {
     navegacao: 'Navegação principal',
     semProjetoAtivo: 'Nenhum projeto ativo',
     versaoDesconhecida: '…',
+    projetoAtivo: 'Projeto ativo',
+    trilha: 'Onde você está',
+    pularParaConteudo: 'Pular para o conteúdo',
+    apiOnline: 'API local no ar',
+    apiOffline: 'API local fora do ar',
+    // Título da aba do browser: "Tela · KORA FORGE". Com várias abas abertas, cada uma diz a sua.
+    tituloDaAba: (tela) => (tela ? `${tela} · KORA FORGE` : 'KORA FORGE'),
+    telas: {
+      novo: 'Novo projeto',
+      projeto: 'Projeto',
+      wizard: 'Wizard',
+      studio: 'Studio',
+      naoEncontrada: 'Página não encontrada',
+    },
+  },
+  naoEncontrada: {
+    titulo: 'Esta página não existe',
+    texto: 'O endereço pode ter mudado ou ter sido digitado errado. Nada foi perdido: seus projetos continuam onde estavam.',
+    endereco: 'Endereço pedido',
+    voltar: 'Ir para Projetos',
   },
   menu: {
     projetos: 'Projetos',
@@ -31,6 +51,8 @@ export const mensagens = {
     listaTitulo: 'Guardadas',
     vazio: 'Nada guardado ainda.',
     descartar: 'Descartar',
+    descartarFalhou: 'Não deu para descartar a ideia. Tente de novo.',
+    fecharComTexto: 'Fechar e perder o texto que você digitou?',
     descartarIdeia: (titulo) => `Descartar a ideia "${titulo}"`,
     origemDe: (origem) => `de ${origem}`,
   },
@@ -281,6 +303,7 @@ export const mensagens = {
     materializar: 'Materializar',
   },
   config: {
+    preferencias: 'Preferências',
     titulo: 'Configurações',
     salvar: 'Salvar',
     salvo: 'Configurações salvas.',
@@ -348,6 +371,9 @@ export const mensagens = {
     raciocinio: 'Raciocínio',
     copiar: 'Copiar',
     copiado: 'Copiado',
+    copiaFalhou: 'Não deu para copiar',
+    respostaPronta: 'Resposta pronta.',
+    linguaPadrao: 'código',
     motorDesligado: 'O motor de IA está desligado. Ligue-o na página IA.',
     irParaIa: 'Abrir a página IA',
     limiteImagens: 'Máximo de 6 imagens por mensagem.',
@@ -533,6 +559,7 @@ export const mensagens = {
     vazio: {
       titulo: 'Nenhuma chamada registrada neste período',
       texto: 'O copiloto nasce desligado, então não há gasto. O ranking aparece quando houver chamadas. A recomendação por etapa e o simulador abaixo já funcionam sem dado.',
+      acao: 'Ligar o copiloto em Configurações',
     },
     ranking: {
       titulo: 'Ranking por eficiência',
@@ -767,6 +794,7 @@ export const mensagens = {
       texto: 'Dá para ver os tokens, mas não para salvar. Restaure o projeto na página dele para voltar a editar.',
     },
     tokens: {
+      titulo: 'Tokens',
       padraoKora: 'Usar o padrão Kora',
       padraoKoraMicro: 'Volta todos os tokens ao padrão do Forge. O que estiver salvo só muda quando você salvar de novo.',
       restaurarGrupo: 'Usar o padrão',

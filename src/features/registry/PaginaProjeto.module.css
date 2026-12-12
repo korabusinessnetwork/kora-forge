@@ -4,12 +4,9 @@
   gap: var(--forge-space-5);
 }
 
-.voltar {
-  font-size: var(--forge-text-sm);
-}
-
 .cabecalho {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--forge-space-4);
@@ -17,15 +14,21 @@
 
 .titulo {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--forge-space-3);
+  min-width: 0;
+}
+
+.titulo h1 {
+  overflow-wrap: anywhere;
 }
 
 .formNome {
   display: flex;
   flex-direction: column;
   gap: var(--forge-space-3);
-  min-width: 320px;
+  width: min(100%, 420px);
 }
 
 .acoes {
@@ -38,95 +41,338 @@
   color: var(--forge-text-muted);
 }
 
+/* Erro de página inteira (projeto não carregou): caixa com ícone e a saída logo abaixo. */
 .erro {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--forge-space-3);
   padding: var(--forge-space-4);
   border: 1px solid var(--forge-danger);
   border-radius: var(--forge-radius-md);
-  background: var(--forge-surface);
+  background: var(--forge-danger-weak);
+  color: var(--forge-text);
 }
 
-.erroTexto {
-  color: var(--forge-danger);
+.erroFaixa {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--forge-space-3);
+  padding: var(--forge-space-3) var(--forge-space-4);
+  border: 1px solid var(--forge-danger);
+  border-radius: var(--forge-radius-md);
+  background: var(--forge-danger-weak);
+  color: var(--forge-text);
   font-size: var(--forge-text-sm);
   line-height: var(--forge-leading-sm);
+}
+
+.erroIcone {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--forge-danger);
+}
+
+/* Erro em linha (IA de código não abriu): texto legível, o vermelho fica no ícone. */
+.erroTexto {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--forge-space-1);
+  color: var(--forge-text);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+}
+
+.sucessoTexto {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--forge-space-1);
+  color: var(--forge-text);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+}
+
+.sucessoIcone {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--forge-success);
 }
 
 .aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--forge-space-3);
   padding: var(--forge-space-3) var(--forge-space-4);
   border: 1px solid var(--forge-warning);
   border-radius: var(--forge-radius-md);
-  background: var(--forge-surface);
+  background: var(--forge-warning-weak);
+  color: var(--forge-text);
   font-size: var(--forge-text-sm);
   line-height: var(--forge-leading-sm);
 }
 
-.dados {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: var(--forge-space-4);
-  padding: var(--forge-space-4);
+.avisoIcone {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--forge-warning);
+}
+
+/* Painel único: o que o projeto é (lista de definição) e, separado por divisória, o próximo
+   passo. Um painel só, sem cartão dentro de cartão. */
+.painel {
+  display: flex;
+  flex-direction: column;
   background: var(--forge-surface);
   border: 1px solid var(--forge-border);
   border-radius: var(--forge-radius-lg);
 }
 
+.dados {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--forge-space-4) var(--forge-space-5);
+  padding: var(--forge-space-4) var(--forge-space-5);
+}
+
+.dado {
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-1);
+  min-width: 0;
+}
+
+/* Rótulo em tom baixo e tamanho pequeno, sem caixa alta: lê-se como legenda do valor. */
 .dados dt {
   font-size: var(--forge-text-xs);
   line-height: var(--forge-leading-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--forge-text-muted);
 }
 
 .dados dd {
-  margin-top: var(--forge-space-1);
+  min-width: 0;
+  color: var(--forge-text);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+  overflow-wrap: anywhere;
+}
+
+.vazioTexto {
+  color: var(--forge-text-subtle);
 }
 
 .mono {
   font-family: var(--forge-font-mono);
+  font-size: var(--forge-text-xs);
+  color: var(--forge-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sutil {
+  color: var(--forge-text-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+.proximo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--forge-space-3) var(--forge-space-4);
+  padding: var(--forge-space-4) var(--forge-space-5);
+  border-top: 1px solid var(--forge-border);
+}
+
+.progressoTexto {
+  color: var(--forge-text-muted);
   font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Bloqueios viram estado com ícone: pílula tingida, não texto vermelho solto. */
+.estadoRegras {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--forge-space-1);
+  min-height: 24px;
+  padding: 0 var(--forge-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--forge-radius-pill);
+  font-size: var(--forge-text-xs);
+  line-height: var(--forge-leading-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.comBloqueio {
+  border-color: var(--forge-danger);
+  background: var(--forge-danger-weak);
+  color: var(--forge-text);
+}
+
+.comBloqueio svg {
+  color: var(--forge-danger);
+}
+
+.semBloqueio {
+  color: var(--forge-text-muted);
+}
+
+.semBloqueio svg {
+  color: var(--forge-success);
+}
+
+/* A única ação primária da tela: entrar no wizard. */
+.acaoPrimaria {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--forge-space-2);
+  min-height: var(--forge-control-md);
+  padding: 0 var(--forge-space-4);
+  border-radius: var(--forge-radius-md);
+  background: var(--forge-accent);
+  box-shadow: var(--forge-shadow-1);
+  color: var(--forge-on-accent);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background-color var(--forge-motion-fast), transform var(--forge-motion-fast);
+}
+
+.acaoPrimaria:hover {
+  background: var(--forge-accent-hover);
+  color: var(--forge-on-accent);
+}
+
+.acaoPrimaria:active {
+  transform: translateY(1px);
+}
+
+/* Ferramentas (Studio, IA de código): linhas com ação secundária e o que ela faz ao lado. */
+.ferramentas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-3);
+}
+
+.ferramenta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--forge-space-2) var(--forge-space-4);
+}
+
+.acaoSecundaria {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--forge-control-md);
+  padding: 0 var(--forge-space-4);
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-md);
+  background: var(--forge-surface-2);
+  color: var(--forge-text);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background-color var(--forge-motion-fast), border-color var(--forge-motion-fast);
+}
+
+.acaoSecundaria:hover {
+  border-color: var(--forge-border-strong);
+  background: var(--forge-surface-3);
+  color: var(--forge-text);
+}
+
+.acaoSecundaria:active {
+  transform: translateY(1px);
+}
+
+.linkDiscreto {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--forge-control-md);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+}
+
+.micro {
+  max-width: var(--forge-measure);
+  color: var(--forge-text-muted);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
 }
 
 .versoes {
   display: flex;
   flex-direction: column;
   gap: var(--forge-space-3);
+  margin-top: var(--forge-space-3);
 }
 
-.listaVersoes {
+/* Linha do tempo: marco à esquerda ligado por um fio; a versão ativa ganha o marco aceso. */
+.linhaDoTempo {
   display: flex;
   flex-direction: column;
-  gap: var(--forge-space-2);
   margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.versao,
+.versaoAtiva {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--forge-space-3);
+  min-height: var(--forge-control-md);
   padding-left: var(--forge-space-5);
-}
-
-.listaVersoes li {
-  display: flex;
-  align-items: center;
-  gap: var(--forge-space-2);
-}
-
-.progresso {
-  display: flex;
-  align-items: center;
-  gap: var(--forge-space-4);
-}
-
-.acaoPrimaria {
-  display: inline-flex;
-  align-items: center;
-  min-height: 32px;
-  padding: 0 var(--forge-space-4);
-  border-radius: var(--forge-radius-md);
-  background: var(--forge-accent);
-  color: var(--forge-bg);
   font-size: var(--forge-text-sm);
-  font-weight: 600;
-  text-decoration: none;
+  line-height: var(--forge-leading-sm);
+}
+
+.versao::before,
+.versaoAtiva::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 1px;
+  background: var(--forge-border);
+}
+
+.linhaDoTempo > li:first-child::before {
+  top: 50%;
+}
+
+.linhaDoTempo > li:last-child::before {
+  bottom: 50%;
+}
+
+.linhaDoTempo > li:only-child::before {
+  display: none;
+}
+
+.marco {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--forge-border-strong);
+  border-radius: 50%;
+  background: var(--forge-bg);
+  transform: translateY(-50%);
+}
+
+.versaoAtiva .marco {
+  border-color: var(--forge-success);
+  background: var(--forge-success);
+}
+
+.versaoAtiva .mono {
+  color: var(--forge-text);
 }

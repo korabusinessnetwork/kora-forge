@@ -45,7 +45,7 @@ export default function EditorEntidades({ entidades = [], onChange }) {
             itens={entidade.campos}
             onChange={(campos) => alterar(indice, { campos })}
           />
-          <div>
+          <div className={estilos.rodapeEntidade}>
             <Botao variante="fantasma" onClick={() => remover(indice)}>{m.remover}</Botao>
           </div>
         </fieldset>

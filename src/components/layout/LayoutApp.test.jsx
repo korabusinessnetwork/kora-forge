@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { Routes, Route } from 'react-router-dom';
 import { renderizarComProvedores } from '../../testes/renderizar.jsx';
 import LayoutApp from './LayoutApp.jsx';
@@ -11,7 +11,9 @@ vi.mock('../../services/ideias.js', () => ({
   registrarIdeia: vi.fn(),
   descartarIdeia: vi.fn(),
 }));
+vi.mock('../../services/projetos.js', () => ({ obterProjeto: vi.fn() }));
 import { obterHealth } from '../../services/health.js';
+import { obterProjeto } from '../../services/projetos.js';
 import { listarIdeias, registrarIdeia } from '../../services/ideias.js';
 
 const m = mensagens.ideias;
@@ -38,6 +40,7 @@ const renderizar = (rota = '/config') => renderizarComProvedores(
     <Route element={<LayoutApp />}>
       <Route path="/" element={<TelaQualquer />} />
       <Route path="/config" element={<TelaQualquer />} />
+      <Route path="/projetos/:id/*" element={<TelaQualquer />} />
     </Route>
   </Routes>,
   { rota },
@@ -112,5 +115,28 @@ describe('gaveta de ideias no layout', () => {
   it('a barra lateral mostra o atalho, para ele ser descobrível', () => {
     renderizar();
     expect(screen.getByText(m.atalho)).toBeInTheDocument();
+  });
+});
+
+describe('topo e aba', () => {
+  it('sem projeto na rota, o topo diz que não há projeto ativo e a aba diz a tela', async () => {
+    renderizar('/config');
+    expect(screen.getByText(mensagens.app.semProjetoAtivo)).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toBe(mensagens.app.tituloDaAba(mensagens.menu.config)));
+  });
+
+  it('dentro de um projeto, o topo mostra o nome dele e a trilha até a subtela', async () => {
+    obterProjeto.mockResolvedValue({ projeto: { id: 'p1', nome: 'site teste' }, blueprint: null });
+    renderizar('/projetos/p1/studio');
+    const trilha = screen.getByRole('navigation', { name: mensagens.app.trilha });
+    expect(await within(trilha).findByRole('link', { name: /site teste/ })).toHaveAttribute('href', '/projetos/p1');
+    expect(within(trilha).getByText(mensagens.app.telas.studio)).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByText(mensagens.app.semProjetoAtivo)).not.toBeInTheDocument();
+    await waitFor(() => expect(document.title).toBe(mensagens.app.tituloDaAba(`${mensagens.app.telas.studio} · site teste`)));
+  });
+
+  it('mostra se a API local está no ar', async () => {
+    renderizar();
+    expect(await screen.findByText(mensagens.app.apiOnline)).toBeInTheDocument();
   });
 });

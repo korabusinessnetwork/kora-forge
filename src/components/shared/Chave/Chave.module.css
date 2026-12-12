@@ -6,10 +6,11 @@
 }
 
 .valor {
-  padding: var(--forge-space-1) var(--forge-space-2);
-  background: var(--forge-surface-2);
+  padding: var(--forge-space-1) var(--forge-space-3);
+  background: var(--forge-bg);
   border: 1px solid var(--forge-border);
-  border-radius: var(--forge-radius-sm);
+  border-radius: var(--forge-radius-md);
+  color: var(--forge-text);
   font-family: var(--forge-font-mono);
   font-size: var(--forge-text-sm);
   line-height: var(--forge-leading-sm);

@@ -13,7 +13,7 @@ export default function ProvedoresGratis() {
   const provedores = relatorio.data?.porProvedor ?? [];
   if (!provedores.length) return null;
   return (
-    <section aria-labelledby="titulo-gratis" className={estilos.cabecalho}>
+    <section aria-labelledby="titulo-gratis" className={estilos.secao}>
       <h2 id="titulo-gratis">{m.titulo}</h2>
       <p className={estilos.subtitulo}>{m.texto}</p>
       <TabelaProvedores porProvedor={provedores} />

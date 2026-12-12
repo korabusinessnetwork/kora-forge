@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import Botao from '../../shared/Botao/Botao.jsx';
 import Campo from '../../shared/Campo/Campo.jsx';
+import Selo from '../../shared/Selo/Selo.jsx';
+import Icone from '../../shared/Icone/Icone.jsx';
 import { mensagens } from '../../../mensagens.js';
 import estilos from './PainelLog.module.css';
 
 const m = mensagens.log;
+const SELO_POR_ESTADO = { sucesso: 'materializado', falha: 'invalida', timeout: 'invalida', cancelado: 'arquivado', pulado: 'arquivado', rodando: 'pronto', pendente: 'rascunho' };
+const ICONE_POR_ESTADO = { sucesso: 'ok', falha: 'alerta', timeout: 'alerta', cancelado: 'parar', pulado: 'seta', rodando: 'play' };
 
 // Teto do que é renderizado. Um `npm install` escreve milhares de linhas, e prender tudo no DOM
 // deixa a tela travada justamente enquanto ela mais precisa responder. O corte é dito em letras,
@@ -76,14 +80,25 @@ export default function PainelLog({
   return (
     <section className={estilos.painel} aria-labelledby="titulo-log">
       <header className={estilos.cabecalho}>
-        <h3 id="titulo-log" className={estilos.titulo}>{m.titulo}</h3>
+        <div className={estilos.linhaTitulo}>
+          <h3 id="titulo-log" className={estilos.titulo}>{m.titulo}</h3>
+          {/* Estado do comando em foco por selo + ícone: rodando, ok, falhou, sem ler o log. */}
+          {comando ? (
+            <span className={[estilos.estadoComando, estilos[comando.estado]].filter(Boolean).join(' ')}>
+              {ICONE_POR_ESTADO[comando.estado] ? <Icone nome={ICONE_POR_ESTADO[comando.estado]} tamanho={14} /> : null}
+              <Selo estado={SELO_POR_ESTADO[comando.estado] ?? 'rascunho'}>{mensagens.materializacao.comandoEstado[comando.estado] ?? comando.estado}</Selo>
+            </span>
+          ) : null}
+          <p className={estilos.contagem}>{termoFiltro ? `${visiveis.length} de ${linhas.length} ${linhas.length === 1 ? 'linha' : 'linhas'}` : m.linhas(linhas.length)}</p>
+        </div>
         {comando ? <p className={estilos.comando}>{m.de(`${comando.cmd} ${comando.args.join(' ')}`)}</p> : null}
-        <p className={estilos.contagem}>{termoFiltro ? `${visiveis.length} de ${linhas.length} ${linhas.length === 1 ? 'linha' : 'linhas'}` : m.linhas(linhas.length)}</p>
         {/* A regra 6 do design system exige o parar dentro do log ao vivo, e a fila também o tem.
             O nome aqui carrega o comando, para os dois não virarem dois botões iguais na tela
             nem duas leituras idênticas no leitor de tela. */}
         {rodando && onParar ? (
-          <Botao variante="fantasma" onClick={() => onParar(comando.runId)}>{m.parar(`${comando.cmd} ${comando.args.join(' ')}`)}</Botao>
+          <div className={estilos.parar}>
+            <Botao variante="secundario" onClick={() => onParar(comando.runId)}>{m.parar(`${comando.cmd} ${comando.args.join(' ')}`)}</Botao>
+          </div>
         ) : null}
       </header>
 
@@ -98,7 +113,7 @@ export default function PainelLog({
 
           {comErro ? (
             <div role="alert" className={estilos.erro}>
-              <p>{m.erro}</p>
+              <p className={estilos.erroTexto}><Icone nome="alerta" tamanho={16} className={estilos.erroIcone} />{m.erro}</p>
               {onReconectar ? <Botao variante="secundario" onClick={onReconectar}>{m.reconectar}</Botao> : null}
             </div>
           ) : null}

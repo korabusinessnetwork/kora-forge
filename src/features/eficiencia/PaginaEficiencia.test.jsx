@@ -102,6 +102,27 @@ describe('PaginaEficiencia', () => {
     expect(opcoes[0]).toHaveTextContent(mensagens.selecao.padraoKora);
   });
 
+  it('as visões são abas: setas trocam de aba e o painel acompanha', async () => {
+    obterGastosEspeculativos.mockResolvedValue({
+      periodo: 'mes', catalogoVersao: 2, catalogoAtualizadoEm: '2026-12-10', catalogoFonte: 'https://exemplo.test',
+      tokensEntrada: 0, tokensSaida: 0, chamadasTotal: 0, chamadasComUso: 0, chamadasIncompletas: 0, linhasInvalidas: 0, modelos: [],
+    });
+    renderizarComProvedores(<PaginaEficiencia />);
+    const painelAba = screen.getByRole('tab', { name: m.visoes.painel });
+    const gastosAba = screen.getByRole('tab', { name: m.visoes.gastosEspeculativos });
+    expect(painelAba).toHaveAttribute('aria-selected', 'true');
+    expect(gastosAba).toHaveAttribute('tabindex', '-1');
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'aba-painel');
+
+    fireEvent.keyDown(painelAba, { key: 'ArrowRight' });
+    expect(gastosAba).toHaveAttribute('aria-selected', 'true');
+    expect(document.activeElement).toBe(gastosAba);
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'aba-gastos');
+
+    fireEvent.keyDown(gastosAba, { key: 'Home' });
+    expect(painelAba).toHaveAttribute('aria-selected', 'true');
+  });
+
   it('abre gastos especulativos e mostra os três cenários sem alterar o painel real', async () => {
     obterGastosEspeculativos.mockResolvedValue({
       periodo: 'mes',
@@ -121,7 +142,7 @@ describe('PaginaEficiencia', () => {
       ],
     });
     renderizarComProvedores(<PaginaEficiencia />);
-    fireEvent.click(screen.getByRole('button', { name: m.visoes.gastosEspeculativos }));
+    fireEvent.click(screen.getByRole('tab', { name: m.visoes.gastosEspeculativos }));
 
     expect(await screen.findByRole('heading', { name: m.gastosEspeculativos.titulo })).toBeInTheDocument();
     expect(screen.getByText('Claude Sonnet 5')).toBeInTheDocument();

@@ -7,8 +7,9 @@
 
 .titulo {
   margin: 0;
-  font-size: var(--forge-text-lg);
-  line-height: var(--forge-leading-lg);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+  font-weight: 600;
 }
 
 .micro {
@@ -20,39 +21,46 @@
 
 .arvore {
   list-style: none;
-  margin: 0;
+  margin: var(--forge-space-1) 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 
+/* Linha de 32px, densa como num editor. O recuo é um degrau por nível, e a guia fina desenhada no
+   fundo (um gradiente de 1px) mostra a quem cada filho pertence sem precisar de caixa. */
 .linha {
+  --recuo: var(--forge-space-2);
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--forge-space-2);
   min-height: 32px;
-  padding: var(--forge-space-2) var(--forge-space-3);
+  padding: 0 var(--forge-space-2) 0 var(--recuo);
   border: 1px solid transparent;
   border-radius: var(--forge-radius-sm);
   color: var(--forge-text);
   font-size: var(--forge-text-sm);
   line-height: var(--forge-leading-sm);
   cursor: pointer;
-  transition: background var(--forge-motion-fast);
+  background-image: linear-gradient(var(--forge-border), var(--forge-border));
+  background-repeat: no-repeat;
+  background-size: 1px 100%;
+  background-position: calc(var(--recuo) - var(--forge-space-2)) 0;
+  transition: background-color var(--forge-motion-fast);
 }
 
-/* A indentação é um degrau por nível da árvore. O teto do documento é seis, mais a página em
-   cima, então sete degraus cobrem tudo o que pode existir. */
-.linha[data-nivel='2'] { padding-left: var(--forge-space-5); }
-.linha[data-nivel='3'] { padding-left: var(--forge-space-6); }
-.linha[data-nivel='4'] { padding-left: var(--forge-space-7); }
-.linha[data-nivel='5'] { padding-left: var(--forge-space-8); }
+/* O teto do documento é seis níveis, mais a página em cima: sete degraus cobrem tudo. */
+.linha[data-nivel='1'] { background-image: none; }
+.linha[data-nivel='2'] { --recuo: var(--forge-space-5); }
+.linha[data-nivel='3'] { --recuo: calc(var(--forge-space-5) + var(--forge-space-4)); }
+.linha[data-nivel='4'] { --recuo: calc(var(--forge-space-5) + 2 * var(--forge-space-4)); }
+.linha[data-nivel='5'] { --recuo: calc(var(--forge-space-5) + 3 * var(--forge-space-4)); }
 .linha[data-nivel='6'],
-.linha[data-nivel='7'] { padding-left: calc(var(--forge-space-8) + var(--forge-space-4)); }
+.linha[data-nivel='7'] { --recuo: calc(var(--forge-space-5) + 4 * var(--forge-space-4)); }
 
 .linha:hover {
-  background: var(--forge-surface);
+  background-color: var(--forge-surface-2);
 }
 
 .linha:focus-visible {
@@ -60,22 +68,34 @@
   box-shadow: var(--forge-focus-ring);
 }
 
-.ativa {
-  background: var(--forge-surface);
-  border-color: var(--forge-accent);
+.ativa,
+.ativa:hover {
+  background-color: var(--forge-accent-weak);
+}
+
+.ativa .nome {
+  color: var(--forge-accent);
 }
 
 .pendente {
   border-color: var(--forge-warning);
 }
 
+/* A página é o topo da árvore: peso maior. O resto fica no peso de corpo, para a lista não gritar. */
 .nome {
-  font-weight: 600;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.linha[data-nivel='1'] .nome {
+  font-weight: 600;
+}
+
 .resumo {
-  color: var(--forge-text-muted);
+  min-width: 0;
+  color: var(--forge-text-subtle);
   font-size: var(--forge-text-xs);
   line-height: var(--forge-leading-xs);
   overflow: hidden;
@@ -85,6 +105,9 @@
 
 .selo {
   margin-left: auto;
+  padding: 0 var(--forge-space-1);
+  border-radius: var(--forge-radius-sm);
+  background: var(--forge-warning-weak);
   color: var(--forge-warning);
   font-size: var(--forge-text-xs);
   line-height: var(--forge-leading-xs);
@@ -94,22 +117,29 @@
 .acoes {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--forge-space-2);
+  gap: var(--forge-space-1);
 }
 
+/* Vazio é caixa tracejada com a próxima ação dentro: nunca uma tela em branco. */
 .vazio {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--forge-space-2);
+  margin-top: var(--forge-space-1);
   padding: var(--forge-space-4);
-  background: var(--forge-surface);
-  border: 1px dashed var(--forge-border);
+  border: 1px dashed var(--forge-border-strong);
   border-radius: var(--forge-radius-md);
+}
+
+.vazio > :last-child {
+  margin-top: var(--forge-space-2);
 }
 
 .vazioTitulo {
   margin: 0;
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
   font-weight: 600;
 }
 
@@ -118,7 +148,7 @@
   flex-direction: column;
   gap: var(--forge-space-3);
   padding: var(--forge-space-4);
-  background: var(--forge-surface);
+  background: var(--forge-danger-weak);
   border: 1px solid var(--forge-danger);
   border-radius: var(--forge-radius-md);
   font-size: var(--forge-text-sm);

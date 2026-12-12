@@ -1,50 +1,106 @@
 .casca {
   display: grid;
-  grid-template-columns: 220px 1fr;
-  min-height: 100%;
+  grid-template-columns: var(--forge-sidebar-width) minmax(0, 1fr);
+  height: 100%;
+}
+
+/* Link de pular navegação: só aparece com foco de teclado. */
+.pular {
+  position: fixed;
+  top: var(--forge-space-2);
+  left: var(--forge-space-2);
+  z-index: var(--forge-z-toast);
+  padding: var(--forge-space-2) var(--forge-space-3);
+  border-radius: var(--forge-radius-md);
+  background: var(--forge-accent);
+  color: var(--forge-on-accent);
+  font-size: var(--forge-text-sm);
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+
+.pular:focus-visible {
+  transform: none;
 }
 
 .lateral {
+  position: sticky;
+  top: 0;
   display: flex;
   flex-direction: column;
   gap: var(--forge-space-5);
-  padding: var(--forge-space-4);
-  background: var(--forge-surface);
+  height: 100vh;
+  padding: var(--forge-space-4) var(--forge-space-3);
+  background: var(--forge-sidebar);
   border-right: 1px solid var(--forge-border);
+  overflow-y: auto;
 }
 
 .marca {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--forge-space-2);
+  min-height: var(--forge-control-md);
+  padding: 0 var(--forge-space-2);
+  border-radius: var(--forge-radius-md);
+  color: var(--forge-text);
+  text-decoration: none;
+}
+
+.marca:hover {
+  color: var(--forge-text);
+}
+
+/* A marca da forja: um lingote em brasa, chanfrado num canto. */
+.brasa {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px 3px 3px 7px;
+  background: var(--forge-accent);
+  box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--forge-bg) 35%, transparent);
+}
+
+.nome {
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
   font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--forge-accent);
+  letter-spacing: 0.08em;
 }
 
 .versao {
+  margin-left: auto;
   font-family: var(--forge-font-mono);
   font-size: var(--forge-text-xs);
-  font-weight: 400;
-  letter-spacing: 0;
-  color: var(--forge-text-muted);
+  line-height: var(--forge-leading-xs);
+  color: var(--forge-text-subtle);
+  font-variant-numeric: tabular-nums;
 }
 
 .nav {
   display: flex;
   flex-direction: column;
-  gap: var(--forge-space-1);
+  gap: 2px;
 }
 
 .link {
   display: flex;
   align-items: center;
-  min-height: 32px;
-  padding: 0 var(--forge-space-3);
+  gap: var(--forge-space-3);
+  min-height: var(--forge-control-md);
+  padding: 0 var(--forge-space-2);
   border-radius: var(--forge-radius-md);
   color: var(--forge-text-muted);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+  font-weight: 500;
   text-decoration: none;
   transition: background-color var(--forge-motion-fast), color var(--forge-motion-fast);
+}
+
+.link svg {
+  color: var(--forge-text-subtle);
+  transition: color var(--forge-motion-fast);
 }
 
 .link:hover {
@@ -52,47 +108,186 @@
   color: var(--forge-text);
 }
 
-.ativo {
+.link:hover svg {
+  color: var(--forge-text-muted);
+}
+
+.ativo,
+.ativo:hover {
   background: var(--forge-accent-weak);
   color: var(--forge-accent);
+}
+
+.ativo svg,
+.ativo:hover svg {
+  color: var(--forge-accent);
+}
+
+/* Captura de ideia: fica no pé da barra lateral, longe da navegação, porque não é destino, é ação. */
+.rodape {
+  margin-top: auto;
+}
+
+.botaoIdeias {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 0 var(--forge-space-2);
+}
+
+.botaoIdeiasConteudo {
+  display: flex;
+  align-items: center;
+  gap: var(--forge-space-3);
+  width: 100%;
+}
+
+.atalho {
+  margin-left: auto;
+  font-weight: 500;
 }
 
 .principal {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  height: 100vh;
+  overflow-y: auto;
 }
 
 .topo {
+  position: sticky;
+  top: 0;
+  z-index: var(--forge-z-sticky);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 48px;
-  padding: 0 var(--forge-space-5);
+  gap: var(--forge-space-4);
+  min-height: var(--forge-topbar-height);
+  padding: 0 var(--forge-space-6);
+  background: var(--forge-bg);
   border-bottom: 1px solid var(--forge-border);
-  color: var(--forge-text-muted);
   font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+}
+
+.trilha {
+  min-width: 0;
+}
+
+.trilhaLista {
+  display: flex;
+  align-items: center;
+  gap: var(--forge-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  white-space: nowrap;
+}
+
+.trilhaLista > li {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.trilhaLink {
+  overflow: hidden;
+  color: var(--forge-text-muted);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  border-radius: var(--forge-radius-sm);
+}
+
+.trilhaLink:hover {
+  color: var(--forge-text);
+}
+
+.trilhaSeparador {
+  color: var(--forge-text-subtle);
+}
+
+.trilhaAtual {
+  overflow: hidden;
+  color: var(--forge-text);
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.semProjeto {
+  color: var(--forge-text-subtle);
+}
+
+.saude {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--forge-space-2);
+  flex: none;
+  color: var(--forge-text-subtle);
+  font-size: var(--forge-text-xs);
+  line-height: var(--forge-leading-xs);
+}
+
+.pontoOk,
+.pontoFora {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--forge-success);
+}
+
+.pontoFora {
+  background: var(--forge-danger);
 }
 
 .conteudo {
   width: 100%;
-  max-width: 960px;
-  padding: var(--forge-space-5);
+  max-width: calc(var(--forge-content-width) + 2 * var(--forge-space-6));
+  padding: var(--forge-space-6);
 }
 
-/* Captura de ideia: fica no pé da barra lateral, longe da navegação, porque não é destino, é ação. */
-.rodape {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--forge-space-1);
-  margin-top: auto;
-  padding-top: var(--forge-space-4);
+.conteudo:focus {
+  outline: none;
 }
 
-.dica {
-  font-family: var(--forge-font-mono);
-  font-size: var(--forge-text-xs);
-  line-height: var(--forge-leading-xs);
-  color: var(--forge-text-muted);
+.conteudoLargo {
+  max-width: none;
+}
+
+@media (max-width: 860px) {
+  .casca {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+
+  .lateral {
+    padding: var(--forge-space-4) var(--forge-space-2);
+  }
+
+  .nome,
+  .versao,
+  .link > span,
+  .botaoIdeiasConteudo > span,
+  .atalho {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .marca,
+  .link,
+  .botaoIdeias {
+    justify-content: center;
+  }
+
+  .botaoIdeiasConteudo {
+    justify-content: center;
+  }
+
+  .topo,
+  .conteudo {
+    padding-left: var(--forge-space-4);
+    padding-right: var(--forge-space-4);
+  }
 }

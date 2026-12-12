@@ -1,0 +1,41 @@
+/* Abas segmentadas: trilho discreto, aba atual com superfície elevada e texto pleno. O acento fica
+   para a ação primária; seleção aqui se lê por contraste e superfície. */
+.abas {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: var(--forge-space-1);
+  padding: var(--forge-space-1);
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-md);
+  background: var(--forge-surface);
+}
+
+.aba {
+  min-height: var(--forge-control-md);
+  padding: 0 var(--forge-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--forge-radius-sm);
+  background: transparent;
+  color: var(--forge-text-muted);
+  font-size: var(--forge-text-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--forge-motion-fast), color var(--forge-motion-fast);
+}
+
+.aba:hover {
+  background: var(--forge-surface-2);
+  color: var(--forge-text);
+}
+
+.aba:active {
+  background: var(--forge-surface-3);
+}
+
+.selecionada,
+.selecionada:hover {
+  border-color: var(--forge-border-strong);
+  background: var(--forge-surface-3);
+  color: var(--forge-text);
+  font-weight: 600;
+}

@@ -1,11 +1,20 @@
 .casca {
   display: grid;
-  grid-template-columns: 220px 1fr;
-  gap: var(--forge-space-6);
+  grid-template-columns: 232px minmax(0, 1fr);
+  gap: var(--forge-space-7);
   align-items: start;
 }
 
+/* Abaixo de ~1000px a trilha encolhe, mas continua ao lado: o wizard segue legível a 800px. */
+@media (max-width: 1000px) {
+  .casca {
+    grid-template-columns: 196px minmax(0, 1fr);
+    gap: var(--forge-space-5);
+  }
+}
+
 .estado {
+  min-height: var(--forge-control-lg);
   color: var(--forge-text-muted);
 }
 
@@ -14,8 +23,33 @@
   flex-direction: column;
   align-items: flex-start;
   gap: var(--forge-space-3);
+  max-width: var(--forge-content-narrow);
   padding: var(--forge-space-4);
   border: 1px solid var(--forge-danger);
   border-radius: var(--forge-radius-md);
-  background: var(--forge-surface);
+  background: var(--forge-danger-weak);
+  color: var(--forge-text);
+}
+
+.erro h1 {
+  font-size: var(--forge-text-lg);
+  line-height: var(--forge-leading-lg);
+}
+
+.erro a {
+  color: var(--forge-accent);
+}
+
+.erro a:hover {
+  color: var(--forge-accent-hover);
+}
+
+.erroLinha {
+  display: flex;
+  align-items: center;
+  gap: var(--forge-space-2);
+}
+
+.erroIcone {
+  color: var(--forge-danger);
 }

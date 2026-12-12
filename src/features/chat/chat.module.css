@@ -1,42 +1,726 @@
-.pagina { display: grid; grid-template-columns: 260px 1fr; gap: var(--forge-space-4); min-height: calc(100vh - 120px); }
-.lateral { display: flex; flex-direction: column; gap: var(--forge-space-3); padding-right: var(--forge-space-3); border-right: 1px solid var(--forge-border); }
-.titulo { margin: 0; font-size: var(--forge-text-lg); }
-.selecao { width: 100%; padding: var(--forge-space-2); background: var(--forge-surface); color: var(--forge-text); border: 1px solid var(--forge-border); border-radius: var(--forge-radius-sm); }
-.conversas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
-.conversas li { display: flex; align-items: center; gap: var(--forge-space-1); border-radius: var(--forge-radius-sm); }
-.conversas li:hover { background: var(--forge-surface); }
-.ativa { background: var(--forge-surface-2); }
-.itemConversa { flex: 1; text-align: left; background: none; border: 0; color: var(--forge-text); padding: var(--forge-space-2); cursor: pointer; font: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.linkBotao { background: none; border: 0; color: var(--forge-text-muted); cursor: pointer; font: inherit; padding: var(--forge-space-1); }
-.linkBotao:hover { color: var(--forge-accent); }
-.principal { display: flex; flex-direction: column; gap: var(--forge-space-3); min-width: 0; }
-.topo { max-width: 360px; }
-.mensagens { flex: 1; display: flex; flex-direction: column; gap: var(--forge-space-4); overflow-y: auto; max-width: 820px; width: 100%; }
-.vazio { margin-top: 10vh; text-align: center; }
-.meta { color: var(--forge-text-muted); font-size: var(--forge-text-xs); }
-.msgUsuario { display: flex; flex-direction: column; align-items: flex-end; gap: var(--forge-space-1); }
-.msgIa { display: flex; flex-direction: column; gap: var(--forge-space-1); }
-.bolha { background: var(--forge-surface-2); padding: var(--forge-space-2) var(--forge-space-3); border-radius: var(--forge-radius-lg); max-width: 85%; white-space: pre-wrap; word-wrap: break-word; }
-.resposta { white-space: normal; }
-.texto { white-space: pre-wrap; margin: 0 0 var(--forge-space-2); line-height: 1.6; }
-.codigo { margin: var(--forge-space-2) 0; border-radius: var(--forge-radius-md); overflow: hidden; background: var(--forge-surface-2); border: 1px solid var(--forge-border); }
-.codigoBarra { display: flex; justify-content: space-between; padding: var(--forge-space-1) var(--forge-space-3); font-size: var(--forge-text-xs); color: var(--forge-text-muted); border-bottom: 1px solid var(--forge-border); }
-.codigo pre { margin: 0; padding: var(--forge-space-3); overflow-x: auto; font-family: var(--forge-font-mono); font-size: var(--forge-text-sm); }
-.raciocinio { font-size: var(--forge-text-sm); color: var(--forge-text-muted); border-left: 2px solid var(--forge-border); padding-left: var(--forge-space-2); }
-.raciocinio p { white-space: pre-wrap; }
-.erro { color: var(--forge-danger); font-size: var(--forge-text-sm); }
-.cursor::after { content: '▍'; color: var(--forge-accent); animation: piscar 1s steps(2) infinite; }
-@keyframes piscar { 50% { opacity: 0; } }
-.imagens { display: flex; flex-wrap: wrap; gap: var(--forge-space-2); justify-content: flex-end; }
-.imagem { max-width: 220px; max-height: 220px; border-radius: var(--forge-radius-md); border: 1px solid var(--forge-border); }
-.aviso { display: flex; flex-direction: column; gap: var(--forge-space-2); padding: var(--forge-space-3); border: 1px solid var(--forge-warning); border-radius: var(--forge-radius-md); }
-.compositor { max-width: 820px; width: 100%; display: flex; flex-direction: column; gap: var(--forge-space-2); padding: var(--forge-space-2); border: 1px solid var(--forge-border); border-radius: var(--forge-radius-lg); background: var(--forge-surface); }
-.compositor:focus-within { box-shadow: var(--forge-focus-ring); }
-.linhaCompositor { display: flex; align-items: flex-end; gap: var(--forge-space-2); }
-.caixa { flex: 1; resize: none; min-height: 40px; max-height: 220px; background: transparent; color: var(--forge-text); border: 0; outline: none; font: inherit; padding: var(--forge-space-2); }
-.anexar { background: none; border: 0; cursor: pointer; font-size: var(--forge-text-lg); padding: var(--forge-space-1) var(--forge-space-2); color: var(--forge-text-muted); }
-.miniaturas { display: flex; gap: var(--forge-space-2); flex-wrap: wrap; }
-.miniatura { position: relative; width: 64px; height: 64px; }
-.miniatura img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--forge-radius-sm); }
-.miniatura button { position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; border-radius: 50%; border: 0; background: rgba(0,0,0,.65); color: #fff; cursor: pointer; font-size: 11px; }
-@media (max-width: 760px) { .pagina { grid-template-columns: 1fr; } .lateral { border-right: 0; padding-right: 0; } }
+/* Chat: lista de conversas à esquerda, conversa à direita ocupando a altura da janela. A casca
+   já dá o padding de página; aqui só descontamos o topo e esse padding para o pé não sair da tela. */
+.pagina {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  height: calc(100vh - var(--forge-topbar-height) - 2 * var(--forge-space-6));
+  min-height: 420px;
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-lg);
+  background: var(--forge-surface);
+  overflow: hidden;
+}
+
+/* Lista de conversas */
+.lateral {
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-4);
+  min-height: 0;
+  padding: var(--forge-space-4);
+  border-right: 1px solid var(--forge-border);
+  background: var(--forge-sidebar);
+}
+
+.lateralTopo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--forge-space-2);
+}
+
+.titulo {
+  margin: 0;
+  font-size: var(--forge-text-lg);
+  line-height: var(--forge-leading-lg);
+  font-weight: 600;
+  letter-spacing: var(--forge-tracking-tight);
+}
+
+.botaoConteudo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--forge-space-2);
+}
+
+.selecaoLateral {
+  width: 100%;
+}
+
+.conversas {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  margin: 0 calc(-1 * var(--forge-space-2));
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.conversa {
+  display: flex;
+  align-items: center;
+  gap: var(--forge-space-1);
+  padding-right: var(--forge-space-1);
+  border-radius: var(--forge-radius-md);
+  transition: background-color var(--forge-motion-fast);
+}
+
+.conversa:hover {
+  background: var(--forge-surface-2);
+}
+
+.ativa,
+.ativa:hover {
+  background: var(--forge-surface-3);
+}
+
+.itemConversa {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--forge-control-md);
+  padding: 0 var(--forge-space-2);
+  border: 0;
+  border-radius: var(--forge-radius-md);
+  background: none;
+  color: var(--forge-text-muted);
+  font: inherit;
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: color var(--forge-motion-fast);
+}
+
+.conversa:hover .itemConversa,
+.ativa .itemConversa {
+  color: var(--forge-text);
+}
+
+.ativa .itemConversa {
+  font-weight: 500;
+}
+
+/* Apagar só aparece onde a atenção já está (hover, item ativo ou foco de teclado). */
+.apagar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--forge-control-sm);
+  height: var(--forge-control-sm);
+  padding: 0;
+  border: 0;
+  border-radius: var(--forge-radius-sm);
+  background: none;
+  color: var(--forge-text-subtle);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--forge-motion-fast), color var(--forge-motion-fast), background-color var(--forge-motion-fast);
+}
+
+.conversa:hover .apagar,
+.ativa .apagar,
+.apagar:focus-visible {
+  opacity: 1;
+}
+
+.apagar:hover {
+  background: var(--forge-danger-weak);
+  color: var(--forge-danger);
+}
+
+.apagar:active {
+  transform: translateY(1px);
+}
+
+.estadoLista {
+  margin: 0;
+  color: var(--forge-text-subtle);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+}
+
+.vazioLista {
+  margin: 0;
+  padding: var(--forge-space-4);
+  border: 1px dashed var(--forge-border-strong);
+  border-radius: var(--forge-radius-md);
+  color: var(--forge-text-muted);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+  text-align: center;
+}
+
+.erroLista {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--forge-space-2);
+  padding: var(--forge-space-3);
+  border: 1px solid var(--forge-danger);
+  border-radius: var(--forge-radius-md);
+  background: var(--forge-danger-weak);
+  color: var(--forge-text);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+}
+
+.erroLista p {
+  margin: 0;
+}
+
+/* Conversa */
+.principal {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--forge-bg);
+}
+
+.topo {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--forge-space-4);
+  min-height: calc(var(--forge-control-md) + 2 * var(--forge-space-3));
+  padding: var(--forge-space-3) var(--forge-space-5);
+  border-bottom: 1px solid var(--forge-border);
+}
+
+.tituloConversa {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.modelo {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--forge-space-2);
+}
+
+.rotuloModelo {
+  color: var(--forge-text-muted);
+  font-size: var(--forge-text-xs);
+  line-height: var(--forge-leading-xs);
+  font-weight: 500;
+}
+
+.selecaoModelo {
+  min-height: var(--forge-control-sm);
+  max-width: 240px;
+  font-size: var(--forge-text-xs);
+}
+
+.historico {
+  flex: 1;
+  min-height: 0;
+  padding: var(--forge-space-6) var(--forge-space-5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Coluna de leitura: centrada e estreita, como uma página, para a resposta não virar faixa. */
+.coluna {
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-5);
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.vazio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--forge-space-2);
+  margin-top: 12vh;
+  text-align: center;
+}
+
+.vazioIcone {
+  display: grid;
+  place-items: center;
+  width: var(--forge-control-lg);
+  height: var(--forge-control-lg);
+  margin-bottom: var(--forge-space-2);
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-md);
+  background: var(--forge-surface);
+  color: var(--forge-text-muted);
+}
+
+.vazioTitulo {
+  margin: 0;
+  font-size: var(--forge-text-xl);
+  line-height: var(--forge-leading-xl);
+  font-weight: 600;
+  letter-spacing: var(--forge-tracking-tight);
+}
+
+.vazioTexto {
+  max-width: 46ch;
+  margin: 0;
+  color: var(--forge-text-muted);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+}
+
+.estadoConversa {
+  margin: 0;
+  color: var(--forge-text-subtle);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+}
+
+/* Mensagens */
+.msgUsuario {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--forge-space-2);
+}
+
+.msgIa {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--forge-space-2);
+}
+
+.bolha {
+  max-width: 85%;
+  padding: var(--forge-space-2) var(--forge-space-4);
+  border-radius: var(--forge-radius-lg);
+  background: var(--forge-surface-2);
+  color: var(--forge-text);
+  font-size: var(--forge-text-md);
+  line-height: var(--forge-leading-md);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.resposta {
+  width: 100%;
+  max-width: var(--forge-measure);
+  color: var(--forge-text);
+  font-size: var(--forge-text-md);
+  line-height: var(--forge-leading-md);
+}
+
+.texto {
+  margin: 0 0 var(--forge-space-3);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.texto:last-child {
+  margin-bottom: 0;
+}
+
+/* Cursor do streaming: um bloco em brasa desenhado em CSS, sem glifo. */
+.cursor {
+  display: inline-block;
+  width: 0.5em;
+  height: 1.1em;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  border-radius: 1px;
+  background: var(--forge-accent);
+  animation: piscar 1s steps(2) infinite;
+}
+
+@keyframes piscar {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* O global já zera as animações, mas o piscar é contínuo: fica explícito aqui que ele some. */
+@media (prefers-reduced-motion: reduce) {
+  .cursor {
+    animation: none;
+  }
+}
+
+.raciocinio {
+  width: 100%;
+  max-width: var(--forge-measure);
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-md);
+  background: var(--forge-surface);
+  color: var(--forge-text-muted);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+}
+
+.raciocinioTitulo {
+  display: flex;
+  align-items: center;
+  min-height: var(--forge-control-md);
+  padding: 0 var(--forge-space-3);
+  border-radius: var(--forge-radius-md);
+  color: var(--forge-text-muted);
+  font-weight: 500;
+  cursor: pointer;
+  transition: color var(--forge-motion-fast);
+}
+
+.raciocinioTitulo:hover {
+  color: var(--forge-text);
+}
+
+.raciocinio[open] .raciocinioTitulo {
+  border-bottom: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-md) var(--forge-radius-md) 0 0;
+}
+
+.raciocinioTexto {
+  margin: 0;
+  padding: var(--forge-space-3);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.modeloUsado {
+  color: var(--forge-text-subtle);
+  font-family: var(--forge-font-mono);
+  font-size: var(--forge-text-xs);
+  line-height: var(--forge-leading-xs);
+}
+
+.erroMensagem {
+  margin: 0;
+  padding: var(--forge-space-2) var(--forge-space-3);
+  border: 1px solid var(--forge-danger);
+  border-radius: var(--forge-radius-md);
+  background: var(--forge-danger-weak);
+  color: var(--forge-text);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+}
+
+.imagens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--forge-space-2);
+}
+
+.imagensUsuario {
+  justify-content: flex-end;
+}
+
+.imagem {
+  max-width: 220px;
+  max-height: 220px;
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-md);
+}
+
+/* Bloco de código */
+.codigo {
+  width: 100%;
+  margin: var(--forge-space-3) 0;
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-md);
+  background: var(--forge-bg);
+  overflow: hidden;
+}
+
+.codigo:last-child {
+  margin-bottom: 0;
+}
+
+.codigoBarra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--forge-space-2);
+  min-height: var(--forge-control-md);
+  padding: 0 var(--forge-space-1) 0 var(--forge-space-3);
+  border-bottom: 1px solid var(--forge-border);
+  background: var(--forge-surface);
+}
+
+.codigoLingua {
+  color: var(--forge-text-subtle);
+  font-family: var(--forge-font-mono);
+  font-size: var(--forge-text-xs);
+  line-height: var(--forge-leading-xs);
+}
+
+.copiar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--forge-space-1);
+  min-height: var(--forge-control-sm);
+  padding: 0 var(--forge-space-2);
+  border: 0;
+  border-radius: var(--forge-radius-sm);
+  background: none;
+  color: var(--forge-text-muted);
+  font: inherit;
+  font-size: var(--forge-text-xs);
+  line-height: var(--forge-leading-xs);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--forge-motion-fast), color var(--forge-motion-fast);
+}
+
+.copiar:hover {
+  background: var(--forge-surface-2);
+  color: var(--forge-text);
+}
+
+.copiar:active {
+  transform: translateY(1px);
+}
+
+.copiarFalhou,
+.copiarFalhou:hover {
+  color: var(--forge-danger);
+}
+
+.codigoCorpo {
+  margin: 0;
+  padding: var(--forge-space-3) var(--forge-space-4);
+  overflow-x: auto;
+  color: var(--forge-text);
+  font-family: var(--forge-font-mono);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+}
+
+/* Avisos dentro da conversa */
+.erro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--forge-space-2) var(--forge-space-3);
+  padding: var(--forge-space-3) var(--forge-space-4);
+  border: 1px solid var(--forge-danger);
+  border-radius: var(--forge-radius-md);
+  background: var(--forge-danger-weak);
+  color: var(--forge-text);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+}
+
+.erroIcone {
+  flex: none;
+  color: var(--forge-danger);
+}
+
+/* Motor desligado não é falha, é um passo que falta: tom de aviso, com o caminho para resolver. */
+.erroMotor {
+  border-color: var(--forge-warning);
+  background: var(--forge-warning-weak);
+}
+
+.erroMotor .erroIcone {
+  color: var(--forge-warning);
+}
+
+.erroTexto {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.erroLink {
+  color: var(--forge-accent);
+  font-weight: 600;
+}
+
+.erroLink:hover {
+  color: var(--forge-accent-hover);
+}
+
+/* Compositor fixo no pé da conversa */
+.pe {
+  flex: none;
+  padding: 0 var(--forge-space-5) var(--forge-space-5);
+}
+
+.compositor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-2);
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: var(--forge-space-2);
+  border: 1px solid var(--forge-border-strong);
+  border-radius: var(--forge-radius-lg);
+  background: var(--forge-surface);
+  box-shadow: var(--forge-shadow-2);
+  transition: border-color var(--forge-motion-fast), box-shadow var(--forge-motion-fast);
+}
+
+.compositor:focus-within {
+  border-color: var(--forge-accent);
+  box-shadow: var(--forge-shadow-2), var(--forge-focus-ring);
+}
+
+/* O anel fica na caixa inteira (focus-within); o textarea não repete o anel global por dentro. */
+.caixa {
+  width: 100%;
+  min-height: var(--forge-control-lg);
+  max-height: 220px;
+  padding: var(--forge-space-2);
+  border: 0;
+  background: transparent;
+  color: var(--forge-text);
+  font: inherit;
+  font-size: var(--forge-text-md);
+  line-height: var(--forge-leading-md);
+  resize: none;
+  field-sizing: content;
+}
+
+.caixa:focus,
+.caixa:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.caixa::placeholder {
+  color: var(--forge-text-subtle);
+}
+
+.acoesCompositor {
+  display: flex;
+  align-items: center;
+  gap: var(--forge-space-2);
+}
+
+.anexar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--forge-control-md);
+  height: var(--forge-control-md);
+  padding: 0;
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-md);
+  background: none;
+  color: var(--forge-text-muted);
+  cursor: pointer;
+  transition: background-color var(--forge-motion-fast), color var(--forge-motion-fast), border-color var(--forge-motion-fast);
+}
+
+.anexar:hover {
+  border-color: var(--forge-border-strong);
+  background: var(--forge-surface-2);
+  color: var(--forge-text);
+}
+
+.anexar:active {
+  transform: translateY(1px);
+}
+
+.avisoCompositor {
+  margin: 0;
+  color: var(--forge-warning);
+  font-size: var(--forge-text-xs);
+  line-height: var(--forge-leading-xs);
+}
+
+.botaoPe {
+  margin-left: auto;
+}
+
+.miniaturas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--forge-space-2);
+  padding: var(--forge-space-1);
+}
+
+.miniatura {
+  position: relative;
+  width: 64px;
+  height: 64px;
+}
+
+.miniaturaImagem {
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-md);
+  object-fit: cover;
+}
+
+.removerMiniatura {
+  position: absolute;
+  top: calc(-1 * var(--forge-space-1));
+  right: calc(-1 * var(--forge-space-1));
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--forge-border-strong);
+  border-radius: var(--forge-radius-pill);
+  background: var(--forge-surface-3);
+  color: var(--forge-text);
+  cursor: pointer;
+  transition: background-color var(--forge-motion-fast);
+}
+
+/* O alvo visível é pequeno para não cobrir a miniatura; a área de toque cresce até 32px. */
+.removerMiniatura::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+.removerMiniatura:hover {
+  background: var(--forge-danger);
+  color: var(--forge-on-accent);
+}
+
+/* Telas mais estreitas: a lista encolhe antes de a conversa perder a coluna de leitura. */
+@media (max-width: 1100px) {
+  .pagina {
+    grid-template-columns: 232px minmax(0, 1fr);
+  }
+
+  .historico,
+  .topo {
+    padding-left: var(--forge-space-4);
+    padding-right: var(--forge-space-4);
+  }
+
+  .pe {
+    padding: 0 var(--forge-space-4) var(--forge-space-4);
+  }
+}
+
+@media (max-width: 860px) {
+  .pagina {
+    grid-template-columns: 200px minmax(0, 1fr);
+  }
+
+  .lateral {
+    padding: var(--forge-space-3);
+  }
+
+  .lateralTopo {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

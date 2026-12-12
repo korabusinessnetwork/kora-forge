@@ -29,12 +29,20 @@ export default function ColarChaves() {
     },
   });
   return (
-    <section className={estilos.bloco} aria-labelledby="titulo-colar">
-      <h2 id="titulo-colar">{m.titulo}</h2>
+    <section className={estilos.painel} aria-labelledby="titulo-colar">
+      <h2 id="titulo-colar" className={estilos.tituloPainel}>{m.titulo}</h2>
       <Campo id="colar-chaves" rotulo={m.rotulo} microtexto={m.micro} erro={colar.isError ? colar.error?.message : undefined}>
-        <textarea id="colar-chaves" className={estilos.textarea} rows={3} value={texto} onChange={(e) => setTexto(e.target.value)} spellCheck={false} />
+        <textarea
+          id="colar-chaves"
+          className={estilos.textarea}
+          rows={3}
+          value={texto}
+          onChange={(ev) => setTexto(ev.target.value)}
+          spellCheck={false}
+          aria-describedby="colar-chaves-microtexto"
+        />
       </Campo>
-      <div className={estilos.linha}>
+      <div className={estilos.acoes}>
         <Botao carregando={colar.isPending} desabilitado={!texto.trim()} onClick={() => colar.mutate()}>{m.adicionar}</Botao>
       </div>
       {colar.data ? (

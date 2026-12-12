@@ -7,8 +7,9 @@
 
 .titulo {
   margin: 0;
-  font-size: var(--forge-text-lg);
-  line-height: var(--forge-leading-lg);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+  font-weight: 600;
 }
 
 .micro {
@@ -18,8 +19,11 @@
   line-height: var(--forge-leading-xs);
 }
 
+/* O nome do que está selecionado abre o formulário, com o mesmo acento da linha ativa nas
+   camadas: é o fio que liga os dois painéis. */
 .escopo {
   margin: 0;
+  color: var(--forge-accent);
   font-weight: 600;
   font-size: var(--forge-text-sm);
   line-height: var(--forge-leading-sm);
@@ -29,13 +33,17 @@
   display: flex;
   flex-direction: column;
   gap: var(--forge-space-4);
+  margin-top: var(--forge-space-2);
+}
+
+.campos > .micro {
+  margin-top: calc(-1 * var(--forge-space-3));
 }
 
 .vazio {
-  margin: 0;
-  padding: var(--forge-space-4);
-  background: var(--forge-surface);
-  border: 1px dashed var(--forge-border);
+  margin: var(--forge-space-1) 0 0;
+  padding: var(--forge-space-3) var(--forge-space-4);
+  border: 1px dashed var(--forge-border-strong);
   border-radius: var(--forge-radius-md);
   color: var(--forge-text-muted);
   font-size: var(--forge-text-sm);
@@ -46,11 +54,20 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--forge-space-3);
-  padding: var(--forge-space-4);
-  background: var(--forge-surface);
+  gap: var(--forge-space-2);
+  margin-top: var(--forge-space-2);
+  padding: var(--forge-space-3) var(--forge-space-4);
+  background: var(--forge-warning-weak);
   border: 1px solid var(--forge-warning);
   border-radius: var(--forge-radius-md);
+}
+
+.pendente .escopo {
+  color: var(--forge-text);
+}
+
+.pendente > :last-child {
+  margin-top: var(--forge-space-2);
 }
 
 .gravado {

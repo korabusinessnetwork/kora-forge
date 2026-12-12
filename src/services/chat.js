@@ -2,6 +2,7 @@ import {
   conversaComMensagensSchema,
   conversaSchema,
   conversasSchema,
+  eventoChatSchema,
   modelosChatSchema,
 } from '@shared/schemas/chat.js';
 import { okSchema } from '@shared/schemas/ia.js';
@@ -25,5 +26,5 @@ export async function removerConversa(id) {
 }
 // Eventos: { delta } | { raciocinio } | { fim, mensagemId, modelo } | { erro, mensagemId }
 export async function enviarMensagem(id, entrada, onEvento, opcoes) {
-  return requisitarStream(`/chat/conversas/${encodeURIComponent(id)}/mensagens`, entrada, onEvento, opcoes);
+  return requisitarStream(`/chat/conversas/${encodeURIComponent(id)}/mensagens`, entrada, onEvento, { ...opcoes, schemaEvento: eventoChatSchema });
 }

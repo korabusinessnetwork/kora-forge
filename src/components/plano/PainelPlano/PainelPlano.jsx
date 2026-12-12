@@ -1,5 +1,6 @@
 import LinhaPlano from '../LinhaPlano/LinhaPlano.jsx';
 import Chave from '../../shared/Chave/Chave.jsx';
+import Icone from '../../shared/Icone/Icone.jsx';
 import { formatarBytes, pastaDe } from '../../../utils/formatarBytes.js';
 import { mensagens } from '../../../mensagens.js';
 import estilos from './PainelPlano.module.css';
@@ -23,15 +24,18 @@ export default function PainelPlano({ plano }) {
   return (
     <section className={estilos.painel} aria-labelledby="titulo-plano">
       <header className={estilos.cabecalho}>
-        <h2 id="titulo-plano">{m.titulo}</h2>
+        <h2 id="titulo-plano" className={estilos.titulo}>{m.titulo}</h2>
         <p className={estilos.resumo}>{m.resumo(plano.totais.arquivos, formatarBytes(plano.totais.bytes), plano.comandos.length)}</p>
         <Chave valor={plano.raiz} rotulo={m.raiz} />
-        <p role="note" className={estilos.nota}>{m.nadaEscrito}</p>
+        <p role="note" className={estilos.nota}><Icone nome="info" tamanho={14} />{m.nadaEscrito}</p>
       </header>
 
       {conflitos.length > 0 ? (
         <section className={estilos.conflitos} aria-labelledby="titulo-conflitos">
-          <h3 id="titulo-conflitos" className={estilos.subtitulo}>{m.conflitos(conflitos.length)}</h3>
+          <h3 id="titulo-conflitos" className={estilos.subtituloAlerta}>
+            <Icone nome="alerta" tamanho={16} className={estilos.iconePerigo} />
+            {m.conflitos(conflitos.length)}
+          </h3>
           <p className={estilos.aviso}>{m.conflitoExplicacao}</p>
           <ul className={estilos.lista}>
             {conflitos.map((arquivo) => <LinhaPlano key={arquivo.caminho} arquivo={arquivo} />)}
@@ -41,16 +45,19 @@ export default function PainelPlano({ plano }) {
 
       {plano.pendencias.length > 0 ? (
         <section className={estilos.pendencias} aria-labelledby="titulo-pendencias">
-          <h3 id="titulo-pendencias" className={estilos.subtitulo}>{m.pendencias(plano.pendencias.length)}</h3>
+          <h3 id="titulo-pendencias" className={estilos.subtituloAlerta}>
+            <Icone nome="alerta" tamanho={16} className={estilos.iconeAviso} />
+            {m.pendencias(plano.pendencias.length)}
+          </h3>
           <ul className={estilos.listaSimples}>
             {plano.pendencias.map((pendencia) => (
-              <li key={pendencia.item}><code className={estilos.mono}>{pendencia.item}</code> — {pendencia.motivo}</li>
+              <li key={pendencia.item}><code className={estilos.mono}>{pendencia.item}</code><span className={estilos.motivo}>{pendencia.motivo}</span></li>
             ))}
           </ul>
         </section>
       ) : null}
 
-      <section aria-labelledby="titulo-arquivos">
+      <section className={estilos.secao} aria-labelledby="titulo-arquivos">
         <h3 id="titulo-arquivos" className={estilos.subtitulo}>{m.arquivos}</h3>
         {agruparPorPasta(plano.arquivos).map(([pasta, arquivos]) => (
           <div key={pasta} className={estilos.grupo}>
@@ -62,9 +69,9 @@ export default function PainelPlano({ plano }) {
         ))}
       </section>
 
-      <section aria-labelledby="titulo-comandos">
+      <section className={estilos.secao} aria-labelledby="titulo-comandos">
         <h3 id="titulo-comandos" className={estilos.subtitulo}>{m.comandos}</h3>
-        <ul className={estilos.listaSimples}>
+        <ul className={estilos.comandos}>
           {plano.comandos.map((comando) => (
             <li key={comando.id}>
               <code className={estilos.mono}>{comando.cmd} {comando.args.join(' ')}</code>

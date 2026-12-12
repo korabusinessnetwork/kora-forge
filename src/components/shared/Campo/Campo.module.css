@@ -1,36 +1,43 @@
 .campo {
   display: flex;
   flex-direction: column;
-  gap: var(--forge-space-1);
+  gap: 6px;
 }
 
 .rotulo {
   font-size: var(--forge-text-sm);
   line-height: var(--forge-leading-sm);
   font-weight: 600;
+  color: var(--forge-text);
 }
 
 .entrada {
-  min-height: 32px;
+  min-height: var(--forge-control-md);
   padding: 0 var(--forge-space-3);
   background: var(--forge-bg);
   color: var(--forge-text);
   border: 1px solid var(--forge-border);
-  border-radius: var(--forge-radius-sm);
+  border-radius: var(--forge-radius-md);
   font-size: var(--forge-text-sm);
-  transition: border-color var(--forge-motion-fast);
+  transition: border-color var(--forge-motion-fast), background-color var(--forge-motion-fast);
 }
 
-.entrada::placeholder {
-  color: var(--forge-text-muted);
+.entrada:hover:not(:disabled) {
+  border-color: var(--forge-border-strong);
 }
 
 .entrada:focus-visible {
   border-color: var(--forge-accent);
 }
 
+.entrada:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .entrada[aria-invalid="true"] {
   border-color: var(--forge-danger);
+  background: var(--forge-danger-weak);
 }
 
 .mono {
@@ -38,6 +45,7 @@
 }
 
 .micro {
+  max-width: var(--forge-measure);
   font-size: var(--forge-text-xs);
   line-height: var(--forge-leading-xs);
   color: var(--forge-text-muted);
@@ -46,5 +54,6 @@
 .erro {
   font-size: var(--forge-text-xs);
   line-height: var(--forge-leading-xs);
+  font-weight: 500;
   color: var(--forge-danger);
 }

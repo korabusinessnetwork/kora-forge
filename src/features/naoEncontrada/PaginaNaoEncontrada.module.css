@@ -1,0 +1,68 @@
+.pagina {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--forge-space-3);
+  max-width: var(--forge-content-narrow);
+  padding-top: var(--forge-space-7);
+}
+
+.selo {
+  display: grid;
+  place-items: center;
+  width: var(--forge-control-lg);
+  height: var(--forge-control-lg);
+  margin-bottom: var(--forge-space-2);
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-md);
+  background: var(--forge-surface);
+  color: var(--forge-text-muted);
+}
+
+.titulo {
+  margin: 0;
+}
+
+.texto {
+  max-width: var(--forge-measure);
+  color: var(--forge-text-muted);
+}
+
+.endereco {
+  display: flex;
+  align-items: baseline;
+  gap: var(--forge-space-2);
+  margin: var(--forge-space-2) 0;
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+  color: var(--forge-text-subtle);
+}
+
+.endereco code {
+  padding: 2px var(--forge-space-2);
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-sm);
+  background: var(--forge-surface);
+  color: var(--forge-text);
+  word-break: break-all;
+}
+
+.acao {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--forge-space-2);
+  min-height: var(--forge-control-md);
+  padding: 0 var(--forge-space-4);
+  border-radius: var(--forge-radius-md);
+  background: var(--forge-accent);
+  color: var(--forge-on-accent);
+  font-size: var(--forge-text-sm);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color var(--forge-motion-fast);
+}
+
+.acao:hover {
+  background: var(--forge-accent-hover);
+  color: var(--forge-on-accent);
+}

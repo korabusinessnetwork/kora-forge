@@ -167,3 +167,49 @@ describe('lista', () => {
     await waitFor(() => expect(descartarIdeia).toHaveBeenCalledWith('i1'));
   });
 });
+
+describe('prevenção de perda e foco preso', () => {
+  it('com texto digitado, clicar fora não fecha', () => {
+    const { onFechar } = renderizar();
+    escreverTitulo('ideia pela metade');
+    fireEvent.mouseDown(screen.getByRole('dialog').parentElement);
+    expect(onFechar).not.toHaveBeenCalled();
+  });
+
+  it('com texto digitado, Escape pergunta antes e respeita o "cancelar"', () => {
+    const confirmar = vi.spyOn(globalThis, 'confirm').mockReturnValue(false);
+    const { onFechar } = renderizar();
+    escreverTitulo('ideia pela metade');
+    fireEvent.keyDown(globalThis, { key: 'Escape' });
+    expect(confirmar).toHaveBeenCalledWith(m.fecharComTexto);
+    expect(onFechar).not.toHaveBeenCalled();
+
+    confirmar.mockReturnValue(true);
+    fireEvent.keyDown(globalThis, { key: 'Escape' });
+    expect(onFechar).toHaveBeenCalledTimes(1);
+    confirmar.mockRestore();
+  });
+
+  it('Tab no último focável volta para o primeiro, e Shift+Tab no primeiro vai para o último', () => {
+    renderizar();
+    const dialogo = screen.getByRole('dialog');
+    const focaveis = [...dialogo.querySelectorAll('button:not([disabled]), input, textarea')];
+    const primeiro = focaveis[0];
+    const ultimo = focaveis[focaveis.length - 1];
+
+    ultimo.focus();
+    fireEvent.keyDown(globalThis, { key: 'Tab' });
+    expect(primeiro).toHaveFocus();
+
+    fireEvent.keyDown(globalThis, { key: 'Tab', shiftKey: true });
+    expect(ultimo).toHaveFocus();
+  });
+
+  it('falha ao descartar aparece na tela, em vez de sumir em silêncio', async () => {
+    listarIdeias.mockResolvedValue([ideia()]);
+    descartarIdeia.mockRejectedValue(new ErroApi('FORGE_OFFLINE', 'fora do ar'));
+    renderizar();
+    fireEvent.click(await screen.findByRole('button', { name: m.descartarIdeia('uma ideia guardada') }));
+    expect(await screen.findByText(m.descartarFalhou)).toBeInTheDocument();
+  });
+});

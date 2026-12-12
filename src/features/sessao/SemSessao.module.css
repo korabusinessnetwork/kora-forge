@@ -1,17 +1,19 @@
 .tela {
   display: grid;
   place-items: center;
-  min-height: 100%;
-  padding: var(--forge-space-5);
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: var(--forge-space-6);
+  background: var(--forge-bg);
 }
 
 .painel {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--forge-space-4);
-  max-width: 520px;
-  padding: var(--forge-space-6);
+  gap: var(--forge-space-5);
+  width: min(100%, 520px);
+  padding: var(--forge-space-7) var(--forge-space-6);
   background: var(--forge-surface);
   border: 1px solid var(--forge-border);
   border-radius: var(--forge-radius-lg);
@@ -19,11 +21,33 @@
 }
 
 .marca {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--forge-space-2);
+  color: var(--forge-text);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
   font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--forge-accent);
+  letter-spacing: 0.08em;
+}
+
+/* O lingote em brasa da casca, chanfrado num canto. Replicado aqui porque esta tela vive fora
+   dela; a sombra interna usa o fundo do tema em vez de preto literal. */
+.brasa {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px 3px 3px 7px;
+  background: var(--forge-accent);
+  box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--forge-bg) 35%, transparent);
+}
+
+.corpo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-2);
 }
 
 .texto {
+  max-width: var(--forge-measure);
   color: var(--forge-text-muted);
 }

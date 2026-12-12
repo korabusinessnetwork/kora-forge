@@ -7,8 +7,9 @@
 
 .titulo {
   margin: 0;
-  font-size: var(--forge-text-lg);
-  line-height: var(--forge-leading-lg);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+  font-weight: 600;
 }
 
 .micro {
@@ -20,37 +21,62 @@
 
 .lista {
   list-style: none;
-  margin: 0;
+  margin: var(--forge-space-1) 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--forge-space-2);
+  gap: 1px;
 }
 
-.item {
+/* Cada item é uma linha de lista, não um botão empilhado: o que importa é o nome, e o microtexto
+   do catálogo diz o que ele vira no código. O ícone de mais à esquerda já diz que clicar insere. */
+.lista .item {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  column-gap: var(--forge-space-2);
   width: 100%;
-  justify-content: flex-start;
+  min-height: var(--forge-control-lg);
+  padding: var(--forge-space-1) var(--forge-space-2);
+  border-radius: var(--forge-radius-sm);
+  color: var(--forge-text);
   text-align: left;
+  white-space: normal;
+}
+
+/* O átomo embrulha o conteúdo num span; aqui ele vira a grade de ícone e texto. */
+.lista .item > span {
+  display: contents;
+}
+
+.icone {
+  grid-row: 1 / span 2;
+  align-self: center;
+  color: var(--forge-text-subtle);
+  transition: color var(--forge-motion-fast);
+}
+
+.lista .item:hover:not(:disabled) .icone {
+  color: var(--forge-accent);
 }
 
 .nome {
   display: block;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .itemMicro {
   display: block;
-  color: var(--forge-text-muted);
+  color: var(--forge-text-subtle);
   font-size: var(--forge-text-xs);
   line-height: var(--forge-leading-xs);
+  font-weight: 400;
   white-space: normal;
 }
 
 .vazio {
-  margin: 0;
-  padding: var(--forge-space-4);
-  background: var(--forge-surface);
-  border: 1px dashed var(--forge-border);
+  margin: var(--forge-space-1) 0 0;
+  padding: var(--forge-space-3) var(--forge-space-4);
+  border: 1px dashed var(--forge-border-strong);
   border-radius: var(--forge-radius-md);
   color: var(--forge-text-muted);
   font-size: var(--forge-text-sm);

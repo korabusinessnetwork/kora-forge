@@ -1,8 +1,9 @@
 .passo {
   display: flex;
   flex-direction: column;
-  gap: var(--forge-space-5);
-  max-width: 640px;
+  gap: var(--forge-space-6);
+  max-width: var(--forge-content-narrow);
+  min-width: 0;
 }
 
 .cabecalho {
@@ -11,16 +12,49 @@
   gap: var(--forge-space-2);
 }
 
+.progresso {
+  display: flex;
+  align-items: center;
+  gap: var(--forge-space-3);
+  margin-bottom: var(--forge-space-2);
+}
+
+/* Trilho fino com o preenchimento lido de --progresso, definido no JSX a partir do índice. */
+.barra {
+  position: relative;
+  flex: 0 1 160px;
+  height: 4px;
+  border-radius: var(--forge-radius-pill);
+  background: var(--forge-surface-3);
+  overflow: hidden;
+}
+
+.barra::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--progresso, 0%);
+  border-radius: inherit;
+  background: var(--forge-accent);
+  transition: width var(--forge-motion-enter);
+}
+
 .contador {
-  font-family: var(--forge-font-mono);
   font-size: var(--forge-text-xs);
   line-height: var(--forge-leading-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--forge-accent);
+  color: var(--forge-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.titulo {
+  font-size: var(--forge-text-xl);
+  line-height: var(--forge-leading-xl);
+  letter-spacing: var(--forge-tracking-tight);
+  text-wrap: balance;
 }
 
 .microtexto {
+  max-width: var(--forge-measure);
   color: var(--forge-text-muted);
 }
 
@@ -30,34 +64,49 @@
   gap: var(--forge-space-3);
 }
 
+/* Os campos ficam direto na página, sem cartão: algumas etapas (Design, Materializar) já trazem
+   painéis próprios, e cartão não aninha cartão. */
 .campos {
   display: flex;
   flex-direction: column;
   gap: var(--forge-space-5);
-  padding: var(--forge-space-5);
-  background: var(--forge-surface);
-  border: 1px solid var(--forge-border);
-  border-radius: var(--forge-radius-lg);
+  min-width: 0;
 }
 
 .erro {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
   gap: var(--forge-space-3);
-  padding: var(--forge-space-4);
+  padding: var(--forge-space-3) var(--forge-space-4);
   border: 1px solid var(--forge-danger);
   border-radius: var(--forge-radius-md);
-  background: var(--forge-surface);
+  background: var(--forge-danger-weak);
+  color: var(--forge-text);
+}
+
+.erroIcone {
+  color: var(--forge-danger);
+}
+
+.erroTexto {
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
 }
 
 .rodape {
   display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-3);
+  padding-top: var(--forge-space-4);
+  border-top: 1px solid var(--forge-border);
+}
+
+.acoes {
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--forge-space-4);
-  padding-top: var(--forge-space-3);
-  border-top: 1px solid var(--forge-border);
 }
 
 .esquerda {
@@ -67,7 +116,8 @@
 }
 
 .nota {
+  max-width: var(--forge-measure);
   font-size: var(--forge-text-xs);
   line-height: var(--forge-leading-xs);
-  color: var(--forge-text-muted);
+  color: var(--forge-text-subtle);
 }

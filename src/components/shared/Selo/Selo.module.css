@@ -1,17 +1,26 @@
 .selo {
   display: inline-flex;
   align-items: center;
-  min-height: 20px;
+  gap: 6px;
+  min-height: 22px;
   padding: 0 var(--forge-space-2);
   border: 1px solid var(--forge-border);
-  border-radius: var(--forge-radius-sm);
+  border-radius: var(--forge-radius-pill);
   background: var(--forge-surface-2);
   color: var(--forge-text-muted);
   font-size: var(--forge-text-xs);
   line-height: var(--forge-leading-xs);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+/* O ponto repete o tom para quem lê pela forma, não só pela cor do texto. */
+.selo::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .neutro {
@@ -20,21 +29,24 @@
 
 .sucesso {
   color: var(--forge-success);
-  border-color: var(--forge-success);
+  border-color: transparent;
+  background: var(--forge-success-weak);
 }
 
 .aviso {
   color: var(--forge-warning);
-  border-color: var(--forge-warning);
+  border-color: transparent;
+  background: var(--forge-warning-weak);
 }
 
 .perigo {
   color: var(--forge-danger);
-  border-color: var(--forge-danger);
+  border-color: transparent;
+  background: var(--forge-danger-weak);
 }
 
 .acento {
   color: var(--forge-accent);
-  border-color: var(--forge-accent);
+  border-color: transparent;
   background: var(--forge-accent-weak);
 }

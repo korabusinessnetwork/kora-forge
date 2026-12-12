@@ -2,51 +2,104 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--forge-space-3);
+  gap: var(--forge-space-4);
 }
 
 .texto,
-.erro,
-.sucesso {
-  margin: 0;
+.proximo {
+  max-width: var(--forge-measure);
   font-size: var(--forge-text-sm);
   line-height: var(--forge-leading-sm);
   color: var(--forge-text-muted);
 }
 
+.proximo {
+  color: var(--forge-text-subtle);
+}
+
+/* Caminho para o Studio: microtexto e ação juntos, com a ação logo abaixo do que ela faz. */
+.studio {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--forge-space-3);
+}
+
 .acao {
   display: inline-flex;
   align-items: center;
-  min-height: 32px;
-  padding: 0 var(--forge-space-4);
-  border: 1px solid var(--forge-border);
+  gap: var(--forge-space-2);
+  min-height: var(--forge-control-md);
+  padding: 0 var(--forge-space-3) 0 var(--forge-space-4);
+  border: 1px solid var(--forge-border-strong);
   border-radius: var(--forge-radius-md);
   background: var(--forge-surface-2);
   color: var(--forge-text);
   font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
   font-weight: 600;
   text-decoration: none;
+  transition: background-color var(--forge-motion-fast), border-color var(--forge-motion-fast);
 }
 
 .acao:hover {
-  border-color: var(--forge-text-muted);
+  background: var(--forge-surface-3);
+  border-color: var(--forge-text-subtle);
+}
+
+.acao:active {
+  transform: translateY(1px);
+}
+
+.erro,
+.sucesso {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--forge-space-2);
+  width: 100%;
+  max-width: var(--forge-measure);
+  padding: var(--forge-space-3) var(--forge-space-4);
+  border-radius: var(--forge-radius-md);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+  color: var(--forge-text);
 }
 
 .erro {
-  color: var(--forge-danger);
+  border: 1px solid var(--forge-danger);
+  background: var(--forge-danger-weak);
 }
 
 .sucesso {
+  border: 1px solid var(--forge-success);
+  background: var(--forge-success-weak);
+}
+
+.erroIcone,
+.sucessoIcone {
+  margin-top: 2px;
+}
+
+.erroIcone {
+  color: var(--forge-danger);
+}
+
+.sucessoIcone {
   color: var(--forge-success);
 }
 
-/* Preview visual do design na etapa Design */
+/* Preview visual do design. Zona do projeto: só --preview-*, derivadas dos tokens do projeto
+   no JSX. Nada de --forge-* de cor aqui dentro, senão o contraste depende da ferramenta e não
+   do projeto. Medidas estruturais (largura, tamanho da amostra) seguem sendo do Forge. */
 .preview {
   width: 100%;
   max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--preview-espaco-3);
   background: var(--preview-cor-superficie);
   color: var(--preview-cor-texto);
-  border: 1px solid var(--preview-cor-borda, var(--forge-border));
+  border: 1px solid var(--preview-cor-borda, transparent);
   border-radius: var(--preview-raio-md);
   box-shadow: var(--preview-sombra-2);
   padding: var(--preview-espaco-4);
@@ -57,32 +110,42 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: var(--preview-espaco-3);
+  gap: var(--preview-espaco-3);
 }
 
+/* O título usa a cor de texto do próprio projeto: sobre a superfície clara do padrão Kora a cor
+   de texto do Forge ficava abaixo de 4.5:1. */
 .previewTitulo {
   margin: 0;
-  font-size: var(--forge-text-lg);
-  line-height: var(--forge-leading-lg);
+  font-size: var(--forge-text-md);
+  line-height: var(--forge-leading-md);
   font-weight: 600;
-  color: var(--forge-text);
+  color: var(--preview-cor-texto);
 }
 
 .previewReset {
-  padding: var(--forge-space-1) var(--forge-space-3);
+  min-height: var(--forge-control-md);
+  padding: 0 var(--forge-space-3);
+  font: inherit;
   font-size: var(--forge-text-xs);
   line-height: var(--forge-leading-xs);
-  color: var(--forge-text-muted);
+  font-weight: 600;
+  color: var(--preview-cor-texto);
   background: transparent;
-  border: 1px solid var(--forge-border);
-  border-radius: var(--forge-radius-sm);
+  border: 1px solid var(--preview-cor-borda, currentColor);
+  border-radius: var(--preview-raio-md);
   cursor: pointer;
-  transition: border-color var(--forge-motion-rapido), color var(--forge-motion-rapido);
+  transition: border-color var(--forge-motion-fast), background-color var(--forge-motion-fast);
 }
 
-.previewReset:hover {
-  border-color: var(--forge-text-muted);
-  color: var(--forge-text);
+.previewReset:hover:not(:disabled) {
+  border-color: var(--preview-cor-texto-secundario);
+  background: var(--preview-cor-fundo);
+}
+
+.previewReset:disabled {
+  cursor: progress;
+  opacity: 0.6;
 }
 
 .previewAmostra {
@@ -99,14 +162,26 @@
 .previewCor {
   width: 32px;
   height: 32px;
-  border-radius: var(--forge-radius-sm);
-  border: 1px solid var(--forge-border);
   flex-shrink: 0;
-  transition: transform var(--forge-motion-rapido);
+  border-radius: var(--preview-raio-md);
+  border: 1px solid var(--preview-cor-borda, transparent);
+  background: var(--amostra);
 }
 
-.previewCor:hover {
-  transform: scale(1.1);
+.amostraFundo {
+  --amostra: var(--preview-cor-fundo);
+}
+
+.amostraSuperficie {
+  --amostra: var(--preview-cor-superficie);
+}
+
+.amostraTexto {
+  --amostra: var(--preview-cor-texto);
+}
+
+.amostraAcento {
+  --amostra: var(--preview-cor-acento);
 }
 
 .previewTexto {

@@ -3,29 +3,41 @@
   align-items: center;
   justify-content: center;
   gap: var(--forge-space-2);
-  min-height: 32px;
+  min-height: var(--forge-control-md);
   padding: 0 var(--forge-space-4);
   border: 1px solid transparent;
   border-radius: var(--forge-radius-md);
   font-size: var(--forge-text-sm);
   line-height: var(--forge-leading-sm);
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
-  transition: background-color var(--forge-motion-fast), border-color var(--forge-motion-fast), color var(--forge-motion-fast);
+  user-select: none;
+  transition: background-color var(--forge-motion-fast), border-color var(--forge-motion-fast), color var(--forge-motion-fast), transform var(--forge-motion-fast);
+}
+
+.botao:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
 .botao:disabled {
   cursor: not-allowed;
-  opacity: 0.6;
+  opacity: 0.5;
+}
+
+.botao[aria-busy="true"] {
+  cursor: progress;
+  opacity: 0.85;
 }
 
 .primario {
   background: var(--forge-accent);
-  color: var(--forge-bg);
+  color: var(--forge-on-accent);
+  box-shadow: var(--forge-shadow-1);
 }
 
 .primario:hover:not(:disabled) {
-  filter: brightness(1.08);
+  background: var(--forge-accent-hover);
 }
 
 .secundario {
@@ -35,21 +47,27 @@
 }
 
 .secundario:hover:not(:disabled) {
-  border-color: var(--forge-text-muted);
+  background: var(--forge-surface-3);
+  border-color: var(--forge-border-strong);
 }
 
 .fantasma {
   background: transparent;
-  color: var(--forge-text);
+  color: var(--forge-text-muted);
 }
 
 .fantasma:hover:not(:disabled) {
   background: var(--forge-surface-2);
+  color: var(--forge-text);
 }
 
 .destrutivo {
   background: var(--forge-danger);
   color: var(--forge-text);
+}
+
+.destrutivo:hover:not(:disabled) {
+  background: var(--forge-danger-hover);
 }
 
 .spinner {
@@ -70,5 +88,7 @@
 @media (prefers-reduced-motion: reduce) {
   .spinner {
     animation: none;
+    border-right-color: currentColor;
+    opacity: 0.6;
   }
 }

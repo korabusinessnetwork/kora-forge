@@ -32,6 +32,15 @@ Ferramenta de trabalho para sessões longas em desktop, não vitrine.
 | `--forge-warning` | `#E0B341` | aviso do motor de regras |
 | `--forge-danger` | `#E0574A` | erro, ação destrutiva |
 | `--forge-info` | `#5B9BD5` | dica, sugestão do copiloto |
+| `--forge-sidebar` | `#111317` | segunda camada neutra: barra lateral |
+| `--forge-surface-3` | `#252931` | hover de elemento elevado, contador |
+| `--forge-border-strong` | `#383D47` | borda em hover, tracejado de vazio, scrollbar |
+| `--forge-text-subtle` | `#858B95` | texto terciário (≥4.5:1 sobre `bg`, `surface` e `surface-2`; nunca sobre `surface-3`) |
+| `--forge-accent-hover` | `#F6B878` | hover da ação primária e de link |
+| `--forge-on-accent` | `#1A1206` | texto sobre o acento |
+| `--forge-success-weak` / `warning-weak` / `danger-weak` / `info-weak` | `#15281E` / `#2C2412` / `#2E1614` / `#15212D` | fundo tingido de selo e aviso, sempre com o texto no tom cheio |
+| `--forge-danger-hover` | `#E86D61` | hover da ação destrutiva |
+| `--forge-overlay` | `rgba(6,7,9,.72)` | fundo atrás de gaveta e diálogo |
 
 Tema claro entra na Fase 5 (ver `docs/09_BACKLOG/README.md`) e usa os mesmos nomes de token com outros valores.
 Nenhum componente pode ter cor fora de token.
@@ -63,6 +72,35 @@ Mono é obrigatório em: caminho de arquivo, comando, log, nome de tabela, chave
 | `--forge-motion-fast` | `120ms ease-out` |
 | `--forge-motion-base` | `200ms ease-out` |
 | `--forge-focus-ring` | `0 0 0 2px var(--forge-bg), 0 0 0 4px var(--forge-accent)` |
+| `--forge-shadow-3` | `0 24px 64px rgba(0,0,0,.6)`: gaveta e diálogo |
+| `--forge-ease-out` / `--forge-motion-enter` | `cubic-bezier(.16,1,.3,1)` / `240ms` com essa curva: entrada de painel |
+| `--forge-radius-pill` | `999px`: selo e contador |
+| `--forge-control-sm / md / lg` | `28 / 32 / 40` px de altura de controle |
+| `--forge-sidebar-width`, `--forge-topbar-height` | `232`, `48` px |
+| `--forge-content-width`, `--forge-content-narrow` | `1080`, `640` px; Studio, Chat e AutoForge usam a largura inteira |
+| `--forge-measure` | `68ch`: largura máxima de parágrafo |
+| `--forge-tracking-tight` | `-0.015em` em `h1` e `h2` |
+| `--forge-z-sticky / overlay / toast` | `10 / 100 / 200` |
+
+A guarda `src/styles/tokens.test.js` falha se algum `var(--forge-*)` usado no front não existir em
+`tokens.css`: nome errado de token não quebra build, só apaga a declaração em silêncio.
+
+### Ícones
+
+Um conjunto só, desenhado para o Forge, em `src/components/shared/Icone/`: grade 24, traço 1.75,
+pontas arredondadas, cor por `currentColor`. Decorativo por padrão (`aria-hidden`); com `rotulo`
+vira imagem com nome. Emoji ou glifo Unicode no lugar de ícone não entra.
+
+### Padrões de composição
+
+- **Sem eyebrow.** Rótulo pequeno em caixa alta acima de título não entra. Exceção: o contador de
+  progresso do wizard (`etapa x de y`), que carrega informação (regra 10).
+- **Sem barra lateral colorida em caixa** (borda de um lado só). Estado vai por borda inteira,
+  fundo tingido (`*-weak`) ou ícone na frente.
+- **Cartão não aninha cartão.** Dentro de painel, separação é por divisória ou espaço.
+- **Vazio** é caixa tracejada (`--forge-border-strong`) com a próxima ação dentro.
+- **Navegação**: barra lateral (`--forge-sidebar`) com ícone + rótulo; topo com trilha do projeto
+  ativo e o estado da API local. Abaixo de 860px a barra vira só ícones.
 
 Animação é funcional (mostrar de onde algo veio, indicar progresso). Nada decorativo.
 Respeitar `prefers-reduced-motion`.

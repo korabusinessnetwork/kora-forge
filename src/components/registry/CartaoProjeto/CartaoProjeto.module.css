@@ -1,37 +1,82 @@
+/* O cartão inteiro é o alvo: hover só na borda e no fundo, sem acento.
+   O âmbar fica para ação primária e estado; um grid de cartões âmbar no hover vira ruído. */
 .cartao {
   display: flex;
   flex-direction: column;
   gap: var(--forge-space-2);
+  height: 100%;
   padding: var(--forge-space-4);
   background: var(--forge-surface);
   border: 1px solid var(--forge-border);
   border-radius: var(--forge-radius-lg);
   color: var(--forge-text);
   text-decoration: none;
-  transition: border-color var(--forge-motion-fast);
+  transition: border-color var(--forge-motion-fast), background-color var(--forge-motion-fast);
 }
 
 .cartao:hover {
-  border-color: var(--forge-accent);
+  border-color: var(--forge-border-strong);
+  background: var(--forge-surface-2);
+  color: var(--forge-text);
+}
+
+.cartao:active {
+  background: var(--forge-surface-3);
 }
 
 .topo {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--forge-space-3);
 }
 
 .nome {
-  font-size: var(--forge-text-lg);
-  line-height: var(--forge-leading-lg);
+  min-width: 0;
+  font-size: var(--forge-text-md);
+  line-height: var(--forge-leading-md);
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--forge-space-1) var(--forge-space-2);
   font-size: var(--forge-text-sm);
   line-height: var(--forge-leading-sm);
   color: var(--forge-text-muted);
+}
+
+.separador {
+  color: var(--forge-text-subtle);
+}
+
+/* Pasta e data são consulta, não leitura: tom mais baixo, separados por divisória. */
+.rodape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--forge-space-1) var(--forge-space-3);
+  margin-top: auto;
+  padding-top: var(--forge-space-3);
+  border-top: 1px solid var(--forge-border);
+  font-size: var(--forge-text-xs);
+  line-height: var(--forge-leading-xs);
+  color: var(--forge-text-subtle);
+}
+
+.pasta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--forge-space-1);
+  min-width: 0;
+}
+
+.icone {
+  flex-shrink: 0;
 }
 
 .caminho {
@@ -43,7 +88,6 @@
 }
 
 .data {
-  font-size: var(--forge-text-xs);
-  line-height: var(--forge-leading-xs);
-  color: var(--forge-text-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }

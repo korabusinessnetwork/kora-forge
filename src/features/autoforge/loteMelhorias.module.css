@@ -2,10 +2,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--forge-space-3);
-  padding: var(--forge-space-4);
-  border: 1px solid var(--forge-border);
-  border-radius: var(--forge-radius-lg);
-  background: var(--forge-surface);
+  padding-top: var(--forge-space-5);
+  border-top: 1px solid var(--forge-border);
 }
 
 .cabecalho {
@@ -50,7 +48,8 @@
 
 .lote {
   border: 1px solid var(--forge-border);
-  border-radius: var(--forge-radius-md);
+  border-radius: var(--forge-radius-lg);
+  background: var(--forge-surface);
 }
 
 .lote > summary {
@@ -58,8 +57,17 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--forge-space-2);
-  padding: var(--forge-space-3);
+  align-items: center;
+  min-height: var(--forge-control-lg);
+  padding: var(--forge-space-3) var(--forge-space-4);
+  border-radius: var(--forge-radius-lg);
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
+  transition: background-color var(--forge-motion-fast);
+}
+
+.lote > summary:hover {
+  background: var(--forge-surface-2);
 }
 
 .lote > summary:focus-visible {
@@ -77,14 +85,16 @@
   padding-left: var(--forge-space-5);
 }
 
+/* Dentro do lote as propostas se separam por divisória: o lote já é o cartão. */
 .proposta {
   display: flex;
   flex-direction: column;
   gap: var(--forge-space-2);
-  padding: var(--forge-space-3);
-  border: 1px solid var(--forge-border);
-  border-radius: var(--forge-radius-md);
-  background: var(--forge-bg);
+  padding: var(--forge-space-3) 0;
+}
+
+.proposta + .proposta {
+  border-top: 1px solid var(--forge-border);
 }
 
 .linha {
@@ -102,6 +112,7 @@
 }
 
 .detalhesProposta > summary {
+  align-self: flex-start;
   color: var(--forge-text-muted);
   font-size: var(--forge-text-sm);
   list-style: none;
@@ -119,6 +130,7 @@
 
 .status {
   font-size: var(--forge-text-sm);
+  font-weight: 600;
 }
 
 .gerando,
@@ -163,6 +175,7 @@
 .selecao {
   display: inline-flex;
   align-items: center;
+  min-height: var(--forge-control-md);
   gap: var(--forge-space-2);
   color: var(--forge-text);
   font-size: var(--forge-text-sm);
@@ -171,6 +184,7 @@
 
 .selecao input {
   margin: 0;
+  accent-color: var(--forge-accent);
 }
 
 .lote > .sequencia {
@@ -214,9 +228,10 @@
   display: flex;
   flex-direction: column;
   gap: var(--forge-space-1);
-  padding: var(--forge-space-3);
+  padding: var(--forge-space-3) var(--forge-space-4);
   border: 1px solid var(--forge-border);
   border-radius: var(--forge-radius-md);
+  background: var(--forge-surface);
 }
 
 .itemProducao p {
@@ -235,6 +250,18 @@
   margin: 0;
 }
 
+/* Vazio é caixa tracejada; erro é borda e fundo de perigo com texto legível. */
+.vazio {
+  padding: var(--forge-space-4);
+  border: 1px dashed var(--forge-border-strong);
+  border-radius: var(--forge-radius-md);
+}
+
 .erro {
-  color: var(--forge-danger);
+  padding: var(--forge-space-3);
+  border: 1px solid var(--forge-danger);
+  border-radius: var(--forge-radius-md);
+  background: var(--forge-danger-weak);
+  color: var(--forge-text);
+  font-size: var(--forge-text-sm);
 }

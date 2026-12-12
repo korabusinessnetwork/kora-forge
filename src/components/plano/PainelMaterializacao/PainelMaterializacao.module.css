@@ -1,26 +1,84 @@
 .painel {
+  --estado-tom: var(--forge-accent);
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--forge-space-3);
-  padding: var(--forge-space-4);
+  align-items: stretch;
+  gap: var(--forge-space-4);
+  padding: var(--forge-space-5);
   border: 1px solid var(--forge-border);
   border-radius: var(--forge-radius-lg);
   background: var(--forge-surface);
 }
 
+.painel[data-estado='concluida'] {
+  --estado-tom: var(--forge-success);
+}
+
+.painel[data-estado='parado_em_falha'] {
+  --estado-tom: var(--forge-danger);
+}
+
+.painel[data-estado='abortada'] {
+  --estado-tom: var(--forge-warning);
+}
+
+.cabecalho {
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-1);
+}
+
 .titulo {
-  font-size: var(--forge-text-xs);
-  line-height: var(--forge-leading-xs);
+  font-size: var(--forge-text-md);
+  line-height: var(--forge-leading-md);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--forge-text-muted);
+  color: var(--forge-text);
 }
 
 .estado {
-  font-size: var(--forge-text-md);
-  line-height: var(--forge-leading-md);
+  display: flex;
+  align-items: center;
+  gap: var(--forge-space-2);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+  color: var(--forge-text);
+}
+
+.estadoIcone {
+  color: var(--estado-tom);
+}
+
+.progresso {
+  display: flex;
+  align-items: center;
+  gap: var(--forge-space-3);
+}
+
+.barra {
+  position: relative;
+  flex: 1 1 auto;
+  height: 4px;
+  border-radius: var(--forge-radius-pill);
+  background: var(--forge-surface-3);
+  overflow: hidden;
+}
+
+.barra::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--progresso, 0%);
+  border-radius: inherit;
+  background: var(--estado-tom);
+  transition: width var(--forge-motion-enter);
+}
+
+.contagem {
+  font-size: var(--forge-text-xs);
+  line-height: var(--forge-leading-xs);
+  font-weight: 600;
+  color: var(--forge-text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .resumo,
@@ -28,16 +86,30 @@
   font-size: var(--forge-text-sm);
   line-height: var(--forge-leading-sm);
   color: var(--forge-text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
+.saida {
+  flex-basis: 100%;
+  padding-left: calc(14px + var(--forge-space-2));
+}
+
+.codigo {
+  font-family: var(--forge-font-mono);
+  font-size: var(--forge-text-xs);
+  line-height: var(--forge-leading-xs);
+  color: var(--forge-danger);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Fila de comandos: lista dividida por linha fina, sem cartão por item. */
 .comandos {
   display: flex;
   flex-direction: column;
-  gap: var(--forge-space-2);
-  width: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
+  border-top: 1px solid var(--forge-border);
 }
 
 .comando {
@@ -45,14 +117,41 @@
   align-items: center;
   gap: var(--forge-space-2);
   flex-wrap: wrap;
+  min-height: var(--forge-control-lg);
+  padding: var(--forge-space-1) 0;
+  border-bottom: 1px solid var(--forge-border);
+}
+
+.marca {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  color: var(--forge-text-subtle);
+}
+
+.sucesso .marca {
+  color: var(--forge-success);
+}
+
+.falha .marca,
+.timeout .marca {
+  color: var(--forge-danger);
+}
+
+.rodando .marca {
+  color: var(--forge-accent);
 }
 
 .mono {
   font-family: var(--forge-font-mono);
   font-size: var(--forge-text-xs);
+  line-height: var(--forge-leading-xs);
   padding: var(--forge-space-1) var(--forge-space-2);
-  background: var(--forge-surface-2);
+  border: 1px solid transparent;
   border-radius: var(--forge-radius-sm);
+  background: var(--forge-bg);
+  color: var(--forge-text);
+  overflow-wrap: anywhere;
 }
 
 .decisao {
@@ -60,10 +159,24 @@
   flex-direction: column;
   align-items: flex-start;
   gap: var(--forge-space-3);
-  width: 100%;
   padding: var(--forge-space-4);
   border: 1px solid var(--forge-danger);
   border-radius: var(--forge-radius-md);
+  background: var(--forge-danger-weak);
+  color: var(--forge-text);
+}
+
+.decisaoTexto {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--forge-space-2);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+}
+
+.decisaoIcone {
+  margin-top: 2px;
+  color: var(--forge-danger);
 }
 
 .acoes {
@@ -76,17 +189,18 @@
 /* Comando selecionável troca o log exibido. Herda a cara do `.mono` para a fila continuar
    parecendo uma fila, e não uma barra de botões. */
 .selecionavel {
-  border: 1px solid transparent;
-  color: var(--forge-text);
-  cursor: pointer;
-  min-height: 32px;
+  min-height: var(--forge-control-md);
   text-align: left;
-  font-family: var(--forge-font-mono);
-  transition: border-color var(--forge-motion-fast);
+  cursor: pointer;
+  transition: border-color var(--forge-motion-fast), background-color var(--forge-motion-fast);
 }
 
 .selecionavel:hover {
-  border-color: var(--forge-border);
+  border-color: var(--forge-border-strong);
+}
+
+.selecionavel:active {
+  background: var(--forge-surface-2);
 }
 
 .selecionavel:focus-visible {
@@ -94,7 +208,9 @@
   box-shadow: var(--forge-focus-ring);
 }
 
-.ativo {
+/* Seleção atual: acento na borda, texto segue legível no tom normal. */
+.ativo,
+.ativo:hover {
   border-color: var(--forge-accent);
-  color: var(--forge-accent);
+  background: var(--forge-accent-weak);
 }

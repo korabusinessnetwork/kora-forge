@@ -5,6 +5,7 @@ import { atualizarSettings } from '../../services/settings.js';
 import Botao from '../../components/shared/Botao/Botao.jsx';
 import Campo from '../../components/shared/Campo/Campo.jsx';
 import Selecao from '../../components/shared/Selecao/Selecao.jsx';
+import Icone from '../../components/shared/Icone/Icone.jsx';
 import { mensagens } from '../../mensagens.js';
 import estilos from './PaginaConfig.module.css';
 
@@ -67,7 +68,8 @@ export default function FormularioConfig({ inicial }) {
     : null;
 
   return (
-    <form className={estilos.formulario} onSubmit={enviar} noValidate>
+    <form className={estilos.formulario} onSubmit={enviar} noValidate aria-labelledby="titulo-preferencias">
+      <h2 id="titulo-preferencias" className={estilos.painelTitulo}>{m.preferencias}</h2>
       <Campo
         id="workspace"
         rotulo={m.workspace.rotulo}
@@ -106,9 +108,19 @@ export default function FormularioConfig({ inicial }) {
 
       <div className={estilos.acoes}>
         <Botao tipo="submit" carregando={mutacao.isPending}>{m.salvar}</Botao>
-        {salvo ? <p role="status" className={estilos.sucesso}>{m.salvo}</p> : null}
-        {erroGeral ? <p role="alert" className={estilos.erro}>{erroGeral}</p> : null}
+        {salvo ? (
+          <p role="status" className={estilos.sucesso}>
+            <Icone nome="ok" tamanho={16} className={estilos.sucessoIcone} />
+            <span>{m.salvo}</span>
+          </p>
+        ) : null}
       </div>
+      {erroGeral ? (
+        <p role="alert" className={estilos.erro}>
+          <Icone nome="alerta" tamanho={16} className={estilos.erroIcone} />
+          <span>{erroGeral}</span>
+        </p>
+      ) : null}
     </form>
   );
 }

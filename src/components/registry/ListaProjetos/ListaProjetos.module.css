@@ -4,45 +4,122 @@
   gap: var(--forge-space-5);
 }
 
+/* Barra de filtros: busca ocupa o que sobra, status tem largura fixa; os dois alinham no topo
+   para rótulo, controle e microtexto ficarem na mesma linha de base. */
 .barra {
   display: grid;
-  grid-template-columns: 2fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 280px);
   gap: var(--forge-space-4);
   align-items: start;
+  padding-bottom: var(--forge-space-4);
+  border-bottom: 1px solid var(--forge-border);
+}
+
+.campoBusca,
+.campoStatus {
+  min-width: 0;
+}
+
+@media (max-width: 720px) {
+  .barra {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .estado {
   color: var(--forge-text-muted);
+  max-width: var(--forge-measure);
 }
 
 .erro {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
   gap: var(--forge-space-3);
-  padding: var(--forge-space-4);
+  padding: var(--forge-space-3) var(--forge-space-4);
   border: 1px solid var(--forge-danger);
   border-radius: var(--forge-radius-md);
-  background: var(--forge-surface);
+  background: var(--forge-danger-weak);
+  color: var(--forge-text);
+}
+
+.erroIcone {
+  color: var(--forge-danger);
+}
+
+.erroTexto {
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
 }
 
 .semResultado {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--forge-space-3);
-  padding: var(--forge-space-5);
-  border: 1px dashed var(--forge-border);
+  padding: var(--forge-space-7) var(--forge-space-5);
+  border: 1px dashed var(--forge-border-strong);
   border-radius: var(--forge-radius-lg);
+  text-align: center;
+}
+
+.semResultadoIcone {
+  color: var(--forge-text-subtle);
 }
 
 .cartoes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: var(--forge-space-4);
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* Esqueleto com a mesma caixa do cartão real: a grade não pula quando os dados chegam. */
+.esqueleto {
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-3);
+  min-height: 132px;
+  padding: var(--forge-space-4);
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-lg);
+  background: var(--forge-surface);
+}
+
+.linhaForte,
+.linha,
+.linhaCurta {
+  display: block;
+  height: var(--forge-space-3);
+  border-radius: var(--forge-radius-sm);
+  background: var(--forge-surface-2);
+  animation: pulso 1.4s var(--forge-ease-out) infinite alternate;
+}
+
+.linhaForte {
+  width: 55%;
+  height: var(--forge-space-4);
+}
+
+.linha {
+  width: 80%;
+}
+
+.linhaCurta {
+  width: 40%;
+  margin-top: auto;
+}
+
+@keyframes pulso {
+  from {
+    background: var(--forge-surface-2);
+  }
+
+  to {
+    background: var(--forge-surface-3);
+  }
 }
 
 .vazio {

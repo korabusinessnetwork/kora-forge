@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import Botao from '../../shared/Botao/Botao.jsx';
 import Chave from '../../shared/Chave/Chave.jsx';
+import Icone from '../../shared/Icone/Icone.jsx';
 import { caminhoDeEditor } from '../../../utils/caminhoDeEditor.js';
 import { mensagens } from '../../../mensagens.js';
 import estilos from './TelaFinal.module.css';
@@ -35,39 +36,55 @@ export default function TelaFinal({ materializacao, projeto, onAbrir = null, abr
 
   return (
     <section className={estilos.tela} aria-labelledby="titulo-tela-final" data-estado={materializacao.estado}>
-      <h2 id="titulo-tela-final" className={estilos.titulo}>{textos.titulo}</h2>
-      <p className={estilos.micro}>{textos.micro}</p>
+      <header className={estilos.cabecalho}>
+        <span className={estilos.selo}>
+          <Icone nome={abortada ? 'alerta' : 'ok'} tamanho={20} />
+        </span>
+        <div className={estilos.cabecalhoTexto}>
+          <h2 id="titulo-tela-final" className={estilos.titulo}>{textos.titulo}</h2>
+          <p className={estilos.micro}>{textos.micro}</p>
+        </div>
+      </header>
 
-      <p className={estilos.nome}>{projeto.nome}</p>
-      <Chave valor={materializacao.raiz} rotulo={m.caminho} />
-
-      <p className={estilos.resumo}>{textos.resumo(criados, rodados)}</p>
-      {!abortada ? <p className={estilos.detalhe}>{m.detalhe(sobrescritos, pulados)}</p> : null}
+      <div className={estilos.projeto}>
+        <p className={estilos.nome}>{projeto.nome}</p>
+        <Chave valor={materializacao.raiz} rotulo={m.caminho} />
+        <p className={estilos.resumo}>{textos.resumo(criados, rodados)}</p>
+        {!abortada ? <p className={estilos.detalhe}>{m.detalhe(sobrescritos, pulados)}</p> : null}
+      </div>
 
       {url ? (
         <div className={estilos.endereco}>
-          <p className={estilos.subtitulo}>{m.urlTitulo}</p>
-          <a className={estilos.link} href={url} target="_blank" rel="noreferrer">{url}</a>
+          <h3 className={estilos.subtitulo}>{m.urlTitulo}</h3>
+          <a className={estilos.url} href={url} target="_blank" rel="noreferrer">
+            <span>{url}</span>
+            <Icone nome="externo" tamanho={14} />
+          </a>
           <p className={estilos.micro}>{m.urlMicro}</p>
           <Chave valor={url} rotulo={m.rotuloUrl} />
         </div>
       ) : null}
 
-      <div className={estilos.acoes}>
-        {linkDoEditor ? (
-          <a className={estilos.atalho} href={linkDoEditor}>{m.abrirNoEditor}</a>
-        ) : null}
-        {onAbrir ? (
-          <Botao variante="secundario" carregando={abrindo} onClick={onAbrir}>{m.abrirPasta}</Botao>
-        ) : null}
-        <Link className={estilos.link} to={`/projetos/${projeto.id}`}>{m.verProjeto}</Link>
+      <div className={estilos.saidas}>
+        <div className={estilos.acoes}>
+          {linkDoEditor ? (
+            <a className={estilos.atalho} href={linkDoEditor}>{m.abrirNoEditor}</a>
+          ) : null}
+          {onAbrir ? (
+            <Botao variante="secundario" carregando={abrindo} onClick={onAbrir}>{m.abrirPasta}</Botao>
+          ) : null}
+          <Link className={estilos.link} to={`/projetos/${projeto.id}`}>{m.verProjeto}</Link>
+        </div>
+
+        {linkDoEditor ? <p className={estilos.detalhe}>{m.abrirNoEditorMicro}</p> : null}
+        {onAbrir ? <p className={estilos.detalhe}>{m.abrirPastaMicro}</p> : null}
       </div>
 
-      {linkDoEditor ? <p className={estilos.detalhe}>{m.abrirNoEditorMicro}</p> : null}
-      {onAbrir ? <p className={estilos.detalhe}>{m.abrirPastaMicro}</p> : null}
-
       {erroAoAbrir ? (
-        <p role="alert" className={estilos.erro}>{erroAoAbrir.message ?? mensagens.estados.erroGenerico}</p>
+        <p role="alert" className={estilos.erro}>
+          <Icone nome="alerta" tamanho={16} className={estilos.erroIcone} />
+          <span>{erroAoAbrir.message ?? mensagens.estados.erroGenerico}</span>
+        </p>
       ) : null}
     </section>
   );

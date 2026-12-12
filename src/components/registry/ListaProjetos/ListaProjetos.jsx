@@ -2,9 +2,14 @@ import { STATUS_PROJETO } from '@shared/schemas/projeto.js';
 import Botao from '../../shared/Botao/Botao.jsx';
 import Campo from '../../shared/Campo/Campo.jsx';
 import Selecao from '../../shared/Selecao/Selecao.jsx';
+import Icone from '../../shared/Icone/Icone.jsx';
 import CartaoProjeto from '../CartaoProjeto/CartaoProjeto.jsx';
 import { mensagens } from '../../../mensagens.js';
 import estilos from './ListaProjetos.module.css';
+
+// Quantos cartões-fantasma o carregamento mostra: o bastante para a grade não pular quando
+// os projetos chegam, sem fingir uma contagem que ainda não se sabe.
+const ESQUELETOS = [1, 2, 3];
 
 // Organism. Registry com busca e filtro por status. Quatro estados, mais "sem resultado".
 export default function ListaProjetos({
@@ -33,23 +38,39 @@ export default function ListaProjetos({
           value={busca}
           onChange={(evento) => onBuscaChange(evento.target.value)}
           autoComplete="off"
+          className={estilos.campoBusca}
         />
-        <Campo id="status" rotulo={m.filtro.rotulo} microtexto={m.filtro.micro}>
+        <Campo id="status" rotulo={m.filtro.rotulo} microtexto={m.filtro.micro} className={estilos.campoStatus}>
           <Selecao id="status" valor={status} onChange={onStatusChange} opcoes={opcoesStatus} />
         </Campo>
       </div>
 
-      {carregando ? <p role="status" className={estilos.estado}>{mensagens.estados.carregando}</p> : null}
+      {carregando ? (
+        <>
+          <p role="status" className="so-leitor">{mensagens.estados.carregando}</p>
+          <div className={estilos.cartoes} aria-hidden="true">
+            {ESQUELETOS.map((chave) => (
+              <div key={chave} className={estilos.esqueleto}>
+                <span className={estilos.linhaForte} />
+                <span className={estilos.linha} />
+                <span className={estilos.linhaCurta} />
+              </div>
+            ))}
+          </div>
+        </>
+      ) : null}
 
       {erro ? (
         <div role="alert" className={estilos.erro}>
-          <p>{erro}</p>
+          <Icone nome="alerta" tamanho={16} className={estilos.erroIcone} />
+          <p className={estilos.erroTexto}>{erro}</p>
           <Botao variante="secundario" onClick={onTentarDeNovo}>{mensagens.estados.tentarDeNovo}</Botao>
         </div>
       ) : null}
 
       {!carregando && !erro && filtrando && projetos.length === 0 ? (
         <div className={estilos.semResultado}>
+          <Icone nome="busca" tamanho={20} className={estilos.semResultadoIcone} />
           <h2>{m.semResultado.titulo}</h2>
           <p className={estilos.estado}>{m.semResultado.texto}</p>
           <Botao variante="secundario" onClick={onLimparFiltros}>{m.semResultado.limpar}</Botao>

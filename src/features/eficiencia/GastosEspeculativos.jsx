@@ -1,8 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { obterGastosEspeculativos } from '../../services/eficiencia.js';
 import Botao from '../../components/shared/Botao/Botao.jsx';
+import Icone from '../../components/shared/Icone/Icone.jsx';
+import Selo from '../../components/shared/Selo/Selo.jsx';
 import { mensagens } from '../../mensagens.js';
 import { formatarInteiro, formatarUsd } from './formatar.js';
+import Indicador from './Indicador.jsx';
 import estilos from './GastosEspeculativos.module.css';
 
 const m = mensagens.eficiencia.gastosEspeculativos;
@@ -19,6 +22,7 @@ export default function GastosEspeculativos({ periodo }) {
   if (consulta.isError) {
     return (
       <div role="alert" className={estilos.erro}>
+        <Icone nome="alerta" className={estilos.iconeErro} />
         <p>{consulta.error?.message ?? mensagens.estados.erroGenerico}</p>
         <Botao variante="secundario" onClick={() => consulta.refetch()}>{mensagens.estados.tentarDeNovo}</Botao>
       </div>
@@ -33,22 +37,19 @@ export default function GastosEspeculativos({ periodo }) {
         <p>{m.descricao}</p>
       </header>
 
+      {/* Mesma faixa de métricas do painel: uma superfície, três células, números tabulares. */}
       <div className={estilos.indicadores}>
-        <div className={estilos.indicador}>
-          <span>{m.tokensEntrada}</span>
-          <strong>{formatarInteiro(dados.tokensEntrada)}</strong>
-        </div>
-        <div className={estilos.indicador}>
-          <span>{m.tokensSaida}</span>
-          <strong>{formatarInteiro(dados.tokensSaida)}</strong>
-        </div>
-        <div className={estilos.indicador}>
-          <span>{m.chamadas}</span>
-          <strong>{formatarInteiro(dados.chamadasTotal)}</strong>
-        </div>
+        <Indicador rotulo={m.tokensEntrada} valor={formatarInteiro(dados.tokensEntrada)} />
+        <Indicador rotulo={m.tokensSaida} valor={formatarInteiro(dados.tokensSaida)} />
+        <Indicador rotulo={m.chamadas} valor={formatarInteiro(dados.chamadasTotal)} />
       </div>
 
-      {dados.chamadasTotal === 0 ? <p className={estilos.vazio}>{m.vazio}</p> : null}
+      {dados.chamadasTotal === 0 ? (
+        <p className={estilos.vazio}>
+          <Icone nome="info" className={estilos.iconeVazio} />
+          <span>{m.vazio}</span>
+        </p>
+      ) : null}
 
       <section className={estilos.cenarios} aria-labelledby="titulo-cenarios-claude">
         <h3 id="titulo-cenarios-claude">{m.cenarios}</h3>
@@ -64,8 +65,10 @@ export default function GastosEspeculativos({ periodo }) {
               {dados.modelos.map((modelo) => (
                 <tr key={modelo.id}>
                   <th scope="row">
-                    {modelo.nome}
-                    {modelo.padraoKora ? <span className={estilos.selo}>{m.padraoKora}</span> : null}
+                    <span className={estilos.modelo}>
+                      <span>{modelo.nome}</span>
+                      {modelo.padraoKora ? <Selo estado="recomendado">{m.padraoKora}</Selo> : null}
+                    </span>
                   </th>
                   <td className={estilos.numero}>{formatarUsd(modelo.custoEstimadoUsd)}</td>
                 </tr>

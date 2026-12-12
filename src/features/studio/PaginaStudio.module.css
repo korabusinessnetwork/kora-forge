@@ -1,88 +1,223 @@
-/* Casca do Studio. UI da ferramenta: só --forge-* (P-06). O arranjo das três colunas mora no
-   LayoutStudio; aqui fica só o cabeçalho e a barra de ações. */
+/* Casca do Studio. UI da ferramenta: só --forge-* (P-06).
+   Layout de editor: barra de ferramentas, avisos (quando há) e três colunas. A página ocupa a
+   altura da viewport menos o topo da casca e o padding dela, e cada coluna rola sozinha: o canvas
+   fica sempre à vista, por mais longa que seja a lista de tokens. */
 
 .pagina {
   display: flex;
   flex-direction: column;
-  gap: var(--forge-space-4);
+  gap: var(--forge-space-3);
+  height: calc(100vh - var(--forge-topbar-height) - 2 * var(--forge-space-6));
+  min-height: 0;
 }
 
-.cabecalho {
+/* ---------- Barra de ferramentas ---------- */
+
+.ferramentas {
   display: flex;
-  flex-direction: column;
-  gap: var(--forge-space-1);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--forge-space-3) var(--forge-space-5);
+  flex: none;
+  padding-bottom: var(--forge-space-3);
+  border-bottom: 1px solid var(--forge-border);
 }
 
-.cabecalho h1 {
-  margin: 0;
-  font-size: var(--forge-text-lg);
-  line-height: var(--forge-leading-lg);
+.identidade {
+  display: flex;
+  align-items: center;
+  gap: var(--forge-space-2);
+  min-width: 0;
+  flex: 1 1 320px;
 }
 
 .voltar {
-  margin: 0;
-  font-size: var(--forge-text-sm);
-  line-height: var(--forge-leading-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--forge-control-md);
+  height: var(--forge-control-md);
+  border-radius: var(--forge-radius-md);
+  color: var(--forge-text-muted);
+  transition: background-color var(--forge-motion-fast), color var(--forge-motion-fast);
 }
 
-.micro {
+.voltar:hover {
+  background: var(--forge-surface-2);
+  color: var(--forge-text);
+}
+
+.tituloBloco {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.titulo {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--forge-text-md);
+  line-height: var(--forge-leading-md);
+  font-weight: 600;
+  letter-spacing: var(--forge-tracking-tight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* O estado do salvar é metadado do título, não aviso: texto pequeno e discreto, que só ganha cor
+   quando há algo por salvar. */
+.situacao p {
   margin: 0;
   font-size: var(--forge-text-xs);
   line-height: var(--forge-leading-xs);
-  color: var(--forge-text-muted);
 }
 
-.acoes {
+.discreto {
+  color: var(--forge-text-subtle);
+}
+
+.naoSalvo {
   display: flex;
-  flex-direction: column;
+  align-items: baseline;
   gap: var(--forge-space-2);
-  padding: var(--forge-space-4);
-  background: var(--forge-surface);
-  border: 1px solid var(--forge-border);
-  border-radius: var(--forge-radius-md);
+  color: var(--forge-warning);
+}
+
+.naoSalvo::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--forge-radius-pill);
+  background: currentColor;
+  transform: translateY(-1px);
 }
 
 .botoes {
   display: flex;
-  gap: var(--forge-space-2);
   flex-wrap: wrap;
+  align-items: center;
+  gap: var(--forge-space-1);
 }
 
-.naoSalvo {
-  margin: 0;
-  font-size: var(--forge-text-xs);
-  line-height: var(--forge-leading-xs);
-  color: var(--forge-warning);
+/* O nome da ação vai junto do verbo: "Desfazer adicionar Seção". Desfazer sozinho obriga a
+   lembrar o que acabou de acontecer, que é a carga que o Forge existe para tirar. */
+.acaoNome {
+  max-width: 16ch;
+  margin-left: var(--forge-space-2);
+  overflow: hidden;
+  color: var(--forge-text-subtle);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+  display: inline-block;
 }
 
-.erroSalvar {
-  margin: 0;
-  padding-left: var(--forge-space-5);
-  font-size: var(--forge-text-xs);
-  line-height: var(--forge-leading-xs);
-  color: var(--forge-danger);
+.divisor {
+  width: 1px;
+  height: var(--forge-space-5);
+  margin: 0 var(--forge-space-2);
+  background: var(--forge-border);
 }
 
-/* Item fora do catálogo. Aviso, e não erro: o desenho está inteiro, o que falta é o item.
-   Fica no topo porque bloqueia o salvar, e bloqueio escondido é pior que erro. */
-.pendencias {
+/* Desabilitado tem de parecer desabilitado e continuar legível: em vez da opacidade pela metade
+   do átomo, a barra usa texto sutil sobre superfície neutra. */
+.ferramentas .historico:disabled,
+.ferramentas .inerte:disabled {
+  opacity: 1;
+  color: var(--forge-text-subtle);
+}
+
+.ferramentas .salvar:disabled {
+  opacity: 1;
+  background: var(--forge-surface-2);
+  border-color: var(--forge-border);
+  color: var(--forge-text-subtle);
+}
+
+.ferramentas .salvar[aria-busy='true'] {
+  background: var(--forge-accent);
+  color: var(--forge-on-accent);
+}
+
+/* ---------- Avisos ---------- */
+
+.avisos {
   display: flex;
   flex-direction: column;
-  gap: var(--forge-space-1);
+  gap: var(--forge-space-2);
+  flex: none;
+}
+
+.aviso,
+.pendencias,
+.erroSalvar {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--forge-space-3);
   padding: var(--forge-space-3) var(--forge-space-4);
-  background: var(--forge-surface);
-  border: 1px solid var(--forge-warning);
+  border: 1px solid var(--forge-border);
   border-radius: var(--forge-radius-md);
+  color: var(--forge-text);
   font-size: var(--forge-text-sm);
   line-height: var(--forge-leading-sm);
 }
 
-.pendencias p {
+.aviso {
+  background: var(--forge-info-weak);
+}
+
+.aviso .avisoIcone {
+  color: var(--forge-info);
+}
+
+/* Item fora do catálogo. Aviso, e não erro: o desenho está inteiro, o que falta é o item. Fica no
+   topo porque bloqueia o salvar, e bloqueio escondido é pior que erro. */
+.pendencias {
+  background: var(--forge-warning-weak);
+}
+
+.pendencias .avisoIcone {
+  color: var(--forge-warning);
+}
+
+.erroSalvar {
+  align-items: center;
+  background: var(--forge-danger-weak);
+}
+
+.erroSalvar .avisoIcone {
+  color: var(--forge-danger);
+}
+
+.avisoIcone {
+  flex: none;
+  margin-top: 2px;
+}
+
+.avisoCorpo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-1);
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.avisoCorpo p {
   margin: 0;
   color: var(--forge-text-muted);
 }
 
-.pendencias ul {
+ul.avisoCorpo {
+  padding: 0;
+  list-style: none;
+}
+
+.listaPendentes {
   margin: 0;
   padding-left: var(--forge-space-5);
   color: var(--forge-text-muted);
@@ -91,34 +226,138 @@
   line-height: var(--forge-leading-xs);
 }
 
-.aviso {
-  display: flex;
-  flex-direction: column;
-  gap: var(--forge-space-1);
-  padding: var(--forge-space-3) var(--forge-space-4);
-  background: var(--forge-accent-weak);
-  border: 1px solid var(--forge-border);
-  border-radius: var(--forge-radius-md);
-  font-size: var(--forge-text-sm);
-  line-height: var(--forge-leading-sm);
+/* ---------- Colunas ---------- */
+
+.colunas {
+  display: grid;
+  grid-template-columns: minmax(232px, 264px) minmax(0, 1fr) minmax(280px, 320px);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: 'esquerda centro direita';
+  gap: var(--forge-space-4);
+  flex: 1;
+  min-height: 0;
 }
 
-.aviso p {
+.esquerda,
+.direita {
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-6);
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.esquerda {
+  grid-area: esquerda;
+  padding-right: var(--forge-space-4);
+  border-right: 1px solid var(--forge-border);
+}
+
+.direita {
+  grid-area: direita;
+  padding-left: var(--forge-space-4);
+  border-left: 1px solid var(--forge-border);
+}
+
+.centro {
+  grid-area: centro;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Abaixo disso três colunas espremem o canvas. O painel direito desce para baixo dele, a página
+   volta a rolar inteira e as camadas ficam presas ao lado, com rolagem própria. */
+@media (max-width: 1100px) {
+  .pagina {
+    height: auto;
+  }
+
+  .colunas {
+    grid-template-columns: minmax(220px, 248px) minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    grid-template-areas:
+      'esquerda centro'
+      'esquerda direita';
+    align-items: start;
+  }
+
+  .esquerda {
+    position: sticky;
+    top: calc(var(--forge-topbar-height) + var(--forge-space-4));
+    max-height: calc(100vh - var(--forge-topbar-height) - 2 * var(--forge-space-6));
+  }
+
+  .centro {
+    height: calc(100vh - var(--forge-topbar-height) - 2 * var(--forge-space-6) - var(--forge-space-8));
+  }
+
+  .direita {
+    overflow: visible;
+    padding: var(--forge-space-4) 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--forge-border);
+  }
+}
+
+/* Tela estreita: pilha, com o canvas logo depois da barra, porque é ele que mostra o resultado. */
+@media (max-width: 860px) {
+  .colunas {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas:
+      'centro'
+      'esquerda'
+      'direita';
+  }
+
+  .esquerda {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    padding: var(--forge-space-4) 0 0;
+    border-right: 0;
+    border-top: 1px solid var(--forge-border);
+  }
+
+  .centro {
+    height: auto;
+    min-height: 420px;
+  }
+}
+
+/* ---------- Estados da página inteira ---------- */
+
+.estado {
   margin: 0;
-  color: var(--forge-text-muted);
-}
-
-.estado,
-.erro {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--forge-space-3);
   font-size: var(--forge-text-sm);
   line-height: var(--forge-leading-sm);
   color: var(--forge-text-muted);
 }
 
 .erro {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--forge-space-3);
+  padding: var(--forge-space-3) var(--forge-space-4);
+  background: var(--forge-danger-weak);
+  border: 1px solid var(--forge-danger);
+  border-radius: var(--forge-radius-md);
+  color: var(--forge-text);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+}
+
+.erro p {
+  margin: 0;
+  flex: 1;
+}
+
+.erro .avisoIcone {
+  margin-top: 0;
   color: var(--forge-danger);
 }

@@ -8,6 +8,7 @@ import Botao from '../../components/shared/Botao/Botao.jsx';
 import Campo from '../../components/shared/Campo/Campo.jsx';
 import Chave from '../../components/shared/Chave/Chave.jsx';
 import Selo from '../../components/shared/Selo/Selo.jsx';
+import Icone from '../../components/shared/Icone/Icone.jsx';
 import { ESTADO_SELO_POR_STATUS } from '../../components/registry/CartaoProjeto/CartaoProjeto.jsx';
 import { formatarData } from '../../utils/formatarData.js';
 import { mensagens } from '../../mensagens.js';
@@ -41,6 +42,7 @@ export default function PaginaProjeto() {
     const naoEncontrado = consulta.error?.codigo === 'FORGE_NOT_FOUND';
     return (
       <div role="alert" className={estilos.erro}>
+        <Icone nome="alerta" tamanho={16} className={estilos.erroIcone} />
         <p>{naoEncontrado ? m.naoEncontrado : (consulta.error?.message ?? mensagens.estados.erroGenerico)}</p>
         {naoEncontrado ? <Link to="/">{m.voltar}</Link> : <Botao variante="secundario" onClick={() => consulta.refetch()}>{mensagens.estados.tentarDeNovo}</Botao>}
       </div>
@@ -58,10 +60,13 @@ export default function PaginaProjeto() {
     atualizar.mutate({ nome: nomeNovo.trim() });
   };
 
+  const feitas = blueprint.payload.etapasConcluidas.length + blueprint.payload.assumidas.length;
+  const bloqueios = regras.data?.bloqueios ?? 0;
+
+  // A volta para a lista mora na trilha da casca ("Projetos > nome"); repetir o link aqui
+  // duplicava o mesmo caminho a poucos pixels de distância.
   return (
     <section className={estilos.pagina} aria-labelledby="titulo-projeto">
-      <p className={estilos.voltar}><Link to="/">{m.voltar}</Link></p>
-
       <div className={estilos.cabecalho}>
         {editando ? (
           <form className={estilos.formNome} onSubmit={salvarNome} noValidate>
@@ -77,50 +82,70 @@ export default function PaginaProjeto() {
             <Selo estado={ESTADO_SELO_POR_STATUS[projeto.status]} />
           </div>
         )}
+        {/* Renomear e arquivar são manutenção, não o próximo passo: ficam discretas no canto. */}
         <div className={estilos.acoes}>
-          {!editando && !arquivado ? <Botao variante="secundario" onClick={() => { setNomeNovo(projeto.nome); setEditando(true); }}>{m.renomear}</Botao> : null}
+          {!editando && !arquivado ? <Botao variante="fantasma" onClick={() => { setNomeNovo(projeto.nome); setEditando(true); }}>{m.renomear}</Botao> : null}
           {arquivado
             ? <Botao variante="secundario" carregando={atualizar.isPending} onClick={() => atualizar.mutate({ arquivado: false })}>{m.restaurar}</Botao>
             : <Botao variante="fantasma" carregando={atualizar.isPending} onClick={() => atualizar.mutate({ arquivado: true })}>{m.arquivar}</Botao>}
         </div>
       </div>
 
-      {erroGeral ? <p role="alert" className={estilos.erroTexto}>{erroGeral}</p> : null}
-      {arquivado ? <p role="note" className={estilos.aviso}>{m.arquivado}</p> : null}
-
-      <dl className={estilos.dados}>
-        <div><dt>{m.preset}</dt><dd>{projeto.presetNome} <span className={estilos.mono}>v{projeto.presetVersao}</span></dd></div>
-        <div><dt>{m.etapaAtual}</dt><dd>{mensagens.etapas[blueprint.payload.etapaAtual]}</dd></div>
-        <div><dt>{m.caminho}</dt><dd>{projeto.caminhoDisco ? <Chave valor={projeto.caminhoDisco} rotulo={m.caminho} /> : <span className={estilos.estado}>{m.semCaminho}</span>}</dd></div>
-        <div><dt>{m.blueprintVersao}</dt><dd><span className={estilos.mono}>v{blueprint.versao}</span> · {formatarData(blueprint.criadoEm)}</dd></div>
-      </dl>
-
-      {!arquivado ? (
-        <p className={estilos.progresso}>
-          <Link to={`/projetos/${projeto.id}/wizard`} className={estilos.acaoPrimaria}>
-            {blueprint.payload.etapasConcluidas.length + blueprint.payload.assumidas.length > 0 ? m.continuar : m.comecar}
-          </Link>
-          <span className={estilos.estado}>{m.progresso(blueprint.payload.etapasConcluidas.length + blueprint.payload.assumidas.length, etapasDoPreset.length)}</span>
-          <span className={regras.data?.bloqueios ? estilos.erroTexto : estilos.estado}>
-            {regras.data ? (regras.data.bloqueios > 0 ? mensagens.regras.bloqueiosAbertos(regras.data.bloqueios) : mensagens.regras.semBloqueios) : ''}
-          </span>
+      {erroGeral ? (
+        <p role="alert" className={estilos.erroFaixa}>
+          <Icone nome="alerta" tamanho={16} className={estilos.erroIcone} />
+          <span>{erroGeral}</span>
+        </p>
+      ) : null}
+      {arquivado ? (
+        <p role="note" className={estilos.aviso}>
+          <Icone nome="info" tamanho={16} className={estilos.avisoIcone} />
+          <span>{m.arquivado}</span>
         </p>
       ) : null}
 
-      <p className={estilos.progresso}>
-        <Link to={`/projetos/${projeto.id}/studio`}>{mensagens.studio.abrir}</Link>
-        <span className={estilos.estado}>{mensagens.studio.micro}</span>
-      </p>
+      <div className={estilos.painel}>
+        <dl className={estilos.dados}>
+          <div className={estilos.dado}><dt>{m.preset}</dt><dd>{projeto.presetNome} <span className={estilos.mono}>v{projeto.presetVersao}</span></dd></div>
+          <div className={estilos.dado}><dt>{m.etapaAtual}</dt><dd>{mensagens.etapas[blueprint.payload.etapaAtual]}</dd></div>
+          <div className={estilos.dado}><dt>{m.caminho}</dt><dd>{projeto.caminhoDisco ? <Chave valor={projeto.caminhoDisco} rotulo={m.caminho} /> : <span className={estilos.vazioTexto}>{m.semCaminho}</span>}</dd></div>
+          <div className={estilos.dado}><dt>{m.blueprintVersao}</dt><dd><span className={estilos.mono}>v{blueprint.versao}</span> <span className={estilos.sutil}>· <time dateTime={blueprint.criadoEm}>{formatarData(blueprint.criadoEm)}</time></span></dd></div>
+        </dl>
 
-      {projeto.caminhoDisco && !arquivado ? <AcaoIaCodigo projeto={projeto} /> : null}
+        {!arquivado ? (
+          <div className={estilos.proximo}>
+            <Link to={`/projetos/${projeto.id}/wizard`} className={estilos.acaoPrimaria}>
+              <span>{feitas > 0 ? m.continuar : m.comecar}</span>
+              <Icone nome="seta" tamanho={16} />
+            </Link>
+            <span className={estilos.progressoTexto}>{m.progresso(feitas, etapasDoPreset.length)}</span>
+            {regras.data ? (
+              <span className={[estilos.estadoRegras, bloqueios > 0 ? estilos.comBloqueio : estilos.semBloqueio].join(' ')}>
+                <Icone nome={bloqueios > 0 ? 'alerta' : 'ok'} tamanho={14} />
+                {bloqueios > 0 ? mensagens.regras.bloqueiosAbertos(bloqueios) : mensagens.regras.semBloqueios}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      <div className={estilos.ferramentas}>
+        <div className={estilos.ferramenta}>
+          <Link to={`/projetos/${projeto.id}/studio`} className={estilos.acaoSecundaria}>{mensagens.studio.abrir}</Link>
+          <span className={estilos.micro}>{mensagens.studio.micro}</span>
+        </div>
+        {projeto.caminhoDisco && !arquivado ? <AcaoIaCodigo projeto={projeto} /> : null}
+      </div>
 
       <section aria-labelledby="titulo-versoes" className={estilos.versoes}>
         <h2 id="titulo-versoes">{m.versoes}</h2>
         {versoes.data ? (
-          <ol className={estilos.listaVersoes}>
+          <ol className={estilos.linhaDoTempo}>
             {versoes.data.map((versao) => (
-              <li key={versao.versao}>
-                <span className={estilos.mono}>v{versao.versao}</span> · {formatarData(versao.criadoEm)}
+              <li key={versao.versao} className={versao.ativo ? estilos.versaoAtiva : estilos.versao}>
+                <span className={estilos.marco} aria-hidden="true" />
+                <span className={estilos.mono}>v{versao.versao}</span>
+                <time dateTime={versao.criadoEm} className={estilos.sutil}>{formatarData(versao.criadoEm)}</time>
                 {versao.ativo ? <Selo estado="ativa">{m.versaoAtiva}</Selo> : null}
               </li>
             ))}

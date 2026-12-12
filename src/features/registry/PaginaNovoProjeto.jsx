@@ -6,6 +6,7 @@ import { listarPresets } from '../../services/presets.js';
 import { criarProjeto } from '../../services/projetos.js';
 import Botao from '../../components/shared/Botao/Botao.jsx';
 import Campo from '../../components/shared/Campo/Campo.jsx';
+import Icone from '../../components/shared/Icone/Icone.jsx';
 import CartaoPreset from '../../components/registry/CartaoPreset/CartaoPreset.jsx';
 import { mensagens } from '../../mensagens.js';
 import estilos from './PaginaRegistry.module.css';
@@ -46,34 +47,37 @@ export default function PaginaNovoProjeto() {
 
   return (
     <section className={estilos.pagina} aria-labelledby="titulo-novo">
-      <div className={estilos.cabecalho}>
-        <h1 id="titulo-novo">{m.titulo}</h1>
-        <Link to="/" className={estilos.voltar}>{m.voltar}</Link>
-      </div>
+      {/* Sem projeto ativo a casca não mostra trilha, então o caminho de volta mora aqui. */}
+      <Link to="/" className={estilos.voltar}>
+        <Icone nome="voltar" tamanho={16} />
+        <span>{m.voltar}</span>
+      </Link>
+      <h1 id="titulo-novo">{m.titulo}</h1>
 
       {presets.isPending ? <p role="status" className={estilos.texto}>{mensagens.estados.carregando}</p> : null}
       {presets.isError ? (
-        <div role="alert" className={estilos.erro}>
+        <div role="alert" className={estilos.erroPainel}>
+          <Icone nome="alerta" tamanho={16} className={estilos.erroIcone} />
           <p>{presets.error?.message ?? mensagens.estados.erroGenerico}</p>
           <Botao variante="secundario" onClick={() => presets.refetch()}>{mensagens.estados.tentarDeNovo}</Botao>
         </div>
       ) : null}
 
       {presets.data && !presetEscolhido ? (
-        <>
-          <h2>{m.escolha}</h2>
+        <section className={estilos.secao} aria-labelledby="titulo-escolha">
+          <h2 id="titulo-escolha">{m.escolha}</h2>
           <div className={estilos.menus}>
             {presets.data.map((preset) => (
               <CartaoPreset key={preset.id} preset={preset} onEscolher={(escolhido) => setPresetId(escolhido.id)} />
             ))}
           </div>
-        </>
+        </section>
       ) : null}
 
       {presetEscolhido ? (
         <form className={estilos.formulario} onSubmit={enviar} noValidate>
           <p className={estilos.escolhido}>
-            <span>{m.escolhido}: <strong>{presetEscolhido.nome}</strong></span>
+            <span>{m.escolhido}: <strong className={estilos.escolhidoNome}>{presetEscolhido.nome}</strong></span>
             <Botao variante="fantasma" onClick={() => setPresetId(null)}>{m.trocar}</Botao>
           </p>
           <Campo
@@ -89,8 +93,13 @@ export default function PaginaNovoProjeto() {
           />
           <div className={estilos.acoes}>
             <Botao tipo="submit" carregando={criar.isPending} desabilitado={!slug}>{m.criar}</Botao>
-            {erroGeral ? <p role="alert" className={estilos.erro}>{erroGeral}</p> : null}
           </div>
+          {erroGeral ? (
+            <p role="alert" className={estilos.erroPainel}>
+              <Icone nome="alerta" tamanho={16} className={estilos.erroIcone} />
+              <span>{erroGeral}</span>
+            </p>
+          ) : null}
         </form>
       ) : null}
     </section>

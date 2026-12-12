@@ -1,8 +1,9 @@
+/* A casca dá largura inteira ao AutoForge: a caixa de correio e o log usam o espaço todo, e só o
+   formulário fica numa coluna de leitura. */
 .pagina {
   display: flex;
   flex-direction: column;
   gap: var(--forge-space-5);
-  max-width: 60rem;
 }
 
 .cabecalho {
@@ -11,107 +12,254 @@
   gap: var(--forge-space-1);
 }
 
+.subtitulo {
+  max-width: var(--forge-measure);
+  color: var(--forge-text-muted);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+}
+
 .muted {
   margin: 0;
   color: var(--forge-text-muted);
   font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
 }
 
-.barra {
+/* Coluna de leitura do pedido: ~720px, a medida em que a textarea ainda se lê de uma vez. */
+.formulario {
   display: flex;
   flex-direction: column;
   gap: var(--forge-space-3);
-  align-items: flex-start;
-}
-
-.barra > div:first-child {
   width: 100%;
-}
-
-.opcao {
-  display: flex;
-  align-items: center;
-  gap: var(--forge-space-2);
-  color: var(--forge-text-muted);
-  font-size: var(--forge-text-sm);
-  cursor: pointer;
-}
-
-.opcao input:focus-visible {
-  outline: none;
-  box-shadow: var(--forge-focus-ring);
+  max-width: calc(var(--forge-content-narrow) + var(--forge-space-7) + var(--forge-space-6));
 }
 
 .pedido {
   width: 100%;
-  min-height: 5rem;
-  padding: var(--forge-space-3);
+  min-height: calc(var(--forge-control-lg) * 2);
+  padding: var(--forge-space-2) var(--forge-space-3);
   resize: vertical;
   color: var(--forge-text);
   background: var(--forge-bg);
   border: 1px solid var(--forge-border);
-  border-radius: var(--forge-radius-sm);
+  border-radius: var(--forge-radius-md);
   font: inherit;
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+  transition: border-color var(--forge-motion-fast);
 }
 
-.pedido::placeholder {
-  color: var(--forge-text-muted);
+.pedido:hover:not(:disabled) {
+  border-color: var(--forge-border-strong);
 }
 
 .pedido:focus-visible {
-  outline: none;
   border-color: var(--forge-accent);
-  box-shadow: var(--forge-focus-ring);
 }
 
+.pedido:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* A auditoria é uma caixa de marcar comum, com alvo de 32px e a cor de acento do sistema. */
+.opcao {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--forge-space-2);
+  min-height: var(--forge-control-md);
+  color: var(--forge-text);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+  cursor: pointer;
+}
+
+.opcao input {
+  width: var(--forge-space-4);
+  height: var(--forge-space-4);
+  margin: 0;
+  accent-color: var(--forge-accent);
+  cursor: pointer;
+}
+
+.opcao input:disabled,
+.opcao input:disabled + span {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--forge-space-2);
+}
+
+/* Aviso de autonomia: informação, não alarme. Fundo azul fraco, ícone na frente. */
+.avisoAutonomia,
+.ok,
+.erro,
 .atualizacao {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--forge-space-3);
+  align-items: flex-start;
+  gap: var(--forge-space-2);
+  margin: 0;
   padding: var(--forge-space-3);
-  border: 1px solid var(--forge-accent);
+  border: 1px solid transparent;
   border-radius: var(--forge-radius-md);
-  background: var(--forge-surface);
+  color: var(--forge-text);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+}
+
+.avisoAutonomia {
+  background: var(--forge-info-weak);
+}
+
+.avisoAutonomia .iconeAviso {
+  color: var(--forge-info);
+}
+
+.ok {
+  background: var(--forge-success-weak);
+}
+
+.ok .iconeAviso {
+  color: var(--forge-success);
+}
+
+.erro {
+  flex-wrap: wrap;
+  border-color: var(--forge-danger);
+  background: var(--forge-danger-weak);
+}
+
+.erro .iconeAviso {
+  color: var(--forge-danger);
+}
+
+.erro > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.iconeAviso {
+  flex: none;
+  margin-top: calc(var(--forge-space-1) / 2);
+}
+
+/* Mudança aprovada à espera de carregar: estado que pede ação, então leva o acento. */
+.atualizacao {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--forge-space-3);
+  border-color: var(--forge-accent);
+  background: var(--forge-accent-weak);
 }
 
 .atualizacao p {
   flex: 1;
+  min-width: 0;
+}
+
+.caixa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-3);
+  margin-top: var(--forge-space-3);
+}
+
+.topoInbox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--forge-space-3);
+}
+
+.carregando {
+  color: var(--forge-text-muted);
+  font-size: var(--forge-text-sm);
+}
+
+.vazio {
+  margin: 0;
+  padding: var(--forge-space-5);
+  border: 1px dashed var(--forge-border-strong);
+  border-radius: var(--forge-radius-lg);
+  color: var(--forge-text-muted);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
 }
 
 .lista {
   display: flex;
   flex-direction: column;
-  gap: var(--forge-space-3);
+  gap: var(--forge-space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.cartao {
+/* Cada rodada é uma carta: cabeçalho de uma linha, pedido legível, ações e o corpo que abre. */
+.carta {
   display: flex;
   flex-direction: column;
-  gap: var(--forge-space-2);
+  gap: var(--forge-space-3);
   padding: var(--forge-space-4);
   border: 1px solid var(--forge-border);
   border-radius: var(--forge-radius-lg);
   background: var(--forge-surface);
+  transition: border-color var(--forge-motion-fast);
+}
+
+.carta:hover,
+.cartaAberta {
+  border-color: var(--forge-border-strong);
 }
 
 .linha {
   display: flex;
-  justify-content: space-between;
-  gap: var(--forge-space-3);
-  align-items: baseline;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--forge-space-2) var(--forge-space-3);
 }
 
-.status {
+.estado {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--forge-space-2);
+  color: var(--forge-text-muted);
+}
+
+.tituloCarta {
+  flex: 1;
+  min-width: 0;
+  color: var(--forge-text);
   font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+  font-weight: 600;
 }
 
-.trabalhando,
-.revisao {
+.data {
+  margin-left: auto;
+  color: var(--forge-text-muted);
+  font-size: var(--forge-text-xs);
+  line-height: var(--forge-leading-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* O ícone repete o tom do selo, para o estado ler pela forma e não só pela cor. */
+.trabalhando {
   color: var(--forge-accent);
+}
+
+.revisao {
+  color: var(--forge-warning);
 }
 
 .falhou,
@@ -127,40 +275,47 @@
   color: var(--forge-text-muted);
 }
 
-.acoes {
-  display: flex;
+/* O descartar fica atrás de um segundo clique: é irreversível e não pode ficar colado no aprovar. */
+.menu {
+  display: inline-flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--forge-space-2);
 }
 
-.topoInbox {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--forge-space-3);
-}
-
-/* O descartar some atrás dos três pontinhos: é irreversível e não pode ficar colado no aprovar. */
 .menu > summary {
-  padding: var(--forge-space-2) var(--forge-space-3);
-  border: 1px solid var(--forge-border);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--forge-space-1);
+  min-height: var(--forge-control-md);
+  padding: 0 var(--forge-space-3);
   border-radius: var(--forge-radius-md);
   color: var(--forge-text-muted);
+  font-size: var(--forge-text-sm);
+  font-weight: 500;
   list-style: none;
   cursor: pointer;
+  transition: background-color var(--forge-motion-fast), color var(--forge-motion-fast);
 }
 
 .menu > summary::-webkit-details-marker {
   display: none;
 }
 
-.menu > summary:focus-visible {
-  outline: none;
-  box-shadow: var(--forge-focus-ring);
+.menu > summary:hover {
+  background: var(--forge-surface-2);
+  color: var(--forge-text);
 }
 
-/* Detalhe técnico recolhido da carta: rótulo pequeno, conteúdo com o mesmo respiro. */
+.setaMenu {
+  transition: transform var(--forge-motion-fast);
+}
+
+.menu[open] .setaMenu {
+  transform: rotate(90deg);
+}
+
+/* Detalhe técnico recolhido da carta: rótulo pequeno em caixa normal, mesmo respiro do conteúdo. */
 .cartaDetalhes {
   display: flex;
   flex-direction: column;
@@ -168,43 +323,45 @@
 }
 
 .cartaDetalhes > summary {
+  align-self: flex-start;
   color: var(--forge-text-muted);
   font-size: var(--forge-text-xs);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  line-height: var(--forge-leading-xs);
   cursor: pointer;
+  transition: color var(--forge-motion-fast);
 }
 
-.cartaDetalhes > summary:focus-visible {
-  outline: none;
-  box-shadow: var(--forge-focus-ring);
-}
-
-.diff,
-.log {
-  margin: 0;
-  padding: var(--forge-space-3);
-  overflow: auto;
-  border-radius: var(--forge-radius-md);
-  background: var(--forge-bg);
-  font-family: var(--forge-font-mono);
-  font-size: var(--forge-text-xs);
-  white-space: pre-wrap;
-}
-
-.log {
-  max-height: 26rem;
-}
-
-.log:focus-visible {
-  outline: none;
-  box-shadow: var(--forge-focus-ring);
+.cartaDetalhes > summary:hover {
+  color: var(--forge-text);
 }
 
 .logContainer {
   display: flex;
   flex-direction: column;
-  gap: var(--forge-space-2);
+  gap: var(--forge-space-3);
+  padding-top: var(--forge-space-3);
+  border-top: 1px solid var(--forge-border);
+}
+
+/* Log legível: mono, linha folgada, contraste de texto e rolagem própria. */
+.diff,
+.log {
+  margin: 0;
+  padding: var(--forge-space-3) var(--forge-space-4);
+  overflow: auto;
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-md);
+  background: var(--forge-bg);
+  color: var(--forge-text);
+  font-family: var(--forge-font-mono);
+  font-size: var(--forge-text-xs);
+  line-height: var(--forge-leading-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.log {
+  max-height: calc(var(--forge-space-8) * 6.5);
 }
 
 .trava {
@@ -218,14 +375,4 @@
   margin: 0;
   font-size: var(--forge-text-sm);
   color: var(--forge-text-muted);
-}
-
-.ok {
-  margin: 0;
-  color: var(--forge-success);
-}
-
-.erro {
-  margin: 0;
-  color: var(--forge-danger);
 }

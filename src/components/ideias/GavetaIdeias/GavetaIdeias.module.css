@@ -1,23 +1,39 @@
 .fundo {
   position: fixed;
   inset: 0;
-  z-index: 20;
+  z-index: var(--forge-z-overlay);
   display: flex;
   justify-content: flex-end;
-  background: rgb(0 0 0 / 55%);
+  background: var(--forge-overlay);
+  animation: aparecer var(--forge-motion-base) both;
 }
 
 .gaveta {
   display: flex;
   flex-direction: column;
-  gap: var(--forge-space-3);
-  width: min(420px, 100%);
+  gap: var(--forge-space-4);
+  width: min(440px, 100%);
   height: 100%;
   overflow-y: auto;
   padding: var(--forge-space-5);
   border-left: 1px solid var(--forge-border);
   background: var(--forge-surface);
-  box-shadow: var(--forge-shadow-2);
+  box-shadow: var(--forge-shadow-3);
+  animation: entrar var(--forge-motion-enter) both;
+}
+
+/* A gaveta desliza da borda de onde ela mora: mostra de onde veio, nada além disso. */
+@keyframes entrar {
+  from {
+    transform: translateX(24px);
+    opacity: 0.6;
+  }
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
 }
 
 .cabecalho {
@@ -28,23 +44,27 @@
 }
 
 .titulo {
+  display: flex;
+  align-items: center;
+  gap: var(--forge-space-2);
   font-size: var(--forge-text-lg);
   line-height: var(--forge-leading-lg);
   font-weight: 600;
   color: var(--forge-text);
 }
 
-.subtitulo {
-  font-size: var(--forge-text-xs);
-  line-height: var(--forge-leading-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+.iconeTitulo {
+  color: var(--forge-accent);
+}
+
+.fechar {
+  width: var(--forge-control-md);
+  padding: 0;
   color: var(--forge-text-muted);
-  margin-top: var(--forge-space-2);
 }
 
 .micro {
+  margin-top: calc(-1 * var(--forge-space-2));
   font-size: var(--forge-text-sm);
   line-height: var(--forge-leading-sm);
   color: var(--forge-text-muted);
@@ -53,12 +73,13 @@
 .formulario {
   display: flex;
   flex-direction: column;
-  gap: var(--forge-space-3);
+  gap: var(--forge-space-4);
 }
 
 .entrada,
 .area {
   width: 100%;
+  min-height: var(--forge-control-lg);
   padding: var(--forge-space-2) var(--forge-space-3);
   border: 1px solid var(--forge-border);
   border-radius: var(--forge-radius-md);
@@ -67,6 +88,12 @@
   font-family: var(--forge-font-ui);
   font-size: var(--forge-text-md);
   line-height: var(--forge-leading-md);
+  transition: border-color var(--forge-motion-fast);
+}
+
+.entrada:hover,
+.area:hover {
+  border-color: var(--forge-border-strong);
 }
 
 .area {
@@ -76,6 +103,7 @@
 .entrada:focus-visible,
 .area:focus-visible {
   outline: none;
+  border-color: var(--forge-accent);
   box-shadow: var(--forge-focus-ring);
 }
 
@@ -87,15 +115,54 @@
 }
 
 .confirmado {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--forge-space-1);
   font-size: var(--forge-text-sm);
   line-height: var(--forge-leading-sm);
   color: var(--forge-success);
 }
 
 .erro {
+  padding: var(--forge-space-2) var(--forge-space-3);
+  border: 1px solid var(--forge-danger);
+  border-radius: var(--forge-radius-md);
+  background: var(--forge-danger-weak);
   font-size: var(--forge-text-sm);
   line-height: var(--forge-leading-sm);
-  color: var(--forge-danger);
+  color: var(--forge-text);
+}
+
+.subtitulo {
+  display: flex;
+  align-items: center;
+  gap: var(--forge-space-2);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+  font-weight: 600;
+  color: var(--forge-text-muted);
+}
+
+.contagem {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: var(--forge-radius-pill);
+  background: var(--forge-surface-3);
+  color: var(--forge-text);
+  font-size: var(--forge-text-xs);
+  line-height: var(--forge-leading-xs);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.vazio {
+  padding: var(--forge-space-4);
+  border: 1px dashed var(--forge-border-strong);
+  border-radius: var(--forge-radius-md);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+  color: var(--forge-text-muted);
+  text-align: center;
 }
 
 .lista {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import Botao from '../../shared/Botao/Botao.jsx';
 import Campo from '../../shared/Campo/Campo.jsx';
-import Selo from '../../shared/Selo/Selo.jsx';
+import Icone from '../../shared/Icone/Icone.jsx';
 import { mensagens } from '../../../mensagens.js';
 import estilos from './AvisoRegra.module.css';
 
@@ -28,41 +28,47 @@ export default function AvisoRegra({ hit, onDecidir, salvando, erro }) {
     onDecidir({ estado: 'dispensado', justificativa: justificativa.trim() });
   };
 
+  // O tom vai pela caixa inteira (borda + fundo tingido) e pelo ícone na frente, nunca por
+  // faixa de um lado só. Decidido ou automático baixa o tom: já não pede ação.
+  const tom = decidido || automatico ? 'calmo' : hit.severidade;
   return (
-    <section className={[estilos.aviso, estilos[hit.severidade]].join(' ')} aria-labelledby={`aviso-${hit.id}`}>
-      <p className={estilos.topo}>
-        <Selo estado={hit.severidade === 'bloqueio' ? 'invalida' : 'rascunho'}>{m.severidade[hit.severidade]}</Selo>
-        <strong id={`aviso-${hit.id}`} className={estilos.titulo}>{hit.titulo}</strong>
-      </p>
-      <p className={estilos.explicacao}>{hit.explicacao}</p>
+    <section className={[estilos.caixa, estilos[tom]].join(' ')} aria-labelledby={`aviso-${hit.id}`}>
+      <Icone nome={hit.severidade === 'info' ? 'info' : 'alerta'} tamanho={16} className={estilos.icone} />
+      <div className={estilos.corpo}>
+        <p className={estilos.topo}>
+          <strong id={`aviso-${hit.id}`} className={estilos.titulo}>{hit.titulo}</strong>
+          <span className={estilos.severidade}>{m.severidade[hit.severidade]}</span>
+        </p>
+        <p className={estilos.explicacao}>{hit.explicacao}</p>
 
-      {automatico ? <p className={estilos.nota}>{m.automatico}</p> : null}
-      {hit.estado === 'dispensado' ? <p className={estilos.nota}>{m.dispensado}: {hit.justificativa}</p> : null}
-      {hit.estado === 'ignorado' ? <p className={estilos.nota}>{m.ignorado}</p> : null}
+        {automatico ? <p className={estilos.nota}>{m.automatico}</p> : null}
+        {hit.estado === 'dispensado' ? <p className={estilos.nota}>{m.dispensado}: {hit.justificativa}</p> : null}
+        {hit.estado === 'ignorado' ? <p className={estilos.nota}>{m.ignorado}</p> : null}
 
-      {dispensando ? (
-        <form className={estilos.formulario} onSubmit={confirmar} noValidate>
-          <Campo
-            id={`justificativa-${hit.id}`}
-            rotulo={m.justificativa.rotulo}
-            microtexto={m.justificativa.micro}
-            erro={erroLocal ?? erro}
-            value={justificativa}
-            onChange={(evento) => setJustificativa(evento.target.value)}
-            autoComplete="off"
-          />
+        {dispensando ? (
+          <form className={estilos.formulario} onSubmit={confirmar} noValidate>
+            <Campo
+              id={`justificativa-${hit.id}`}
+              rotulo={m.justificativa.rotulo}
+              microtexto={m.justificativa.micro}
+              erro={erroLocal ?? erro}
+              value={justificativa}
+              onChange={(evento) => setJustificativa(evento.target.value)}
+              autoComplete="off"
+            />
+            <div className={estilos.acoes}>
+              <Botao tipo="submit" variante="secundario" carregando={salvando}>{m.confirmarDispensa}</Botao>
+              <Botao variante="fantasma" onClick={() => { setDispensando(false); setErroLocal(null); }}>{m.cancelar}</Botao>
+            </div>
+          </form>
+        ) : (
           <div className={estilos.acoes}>
-            <Botao tipo="submit" variante="secundario" carregando={salvando}>{m.confirmarDispensa}</Botao>
-            <Botao variante="fantasma" onClick={() => { setDispensando(false); setErroLocal(null); }}>{m.cancelar}</Botao>
+            {!automatico && !decidido && hit.dispensavel ? <Botao variante="secundario" onClick={() => setDispensando(true)}>{m.dispensar}</Botao> : null}
+            {!automatico && !decidido && !hit.dispensavel && hit.severidade === 'info' ? <Botao variante="fantasma" carregando={salvando} onClick={() => onDecidir({ estado: 'ignorado' })}>{m.ignorar}</Botao> : null}
+            {decidido ? <Botao variante="fantasma" carregando={salvando} onClick={() => onDecidir({ estado: 'aberto' })}>{m.reabrir}</Botao> : null}
           </div>
-        </form>
-      ) : (
-        <div className={estilos.acoes}>
-          {!automatico && !decidido && hit.dispensavel ? <Botao variante="secundario" onClick={() => setDispensando(true)}>{m.dispensar}</Botao> : null}
-          {!automatico && !decidido && !hit.dispensavel && hit.severidade === 'info' ? <Botao variante="fantasma" carregando={salvando} onClick={() => onDecidir({ estado: 'ignorado' })}>{m.ignorar}</Botao> : null}
-          {decidido ? <Botao variante="fantasma" carregando={salvando} onClick={() => onDecidir({ estado: 'aberto' })}>{m.reabrir}</Botao> : null}
-        </div>
-      )}
+        )}
+      </div>
     </section>
   );
 }

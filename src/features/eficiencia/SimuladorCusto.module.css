@@ -1,11 +1,7 @@
-.painel {
+.secao {
   display: flex;
   flex-direction: column;
   gap: var(--forge-space-4);
-  padding: var(--forge-space-5);
-  background: var(--forge-surface);
-  border: 1px solid var(--forge-border);
-  border-radius: var(--forge-radius-lg);
 }
 
 .cabecalho {
@@ -15,19 +11,36 @@
 }
 
 .micro {
+  max-width: var(--forge-measure);
   font-size: var(--forge-text-sm);
   line-height: var(--forge-leading-sm);
   color: var(--forge-text-muted);
 }
 
+/* Três números numa linha, as duas escolhas na seguinte: rótulo e controle alinhados no topo,
+   microtexto pode crescer sem empurrar o campo vizinho. */
 .formulario {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: var(--forge-space-4);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--forge-space-4) var(--forge-space-5);
+  padding: var(--forge-space-4);
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-lg);
+  background: var(--forge-surface);
+}
+
+@media (max-width: 1100px) {
+  .formulario {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .rolagem {
   overflow-x: auto;
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-lg);
+  background: var(--forge-surface);
 }
 
 .tabela {
@@ -39,24 +52,38 @@
 
 .tabela th,
 .tabela td {
-  padding: var(--forge-space-2) var(--forge-space-3);
+  padding: var(--forge-space-2) var(--forge-space-4);
   border-bottom: 1px solid var(--forge-border);
   text-align: left;
-}
-
-.tabela thead th {
-  font-size: var(--forge-text-xs);
-  line-height: var(--forge-leading-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--forge-text-muted);
 }
 
+.tabela tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.tabela tbody tr:hover {
+  background: var(--forge-surface-2);
+}
+
+/* Cabeçalho de coluna em texto pequeno, sem caixa alta. */
+.tabela thead th {
+  font-size: var(--forge-text-xs);
+  line-height: var(--forge-leading-xs);
+  font-weight: 500;
+}
+
 .numero {
-  text-align: right;
+  text-align: right !important;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* O resultado: custo por mês em texto pleno e peso maior, com fundo levemente elevado. */
+.tabela .destaque {
+  background: var(--forge-surface-2);
+  color: var(--forge-text);
+  font-weight: 600;
 }
 
 .modelo {
@@ -64,4 +91,8 @@
   align-items: center;
   gap: var(--forge-space-2);
   font-weight: 600;
+}
+
+.tabela .modelo {
+  color: var(--forge-text);
 }

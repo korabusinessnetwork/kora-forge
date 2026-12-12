@@ -55,3 +55,12 @@ export const novaMensagemSchema = z.strictObject({
   modelo: z.enum(idsModelos),
   imagens: z.array(imagemSchema).max(MAX_IMAGENS).optional(),
 }).refine((m) => m.conteudo.trim() || (m.imagens?.length ?? 0) > 0, { message: 'Mande um texto ou uma imagem.', path: ['conteudo'] });
+
+// Um evento do streaming de resposta. Validado no front antes de chegar na tela, como todo dado
+// que vem da API local: evento fora da forma vira erro de contrato, nunca some em silêncio.
+export const eventoChatSchema = z.union([
+  z.object({ delta: z.string() }),
+  z.object({ raciocinio: z.string() }),
+  z.object({ fim: z.literal(true), mensagemId: z.string().optional(), modelo: z.string().nullable().optional() }).loose(),
+  z.object({ erro: z.string(), mensagemId: z.string().optional() }).loose(),
+]);

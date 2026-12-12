@@ -4,6 +4,7 @@ import { useHealth } from '../../hooks/useHealth.js';
 import { listarProjetos } from '../../services/projetos.js';
 import { listarPresets } from '../../services/presets.js';
 import ListaProjetos from '../../components/registry/ListaProjetos/ListaProjetos.jsx';
+import Icone from '../../components/shared/Icone/Icone.jsx';
 import VazioRegistry from './VazioRegistry.jsx';
 import { mensagens } from '../../mensagens.js';
 import estilos from './PaginaRegistry.module.css';
@@ -34,12 +35,16 @@ export default function PaginaRegistry() {
     <section className={estilos.pagina} aria-labelledby="titulo-registry">
       <div className={estilos.cabecalho}>
         <h1 id="titulo-registry">{m.titulo}</h1>
-        <Link to="/novo" className={estilos.acaoPrimaria}>{m.novo}</Link>
+        <Link to="/novo" className={estilos.acaoPrimaria}>
+          <Icone nome="mais" tamanho={16} />
+          <span>{m.novo}</span>
+        </Link>
       </div>
 
       {workspaceFalta ? (
         <p role="note" className={estilos.aviso}>
-          {m.avisoWorkspace} <Link to="/config">{m.configurar}</Link>
+          <Icone nome="alerta" tamanho={16} className={estilos.avisoIcone} />
+          <span>{m.avisoWorkspace} <Link to="/config">{m.configurar}</Link></span>
         </p>
       ) : null}
 

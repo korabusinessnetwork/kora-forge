@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { mensagens } from '../../../mensagens.js';
 import { TOKENS_PADRAO } from '@shared/schemas/design.js';
 import { removerDesign } from '../../../services/design.js';
+import Icone from '../../../components/shared/Icone/Icone.jsx';
 import estilos from './Design.module.css';
 
 // A etapa só conduz ao Studio: o documento pertence ao seu serviço versionado, não às respostas
@@ -27,10 +28,11 @@ export default function Design({ projeto, estadoDesign }) {
 
   return (
     <section className={estilos.bloco} aria-label={m.titulo}>
-      {/* Preview visual do design */}
+      {/* Zona do projeto: tudo aqui dentro lê só --preview-*, montadas a partir dos tokens do
+          projeto. O Forge não empresta cor própria a esta caixa (P-06). */}
       <div className={estilos.preview} style={tokensParaEstilo(tokens)}>
-        <div className={estilos.previewCabecalho}>
-          <h3 className={estilos.previewTitulo}>{m.preview.titulo}</h3>
+        <header className={estilos.previewCabecalho}>
+          <h2 className={estilos.previewTitulo}>{m.preview.titulo}</h2>
           {design !== null && (
             <button
               type="button"
@@ -41,30 +43,16 @@ export default function Design({ projeto, estadoDesign }) {
               {m.preview.usarPadrao}
             </button>
           )}
-        </div>
+        </header>
 
         <div className={estilos.previewAmostra}>
+          {/* A cor de cada amostra vem das custom properties do container, nunca de estilo
+              inline: o CSS de cada classe lê a sua variável. */}
           <div className={estilos.previewCores}>
-            <span
-              className={estilos.previewCor}
-              style={{ backgroundColor: tokens.cor.fundo }}
-              title={m.preview.corFundo}
-            />
-            <span
-              className={estilos.previewCor}
-              style={{ backgroundColor: tokens.cor.superficie }}
-              title={m.preview.corSuperficie}
-            />
-            <span
-              className={estilos.previewCor}
-              style={{ backgroundColor: tokens.cor.texto }}
-              title={m.preview.corTexto}
-            />
-            <span
-              className={estilos.previewCor}
-              style={{ backgroundColor: tokens.cor.acento }}
-              title={m.preview.corAcento}
-            />
+            <span className={[estilos.previewCor, estilos.amostraFundo].join(' ')} title={m.preview.corFundo} />
+            <span className={[estilos.previewCor, estilos.amostraSuperficie].join(' ')} title={m.preview.corSuperficie} />
+            <span className={[estilos.previewCor, estilos.amostraTexto].join(' ')} title={m.preview.corTexto} />
+            <span className={[estilos.previewCor, estilos.amostraAcento].join(' ')} title={m.preview.corAcento} />
           </div>
 
           <p className={estilos.previewTexto}>{m.preview.textoAmostra}</p>
@@ -75,15 +63,30 @@ export default function Design({ projeto, estadoDesign }) {
         </p>
       </div>
 
-      <p className={estilos.texto}>{m.abrirMicro}</p>
-      <Link className={estilos.acao} to={`/projetos/${projeto.id}/studio`}>{m.abrir}</Link>
+      <div className={estilos.studio}>
+        <p className={estilos.texto}>{m.abrirMicro}</p>
+        <Link className={estilos.acao} to={`/projetos/${projeto.id}/studio`}>
+          <span>{m.abrir}</span>
+          <Icone nome="seta" tamanho={16} />
+        </Link>
+      </div>
 
       {estadoDesign?.isPending ? <p role="status" className={estilos.texto}>{m.carregando}</p> : null}
-      {estadoDesign?.isError ? <p role="alert" className={estilos.erro}>{m.erro}</p> : null}
+      {estadoDesign?.isError ? (
+        <p role="alert" className={estilos.erro}>
+          <Icone nome="alerta" tamanho={16} className={estilos.erroIcone} />
+          <span>{m.erro}</span>
+        </p>
+      ) : null}
       {estadoDesign?.isSuccess && design === null ? <p className={estilos.texto}>{m.padrao}</p> : null}
-      {estadoDesign?.isSuccess && design !== null ? <p className={estilos.sucesso}>{m.salvo(design.versao)}</p> : null}
+      {estadoDesign?.isSuccess && design !== null ? (
+        <p className={estilos.sucesso}>
+          <Icone nome="ok" tamanho={16} className={estilos.sucessoIcone} />
+          <span>{m.salvo(design.versao)}</span>
+        </p>
+      ) : null}
 
-      <p className={estilos.texto}>{m.proximo}</p>
+      <p className={estilos.proximo}>{m.proximo}</p>
     </section>
   );
 }
@@ -95,6 +98,7 @@ function tokensParaEstilo(tokens) {
     '--preview-cor-superficie': tokens.cor.superficie,
     '--preview-cor-texto': tokens.cor.texto,
     '--preview-cor-texto-secundario': tokens.cor.textoSecundario,
+    '--preview-cor-borda': tokens.cor.borda,
     '--preview-cor-acento': tokens.cor.acento,
     '--preview-fonte-ui': tokens.fonte.ui,
     '--preview-texto-md': tokens.texto.md,

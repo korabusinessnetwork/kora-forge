@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { criarCofre, destrancarCofre, trancarCofre } from '../../services/cofre.js';
 import Botao from '../../components/shared/Botao/Botao.jsx';
 import Campo from '../../components/shared/Campo/Campo.jsx';
+import Icone from '../../components/shared/Icone/Icone.jsx';
 import { mensagens } from '../../mensagens.js';
 import estilos from './ia.module.css';
 
@@ -22,9 +23,15 @@ export default function PainelCofre({ estado }) {
 
   if (estado === 'destrancado') {
     return (
-      <div className={estilos.linha}>
-        <p className={estilos.muted}>{m.aberto}</p>
-        <Botao variante="secundario" carregando={acao.isPending} onClick={() => acao.mutate()}>{m.trancar}</Botao>
+      <div className={estilos.cofreAberto}>
+        <p className={estilos.estadoLinha}>
+          <span className={`${estilos.iconeEstado} ${estilos.tom_ok}`}><Icone nome="ok" tamanho={16} /></span>
+          <span>{m.aberto}</span>
+        </p>
+        <div className={estilos.acoes}>
+          <Botao variante="secundario" carregando={acao.isPending} onClick={() => acao.mutate()}>{m.trancar}</Botao>
+        </div>
+        {acao.isError ? <p role="alert" className={estilos.erroCurto}>{acao.error?.message}</p> : null}
       </div>
     );
   }
@@ -33,12 +40,12 @@ export default function PainelCofre({ estado }) {
   return (
     <form
       className={estilos.cofre}
-      onSubmit={(e) => {
-        e.preventDefault();
+      onSubmit={(ev) => {
+        ev.preventDefault();
         acao.mutate(senha);
       }}
     >
-      <p>{criando ? m.textoAusente : m.textoTrancado}</p>
+      <p className={estilos.muted}>{criando ? m.textoAusente : m.textoTrancado}</p>
       <Campo
         id="senha-cofre"
         rotulo={m.senha}
@@ -46,10 +53,12 @@ export default function PainelCofre({ estado }) {
         type="password"
         autoComplete={criando ? 'new-password' : 'current-password'}
         value={senha}
-        onChange={(e) => setSenha(e.target.value)}
+        onChange={(ev) => setSenha(ev.target.value)}
         erro={acao.isError ? acao.error?.message : undefined}
       />
-      <Botao tipo="submit" carregando={acao.isPending} desabilitado={!senha}>{criando ? m.criar : m.destrancar}</Botao>
+      <div className={estilos.acoes}>
+        <Botao tipo="submit" carregando={acao.isPending} desabilitado={!senha}>{criando ? m.criar : m.destrancar}</Botao>
+      </div>
     </form>
   );
 }

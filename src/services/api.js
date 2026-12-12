@@ -68,7 +68,9 @@ export const criar = (caminho, corpo, opcoes) => requisitar('POST', caminho, cor
 
 // Resposta em streaming (text/event-stream), usada só pelo chat. Erro antes do streaming ainda chega
 // no envelope padrão e vira ErroApi; cada evento "data: {...}" vai para onEvento já parseado.
-export async function requisitarStream(caminho, corpo, onEvento, { fetchImpl = globalThis.fetch, base = BASE_PADRAO, sinal } = {}) {
+// Evento malformado (JSON quebrado ou fora de `schemaEvento`) interrompe a leitura com erro de
+// contrato: a tela mostra a falha em vez de a resposta ficar pela metade sem explicação.
+export async function requisitarStream(caminho, corpo, onEvento, { fetchImpl = globalThis.fetch, base = BASE_PADRAO, sinal, schemaEvento } = {}) {
   const token = obterToken();
   const cabecalhos = { Accept: 'text/event-stream', 'Content-Type': 'application/json' };
   if (token) cabecalhos['X-Forge-Token'] = token;
@@ -104,11 +106,22 @@ export async function requisitarStream(caminho, corpo, onEvento, { fetchImpl = g
     buffer = blocos.pop();
     for (const bloco of blocos) {
       if (!bloco.startsWith('data: ')) continue;
+      let evento;
       try {
-        onEvento(JSON.parse(bloco.slice(6)));
+        evento = JSON.parse(bloco.slice(6));
       } catch {
-        // evento malformado: ignora
+        await leitor.cancel().catch(() => {});
+        throw new ErroApi('FORGE_CONTRACT', CODIGOS_ERRO.FORGE_CONTRACT.mensagem, { motivo: 'evento do streaming não é JSON' }, resposta.status);
       }
+      if (schemaEvento) {
+        const resultado = schemaEvento.safeParse(evento);
+        if (!resultado.success) {
+          await leitor.cancel().catch(() => {});
+          throw new ErroApi('FORGE_CONTRACT', CODIGOS_ERRO.FORGE_CONTRACT.mensagem, { issues: issuesDe(resultado.error) }, resposta.status);
+        }
+        evento = resultado.data;
+      }
+      onEvento(evento);
     }
   }
 }

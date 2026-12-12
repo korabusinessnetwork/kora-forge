@@ -1,17 +1,17 @@
 .painel {
   display: flex;
   flex-direction: column;
-  gap: var(--forge-space-4);
-  padding: var(--forge-space-5);
-  background: var(--forge-surface);
-  border: 1px solid var(--forge-border);
-  border-radius: var(--forge-radius-lg);
+  gap: var(--forge-space-3);
 }
 
 .cabecalho {
   display: flex;
   flex-direction: column;
   gap: var(--forge-space-1);
+}
+
+.micro {
+  max-width: var(--forge-measure);
 }
 
 .micro,
@@ -28,15 +28,17 @@
   flex-direction: column;
   align-items: flex-start;
   gap: var(--forge-space-3);
-  padding: var(--forge-space-4);
+  padding: var(--forge-space-3) var(--forge-space-4);
   border: 1px solid var(--forge-danger);
   border-radius: var(--forge-radius-md);
+  background: var(--forge-danger-weak);
+  color: var(--forge-text);
 }
 
 .lista {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: var(--forge-space-4);
+  gap: var(--forge-space-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -47,9 +49,9 @@
   flex-direction: column;
   gap: var(--forge-space-3);
   padding: var(--forge-space-4);
-  background: var(--forge-bg);
+  background: var(--forge-surface);
   border: 1px solid var(--forge-border);
-  border-radius: var(--forge-radius-md);
+  border-radius: var(--forge-radius-lg);
 }
 
 .topo {
@@ -75,6 +77,7 @@
 
 .campos {
   display: grid;
+  font-variant-numeric: tabular-nums;
   grid-template-columns: 1fr 1fr;
   gap: var(--forge-space-2) var(--forge-space-3);
   font-size: var(--forge-text-sm);
@@ -88,9 +91,6 @@
 .campos dt {
   font-size: var(--forge-text-xs);
   line-height: var(--forge-leading-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--forge-text-muted);
 }
 

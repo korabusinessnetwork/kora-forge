@@ -1,85 +1,143 @@
 .trilha {
-  min-width: 220px;
+  position: sticky;
+  top: var(--forge-space-5);
 }
 
 .lista {
   display: flex;
   flex-direction: column;
-  gap: var(--forge-space-1);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* Cada passo desenha o trecho de linha até o próximo: o conector nasce no centro do marcador
+   e desce até o marcador seguinte, sem caixa nenhuma em volta. */
+.passo {
+  position: relative;
+}
+
+.passo:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: calc(var(--forge-space-3) + 11px);
+  top: calc(var(--forge-space-2) + 24px);
+  bottom: calc(var(--forge-space-2) * -1 + 4px);
+  width: 1px;
+  background: var(--forge-border);
+  pointer-events: none;
+}
+
+.concluida:not(:last-child)::after,
+.assumida:not(:last-child)::after {
+  background: var(--forge-border-strong);
+}
+
 .item {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: 24px 1fr;
   gap: 0 var(--forge-space-3);
+  align-items: center;
   width: 100%;
-  min-height: 32px;
+  min-height: var(--forge-control-lg);
   padding: var(--forge-space-2) var(--forge-space-3);
   background: transparent;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: var(--forge-radius-md);
   color: var(--forge-text-muted);
+  font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: background-color var(--forge-motion-fast), color var(--forge-motion-fast);
+}
+
+.item:hover:not(:disabled) {
+  background: var(--forge-surface-2);
+  color: var(--forge-text);
+}
+
+.item:active:not(:disabled) {
+  background: var(--forge-surface-3);
 }
 
 .item:disabled {
   cursor: default;
 }
 
-.numero {
+.marcador {
   grid-row: span 2;
-  align-self: center;
-  width: 20px;
-  height: 20px;
+  position: relative;
+  z-index: 1;
+  width: 24px;
+  height: 24px;
   display: grid;
   place-items: center;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-  font-family: var(--forge-font-mono);
+  border: 1px solid var(--forge-border-strong);
+  border-radius: var(--forge-radius-pill);
+  background: var(--forge-bg);
+  color: var(--forge-text-subtle);
   font-size: var(--forge-text-xs);
+  line-height: 1;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .nome {
   font-size: var(--forge-text-sm);
   line-height: var(--forge-leading-sm);
+  font-weight: 500;
 }
 
 .estado {
   font-size: var(--forge-text-xs);
   line-height: var(--forge-leading-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  color: var(--forge-text-subtle);
 }
 
-.atual {
-  background: var(--forge-accent-weak);
+/* Atual: o único ponto de acento da trilha. */
+.atual .item {
+  background: var(--forge-surface);
+  color: var(--forge-text);
+}
+
+.atual .marcador {
   border-color: var(--forge-accent);
+  background: var(--forge-accent);
+  color: var(--forge-on-accent);
+}
+
+.atual .estado {
   color: var(--forge-accent);
 }
 
-.concluida {
+.concluida .marcador {
+  border-color: transparent;
+  background: var(--forge-success-weak);
   color: var(--forge-success);
 }
 
-.assumida {
+.concluida .item {
+  color: var(--forge-text);
+}
+
+.assumida .marcador {
+  border-color: transparent;
+  background: var(--forge-warning-weak);
   color: var(--forge-warning);
 }
 
-.visitada,
-.pendente {
+.assumida .estado {
+  color: var(--forge-warning);
+}
+
+.assumida .item {
+  color: var(--forge-text);
+}
+
+.visitada .item {
   color: var(--forge-text-muted);
 }
 
-.visitada:hover:not(:disabled),
-.concluida:hover:not(:disabled),
-.assumida:hover:not(:disabled) {
-  background: var(--forge-surface-2);
-}
-
-.pendente {
-  opacity: 0.6;
+.pendente .item {
+  color: var(--forge-text-subtle);
 }

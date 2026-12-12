@@ -5,7 +5,8 @@
 .canvas {
   display: flex;
   flex-direction: column;
-  gap: var(--forge-space-3);
+  gap: var(--forge-space-2);
+  flex: 1;
   min-width: 0;
   min-height: 0;
 }
@@ -13,28 +14,61 @@
 .barra {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--forge-space-4);
+  gap: var(--forge-space-2) var(--forge-space-4);
+  min-height: var(--forge-control-md);
 }
 
 .titulo {
   margin: 0;
-  font-size: var(--forge-text-lg);
-  line-height: var(--forge-leading-lg);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+  font-weight: 600;
 }
 
 .controles {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--forge-space-4);
 }
 
+/* Na barra do canvas o controle é rótulo e seletor na mesma linha. O microtexto continua no DOM
+   para leitor de tela, mas sai da vista: aqui ele empurraria o canvas para baixo da dobra, que
+   é justamente o que esta barra existe para evitar. */
+.controles .controle {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--forge-space-2);
+}
+
+.controles .controle > label {
+  color: var(--forge-text-muted);
+  font-size: var(--forge-text-xs);
+  line-height: var(--forge-leading-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.controles .controle > p {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .moldura {
+  flex: 1;
   overflow: auto;
   min-height: 320px;
-  padding: var(--forge-space-3);
-  background: var(--forge-surface-2);
+  padding: var(--forge-space-4);
+  background: var(--forge-surface);
   border: 1px solid var(--forge-border);
   border-radius: var(--forge-radius-lg);
 }
@@ -55,18 +89,53 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  box-shadow: var(--forge-shadow-2);
 }
 
+/* Moldura de cada nó: contorno de 1px que não mexe no layout do projeto (outline, e não borda),
+   cinza forte no hover e acento na seleção, com o tipo do nó numa etiqueta na quina. */
 .no {
   position: relative;
-  border: 1px solid transparent;
-  border-radius: var(--forge-radius-sm);
   cursor: pointer;
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  transition: outline-color var(--forge-motion-fast);
 }
 
-.no[data-selecionado='sim'] {
-  border-color: var(--forge-accent);
-  box-shadow: var(--forge-focus-ring);
+/* Só o nó mais interno sob o ponteiro ganha o hover; sem o :has, passar por um título acenderia
+   também a seção e a página em volta dele. */
+.no:hover:not(:has(.no:hover)) {
+  outline-color: var(--forge-border-strong);
+}
+
+.no[data-selecionado='sim'],
+.no[data-selecionado='sim']:hover {
+  z-index: 1;
+  outline-color: var(--forge-accent);
+}
+
+.no[data-selecionado='sim']::before,
+.no:hover:not(:has(.no:hover)):not([data-selecionado='sim'])::before {
+  content: attr(data-rotulo);
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  padding: 0 var(--forge-space-1);
+  border-radius: 0 0 var(--forge-radius-sm) 0;
+  background: var(--forge-accent);
+  color: var(--forge-on-accent);
+  font-family: var(--forge-font-ui);
+  font-size: var(--forge-text-xs);
+  line-height: var(--forge-leading-xs);
+  font-weight: 600;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.no:hover:not(:has(.no:hover)):not([data-selecionado='sim'])::before {
+  background: var(--forge-surface-3);
+  color: var(--forge-text-muted);
 }
 
 .desconhecido {
@@ -74,13 +143,14 @@
   flex-direction: column;
   gap: var(--forge-space-2);
   padding: var(--forge-space-4);
+  background: var(--forge-warning-weak);
   border: 1px dashed var(--forge-warning);
   border-radius: var(--forge-radius-md);
 }
 
 .desconhecidoTexto {
   margin: 0;
-  color: var(--forge-warning);
+  color: var(--forge-text);
   font-family: var(--forge-font-mono);
   font-size: var(--forge-text-xs);
   line-height: var(--forge-leading-xs);
@@ -89,20 +159,30 @@
 .estado {
   display: flex;
   flex-direction: column;
-  gap: var(--forge-space-2);
+  align-items: center;
+  gap: var(--forge-space-1);
   padding: var(--forge-space-6);
   text-align: center;
   color: var(--forge-text-muted);
 }
 
+.estadoVazio {
+  margin: var(--forge-space-4) 0 0;
+  border: 1px dashed var(--forge-border-strong);
+  border-radius: var(--forge-radius-md);
+}
+
 .estadoTitulo {
   margin: 0;
   color: var(--forge-text);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
   font-weight: 600;
 }
 
 .estadoTexto {
   margin: 0;
+  max-width: var(--forge-measure);
   font-size: var(--forge-text-sm);
   line-height: var(--forge-leading-sm);
 }

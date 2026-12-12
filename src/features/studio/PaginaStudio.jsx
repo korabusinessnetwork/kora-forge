@@ -7,7 +7,7 @@ import { obterProjeto } from '../../services/projetos.js';
 import { obterDesign, salvarDesign } from '../../services/design.js';
 import { obterCatalogo } from '../../services/catalogo.js';
 import Botao from '../../components/shared/Botao/Botao.jsx';
-import LayoutStudio from '../../components/layout/LayoutStudio/LayoutStudio.jsx';
+import Icone from '../../components/shared/Icone/Icone.jsx';
 import PainelCamadas from '../../components/studio/PainelCamadas/PainelCamadas.jsx';
 import PaletaItens from '../../components/studio/PaletaItens/PaletaItens.jsx';
 import PainelPropriedades from '../../components/studio/PainelPropriedades/PainelPropriedades.jsx';
@@ -100,6 +100,7 @@ export default function PaginaStudio() {
     const naoEncontrado = erro?.codigo === 'FORGE_NOT_FOUND';
     return (
       <div role="alert" className={estilos.erro}>
+        <Icone nome="alerta" tamanho={16} className={estilos.avisoIcone} />
         <p>{naoEncontrado ? m.naoEncontrado : (erro?.message ?? m.erroCarregar)}</p>
         {naoEncontrado
           ? <Link to="/">{mensagens.projeto.voltar}</Link>
@@ -122,93 +123,130 @@ export default function PaginaStudio() {
   const nomeDaSelecao = selecionado?.escopo === 'no' ? (selecionado.item?.nome ?? selecionado.no.tipo) : null;
   const nomeDaNovaPagina = documento.paginas.length === 0 ? m.camadas.nomeDaPrimeira : m.camadas.nomeDaProxima;
 
+  const rotuloDesfazer = rotuloDeDesfazer(estado);
+  const rotuloRefazer = rotuloDeRefazer(estado);
+  const nomeDesfazer = rotuloDesfazer ? m.historico.desfazerCom(rotuloDesfazer) : m.historico.nadaParaDesfazer;
+  const nomeRefazer = rotuloRefazer ? m.historico.refazerCom(rotuloRefazer) : m.historico.nadaParaRefazer;
+
+  // Layout de editor: barra de ferramentas no topo e três colunas embaixo, cada uma com rolagem
+  // própria, para o canvas nunca cair abaixo da dobra. O arranjo mora aqui, e não no
+  // LayoutStudio, porque as quebras (painel direito sob o canvas, depois pilha com o canvas
+  // primeiro) dependem de saber qual coluna é o protagonista, e isso é decisão da feature.
   return (
     <section className={estilos.pagina} aria-labelledby="titulo-studio">
-      <LayoutStudio
-        cabecalho={(
-          <header className={estilos.cabecalho}>
-            <p className={estilos.voltar}><Link to={`/projetos/${id}`}>{m.voltar}</Link></p>
-            <h1 id="titulo-studio">{m.titulo}, {projeto.data.projeto.nome}</h1>
-            <p className={estilos.micro}>{m.micro}</p>
+      <header className={estilos.ferramentas}>
+        <div className={estilos.identidade}>
+          <Link to={`/projetos/${id}`} className={estilos.voltar} title={m.voltar}>
+            <Icone nome="voltar" tamanho={16} />
+            <span className="so-leitor">{m.voltar}</span>
+          </Link>
+          <div className={estilos.tituloBloco}>
+            <h1 id="titulo-studio" className={estilos.titulo}>{m.titulo}, {projeto.data.projeto.nome}</h1>
+            <div className={estilos.situacao} role="status">
+              {mudou ? <p className={estilos.naoSalvo}>{m.naoSalvo}</p> : null}
+              {!mudou && design.data ? <p className={estilos.discreto}>{m.salvo(design.data.versao)}</p> : null}
+              {!mudou && !design.data ? <p className={estilos.discreto}>{m.semDocumento}</p> : null}
+            </div>
+          </div>
+        </div>
 
-            {arquivado ? (
-              <div role="status" className={estilos.aviso}>
+        <div className={estilos.botoes}>
+          <Botao
+            variante="fantasma"
+            className={estilos.historico}
+            onClick={() => despachar({ tipo: 'desfazer' })}
+            desabilitado={rotuloDesfazer === null}
+            aria-label={nomeDesfazer}
+            title={nomeDesfazer}
+          >
+            {m.historico.desfazer}
+            {rotuloDesfazer ? <span className={estilos.acaoNome} aria-hidden="true">{rotuloDesfazer}</span> : null}
+          </Botao>
+          <Botao
+            variante="fantasma"
+            className={estilos.historico}
+            onClick={() => despachar({ tipo: 'refazer' })}
+            desabilitado={rotuloRefazer === null}
+            aria-label={nomeRefazer}
+            title={nomeRefazer}
+          >
+            {m.historico.refazer}
+            {rotuloRefazer ? <span className={estilos.acaoNome} aria-hidden="true">{rotuloRefazer}</span> : null}
+          </Botao>
+          <span className={estilos.divisor} aria-hidden="true" />
+          <Botao variante="fantasma" className={estilos.inerte} onClick={() => despachar({ tipo: 'descartar', documento: salvo })} desabilitado={!mudou}>
+            {m.descartar}
+          </Botao>
+          <Botao className={estilos.salvar} onClick={() => salvar.mutate(documento)} carregando={salvar.isPending} desabilitado={!podeSalvar}>
+            {salvar.isPending ? m.salvando : m.salvar}
+          </Botao>
+        </div>
+      </header>
+
+      {arquivado || pendentes.length > 0 || erroSalvar ? (
+        <div className={estilos.avisos}>
+          {arquivado ? (
+            <div role="status" className={estilos.aviso}>
+              <Icone nome="info" tamanho={16} className={estilos.avisoIcone} />
+              <div className={estilos.avisoCorpo}>
                 <strong>{m.arquivado.titulo}</strong>
                 <p>{m.arquivado.texto}</p>
               </div>
-            ) : null}
+            </div>
+          ) : null}
 
-            {pendentes.length > 0 ? (
-              <div role="status" className={estilos.pendencias}>
+          {pendentes.length > 0 ? (
+            <div role="status" className={estilos.pendencias}>
+              <Icone nome="alerta" tamanho={16} className={estilos.avisoIcone} />
+              <div className={estilos.avisoCorpo}>
                 <strong>{m.pendencias.aviso(pendentes.length)}</strong>
                 <p>{m.pendencias.texto}</p>
-                <ul>
+                <ul className={estilos.listaPendentes}>
                   {pendentes.map((linha) => <li key={linha.chave}>{m.pendencias.linha(linha.nome, linha.pagina)}</li>)}
                 </ul>
+                {mudou ? <p>{m.pendencias.naoSalva}</p> : null}
               </div>
-            ) : null}
-
-            <div className={estilos.acoes} role="status">
-              {mudou ? <p className={estilos.naoSalvo}>{m.naoSalvo}</p> : null}
-              {!mudou && design.data ? <p className={estilos.micro}>{m.salvo(design.data.versao)}</p> : null}
-              {!design.data ? <p className={estilos.micro}>{m.semDocumento}</p> : null}
-
-              <div className={estilos.botoes}>
-                <Botao onClick={() => salvar.mutate(documento)} carregando={salvar.isPending} desabilitado={!podeSalvar}>
-                  {salvar.isPending ? m.salvando : m.salvar}
-                </Botao>
-                <Botao variante="fantasma" onClick={() => despachar({ tipo: 'descartar', documento: salvo })} desabilitado={!mudou}>
-                  {m.descartar}
-                </Botao>
-                <Botao
-                  variante="fantasma"
-                  onClick={() => despachar({ tipo: 'desfazer' })}
-                  desabilitado={rotuloDeDesfazer(estado) === null}
-                  aria-label={rotuloDeDesfazer(estado) ? m.historico.desfazerCom(rotuloDeDesfazer(estado)) : m.historico.nadaParaDesfazer}
-                >
-                  {m.historico.desfazer}
-                </Botao>
-                <Botao
-                  variante="fantasma"
-                  onClick={() => despachar({ tipo: 'refazer' })}
-                  desabilitado={rotuloDeRefazer(estado) === null}
-                  aria-label={rotuloDeRefazer(estado) ? m.historico.refazerCom(rotuloDeRefazer(estado)) : m.historico.nadaParaRefazer}
-                >
-                  {m.historico.refazer}
-                </Botao>
-              </div>
-
-              {mudou && pendentes.length > 0 ? <p className={estilos.naoSalvo}>{m.pendencias.naoSalva}</p> : null}
-              {erroSalvar ? (
-                <ul role="alert" className={estilos.erroSalvar}>
-                  {erroSalvar.map((issue, indice) => <li key={issue.caminho ?? indice}>{issue.mensagem}</li>)}
-                </ul>
-              ) : null}
             </div>
-          </header>
-        )}
-        esquerda={(
-          <>
-            <PainelCamadas
-              linhas={linhas}
-              selecao={estado.selecao}
-              somenteLeitura={arquivado}
-              onSelecionar={(linha) => despachar({ tipo: 'selecionar', pagina: linha.pagina, no: linha.escopo === 'no' ? linha.id : null })}
-              onNovaPagina={() => despachar({ tipo: 'adicionarPagina', nome: nomeDaNovaPagina })}
-              onMover={(linha, direcao) => despachar({ tipo: 'moverNo', id: linha.id, direcao })}
-              onRemover={(linha) => despachar(linha.escopo === 'pagina' ? { tipo: 'removerPagina', id: linha.id } : { tipo: 'removerNo', id: linha.id })}
-              podeMover={(linha, direcao) => linha.escopo === 'no' && podeMover(itens, documento, linha.id, direcao)}
-            />
-            <PaletaItens
-              itens={oferecidos}
-              temPagina={Boolean(paginaAtual)}
-              nomeDaSelecao={nomeDaSelecao}
-              somenteLeitura={arquivado}
-              onAdicionar={(item) => despachar({ tipo: 'adicionarNo', item: item.id })}
-            />
-          </>
-        )}
-        centro={(
+          ) : null}
+
+          {erroSalvar ? (
+            // A recuperação mora junto do erro: o rascunho continua na tela, então tentar de novo
+            // é um clique, e não "volte lá em cima e procure o botão".
+            <div role="alert" className={estilos.erroSalvar}>
+              <Icone nome="alerta" tamanho={16} className={estilos.avisoIcone} />
+              <ul className={estilos.avisoCorpo}>
+                {erroSalvar.map((issue, indice) => <li key={issue.caminho ?? indice}>{issue.mensagem}</li>)}
+              </ul>
+              <Botao variante="secundario" onClick={() => salvar.mutate(documento)} carregando={salvar.isPending} desabilitado={!podeSalvar}>
+                {mensagens.estados.tentarDeNovo}
+              </Botao>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className={estilos.colunas}>
+        <aside className={estilos.esquerda} aria-label={m.layout.esquerda}>
+          <PainelCamadas
+            linhas={linhas}
+            selecao={estado.selecao}
+            somenteLeitura={arquivado}
+            onSelecionar={(linha) => despachar({ tipo: 'selecionar', pagina: linha.pagina, no: linha.escopo === 'no' ? linha.id : null })}
+            onNovaPagina={() => despachar({ tipo: 'adicionarPagina', nome: nomeDaNovaPagina })}
+            onMover={(linha, direcao) => despachar({ tipo: 'moverNo', id: linha.id, direcao })}
+            onRemover={(linha) => despachar(linha.escopo === 'pagina' ? { tipo: 'removerPagina', id: linha.id } : { tipo: 'removerNo', id: linha.id })}
+            podeMover={(linha, direcao) => linha.escopo === 'no' && podeMover(itens, documento, linha.id, direcao)}
+          />
+          <PaletaItens
+            itens={oferecidos}
+            temPagina={Boolean(paginaAtual)}
+            nomeDaSelecao={nomeDaSelecao}
+            somenteLeitura={arquivado}
+            onAdicionar={(item) => despachar({ tipo: 'adicionarNo', item: item.id })}
+          />
+        </aside>
+
+        <div className={estilos.centro}>
           <CanvasStudio
             pagina={paginaAtual}
             itens={itens}
@@ -221,27 +259,26 @@ export default function PaginaStudio() {
             onTrocarZoom={setZoom}
             amostra={<PreviewProjeto tokens={documento.tokens} />}
           />
-        )}
-        direita={(
-          <>
-            <PainelPropriedades
-              selecionado={selecionado}
-              paginas={documento.paginas}
-              somenteLeitura={arquivado}
-              onTrocarCampoDaPagina={(campo, valor) => despachar({ tipo: 'trocarCampoDaPagina', id: estado.selecao.pagina, campo, valor })}
-              onTrocarProp={(prop, valor) => despachar({ tipo: 'trocarProp', id: estado.selecao.no, prop: prop.id, valor, rotulo: prop.rotulo })}
-              onRemover={() => despachar({ tipo: 'removerNo', id: estado.selecao.no })}
-            />
-            <PainelTokens
-              tokens={documento.tokens}
-              somenteLeitura={arquivado}
-              onTrocar={(caminho, valor) => despachar({ tipo: 'trocarToken', caminho, valor })}
-              onRestaurarGrupo={(grupo) => despachar({ tipo: 'restaurarGrupo', grupo })}
-              onRestaurarTudo={() => despachar({ tipo: 'restaurarTokens' })}
-            />
-          </>
-        )}
-      />
+        </div>
+
+        <aside className={estilos.direita} aria-label={m.layout.direita}>
+          <PainelPropriedades
+            selecionado={selecionado}
+            paginas={documento.paginas}
+            somenteLeitura={arquivado}
+            onTrocarCampoDaPagina={(campo, valor) => despachar({ tipo: 'trocarCampoDaPagina', id: estado.selecao.pagina, campo, valor })}
+            onTrocarProp={(prop, valor) => despachar({ tipo: 'trocarProp', id: estado.selecao.no, prop: prop.id, valor, rotulo: prop.rotulo })}
+            onRemover={() => despachar({ tipo: 'removerNo', id: estado.selecao.no })}
+          />
+          <PainelTokens
+            tokens={documento.tokens}
+            somenteLeitura={arquivado}
+            onTrocar={(caminho, valor) => despachar({ tipo: 'trocarToken', caminho, valor })}
+            onRestaurarGrupo={(grupo) => despachar({ tipo: 'restaurarGrupo', grupo })}
+            onRestaurarTudo={() => despachar({ tipo: 'restaurarTokens' })}
+          />
+        </aside>
+      </div>
     </section>
   );
 }

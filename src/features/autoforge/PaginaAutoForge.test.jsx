@@ -137,6 +137,23 @@ describe('PaginaAutoForge', () => {
     expect(await screen.findByText(/Melhore o fluxo de inicialização/)).toBeTruthy();
   });
 
+  it('pedido vindo de proposta do lote aparece legível, sem JSON cru', async () => {
+    const pedido = JSON.stringify([{
+      tipo: 'Qualidade de Código',
+      titulo: 'Padronização dos JSONs de regras',
+      justificativa: 'As chaves aparecem em ordens diferentes.',
+      evidencias: [{ caminho: 'regras/base.json', referencia: 'linha 4', motivo: 'chave fora de ordem' }],
+      impactoEsperado: 'Diffs menores.',
+    }]);
+    obterRodadas.mockResolvedValue({ rodadas: [{ ...RODADA, pedido }], atualizacaoPendente: false });
+    renderizarComProvedores(<PaginaAutoForge />);
+    expect(await screen.findByText('Padronização dos JSONs de regras')).toBeTruthy();
+    expect(screen.getByText('Qualidade de Código')).toBeTruthy();
+    expect(screen.getByText('As chaves aparecem em ordens diferentes.')).toBeTruthy();
+    expect(screen.getByText('regras/base.json').tagName).toBe('CODE');
+    expect(screen.queryByText(/"titulo"/)).toBeNull();
+  });
+
   it('abre o log da rodada em andamento sem clique, para acompanhar ao vivo', async () => {
     obterRodadas.mockResolvedValue({
       rodadas: [{

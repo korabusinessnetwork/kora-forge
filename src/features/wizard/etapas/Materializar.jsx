@@ -6,6 +6,7 @@ import { materializar, obterMaterializacao, decidirMaterializacao, pararRun } fr
 import { abrirPastaDoProjeto } from '../../../services/projetos.js';
 import { useLogDoRun } from '../../../hooks/useLogDoRun.js';
 import Botao from '../../../components/shared/Botao/Botao.jsx';
+import Icone from '../../../components/shared/Icone/Icone.jsx';
 import CampoBooleano from '../../../components/shared/CampoBooleano/CampoBooleano.jsx';
 import PainelPlano from '../../../components/plano/PainelPlano/PainelPlano.jsx';
 import PainelMaterializacao from '../../../components/plano/PainelMaterializacao/PainelMaterializacao.jsx';
@@ -50,7 +51,7 @@ export default function Materializar({ valor, onChange, projeto }) {
   const aprovar = useMutation({ mutationFn: () => materializar(projeto.id, plano.data.hashBlueprint), onSuccess: atualizar });
   const decidir = useMutation({ mutationFn: (acao) => decidirMaterializacao(projeto.id, acao), onSuccess: atualizar });
   const parar = useMutation({
-    mutationFn: pararRun,
+    mutationFn: (runId) => pararRun(runId),
     onSuccess: () => clienteQuery.invalidateQueries({ queryKey: ['materializacao', projeto.id] }),
   });
   // Abrir a pasta é capacidade própria do Forge (ADR-010), então passa pelo servidor. A função é
@@ -79,7 +80,7 @@ export default function Materializar({ valor, onChange, projeto }) {
 
       {plano.isError ? (
         <div role="alert" className={estilos.erro}>
-          <p>{plano.error?.message ?? mensagens.estados.erroGenerico}</p>
+          <p className={estilos.erroLinha}><Icone nome="alerta" tamanho={16} className={estilos.erroIcone} />{plano.error?.message ?? mensagens.estados.erroGenerico}</p>
           {faltaWorkspace
             ? <Link to="/config">{mensagens.plano.erroWorkspace}</Link>
             : <Botao variante="secundario" onClick={() => plano.refetch()}>{mensagens.estados.tentarDeNovo}</Botao>}
@@ -123,20 +124,20 @@ export default function Materializar({ valor, onChange, projeto }) {
         <div role="alert" className={estilos.erro}>
           {ferramentas.length > 0 ? (
             <>
-              <p>{mm.ferramentasAusentes}</p>
-              <ul>
+              <p className={estilos.erroLinha}><Icone nome="alerta" tamanho={16} className={estilos.erroIcone} />{mm.ferramentasAusentes}</p>
+              <ul className={estilos.erroLista}>
                 {ferramentas.map((ferramenta) => (
                   <li key={ferramenta.bin}>{mm.ferramentaLinha(ferramenta.bin, ferramenta.min, ferramenta.encontrada)}</li>
                 ))}
               </ul>
             </>
-          ) : <p>{planoVelho ? mm.planoVelho : (aprovar.error?.message ?? mensagens.estados.erroGenerico)}</p>}
+          ) : <p className={estilos.erroLinha}><Icone nome="alerta" tamanho={16} className={estilos.erroIcone} />{planoVelho ? mm.planoVelho : (aprovar.error?.message ?? mensagens.estados.erroGenerico)}</p>}
         </div>
       ) : null}
 
       {plano.data && !dados ? (
         <div className={estilos.aprovar}>
-          <p className={estilos.texto}>{mm.aprovarMicro}</p>
+          <p className={estilos.aprovarTexto}>{mm.aprovarMicro}</p>
           <Botao variante="primario" carregando={aprovar.isPending || emAndamento} onClick={() => aprovar.mutate()}>{mm.aprovar}</Botao>
         </div>
       ) : null}

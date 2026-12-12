@@ -82,7 +82,7 @@ src/
 |---|---|
 | `LayoutApp` | casca: barra lateral com menus, topo com projeto ativo, área de conteúdo |
 | `LayoutWizard` | trilha de etapas à esquerda, etapa atual ao centro, avisos à direita |
-| `LayoutStudio` | camadas à esquerda, canvas ao centro, tokens e propriedades à direita |
+| `PaginaStudio` (grid próprio) | camadas à esquerda, canvas ao centro, tokens e propriedades à direita; abaixo de 1100px o painel direito desce, abaixo de 860px empilha com o canvas primeiro. O template `LayoutStudio` saiu na remodelagem de 2026-12 |
 | `PaginaStudio` | a feature do Studio: três consultas (projeto, design, catálogo), o documento inteiro num reducer puro com desfazer e refazer, e o teclado global de Ctrl+Z. Salvar fica bloqueado enquanto houver item fora do catálogo |
 
 ## Regras

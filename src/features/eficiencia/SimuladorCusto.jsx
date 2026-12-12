@@ -19,7 +19,8 @@ export function interpretarNumero(texto) {
 }
 
 // Simulador de custo mensal por modelo. Calcula no cliente com o mesmo motor do servidor: nenhuma
-// chamada de rede, resultado idêntico ao que a skill imprime no terminal.
+// chamada de rede, resultado idêntico ao que a skill imprime no terminal. O custo por mês é o
+// resultado que importa, então a coluna dele vem em destaque e as outras ficam de apoio.
 export default function SimuladorCusto({ tetoUsd = null }) {
   const [form, setForm] = useState({ ...PADRAO, cache: 'ligado', lote: 'desligado' });
   const alterar = (campo) => (valor) => setForm((atual) => ({ ...atual, [campo]: valor }));
@@ -51,7 +52,7 @@ export default function SimuladorCusto({ tetoUsd = null }) {
   ];
 
   return (
-    <section className={estilos.painel} aria-labelledby="titulo-simulador">
+    <section className={estilos.secao} aria-labelledby="titulo-simulador">
       <div className={estilos.cabecalho}>
         <h2 id="titulo-simulador">{m.titulo}</h2>
         <p className={estilos.micro}>{m.micro}</p>
@@ -75,7 +76,7 @@ export default function SimuladorCusto({ tetoUsd = null }) {
             <tr>
               <th scope="col">{m.colunas.modelo}</th>
               <th scope="col" className={estilos.numero}>{m.colunas.porChamada}</th>
-              <th scope="col" className={estilos.numero}>{m.colunas.porMes}</th>
+              <th scope="col" className={`${estilos.numero} ${estilos.destaque}`}>{m.colunas.porMes}</th>
               <th scope="col" className={estilos.numero}>{m.colunas.doTeto}</th>
             </tr>
           </thead>
@@ -87,7 +88,7 @@ export default function SimuladorCusto({ tetoUsd = null }) {
                   <Selo estado={linha.tier} />
                 </th>
                 <td className={estilos.numero}>{formatarUsd(linha.custoPorChamadaUsd)}</td>
-                <td className={estilos.numero}>{formatarUsd(linha.custoMensalUsd)}</td>
+                <td className={`${estilos.numero} ${estilos.destaque}`}>{formatarUsd(linha.custoMensalUsd)}</td>
                 <td className={estilos.numero}>{linha.percentualDoTeto === null ? m.semTeto : formatarPercentual(linha.percentualDoTeto, { jaEmPercentual: true })}</td>
               </tr>
             ))}

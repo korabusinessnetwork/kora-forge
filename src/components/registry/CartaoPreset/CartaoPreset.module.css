@@ -1,15 +1,17 @@
 .cartao {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
   gap: var(--forge-space-2);
   width: 100%;
-  min-height: 32px;
+  height: 100%;
+  min-height: var(--forge-control-md);
   padding: var(--forge-space-4);
   background: var(--forge-surface);
   border: 1px solid var(--forge-border);
   border-radius: var(--forge-radius-lg);
   color: var(--forge-text);
+  font: inherit;
   text-align: left;
   text-decoration: none;
   cursor: pointer;
@@ -17,22 +19,26 @@
 }
 
 .cartao:hover {
-  border-color: var(--forge-accent);
+  border-color: var(--forge-border-strong);
   background: var(--forge-surface-2);
+  color: var(--forge-text);
 }
 
-.categoria {
-  font-size: var(--forge-text-xs);
-  line-height: var(--forge-leading-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--forge-accent);
+.cartao:active {
+  background: var(--forge-surface-3);
+}
+
+.topo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--forge-space-3);
 }
 
 .nome {
-  font-size: var(--forge-text-lg);
-  line-height: var(--forge-leading-lg);
+  min-width: 0;
+  font-size: var(--forge-text-md);
+  line-height: var(--forge-leading-md);
   font-weight: 600;
 }
 
@@ -42,10 +48,19 @@
   color: var(--forge-text-muted);
 }
 
+/* Etapas e versão são metadado de consulta: discreto, empurrado para o pé do cartão. */
 .rodape {
+  display: flex;
+  align-items: center;
+  gap: var(--forge-space-2);
   margin-top: auto;
-  font-family: var(--forge-font-mono);
+  padding-top: var(--forge-space-2);
   font-size: var(--forge-text-xs);
   line-height: var(--forge-leading-xs);
-  color: var(--forge-text-muted);
+  color: var(--forge-text-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+.versao {
+  font-family: var(--forge-font-mono);
 }

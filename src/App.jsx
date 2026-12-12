@@ -5,6 +5,7 @@ import LayoutApp from './components/layout/LayoutApp.jsx';
 import SemSessao from './features/sessao/SemSessao.jsx';
 import PaginaRegistry from './features/registry/PaginaRegistry.jsx';
 import { obterToken } from './services/sessao.js';
+import { mensagens } from './mensagens.js';
 
 const PaginaNovoProjeto = lazy(() => import('./features/registry/PaginaNovoProjeto.jsx'));
 const PaginaProjeto = lazy(() => import('./features/registry/PaginaProjeto.jsx'));
@@ -16,6 +17,7 @@ const PaginaAutoForge = lazy(() => import('./features/autoforge/PaginaAutoForge.
 const PaginaAgentesAutoForge = lazy(() => import('./features/autoforge/PaginaAgentesAutoForge.jsx'));
 const PaginaChat = lazy(() => import('./features/chat/PaginaChat.jsx'));
 const PaginaEficiencia = lazy(() => import('./features/eficiencia/PaginaEficiencia.jsx'));
+const PaginaNaoEncontrada = lazy(() => import('./features/naoEncontrada/PaginaNaoEncontrada.jsx'));
 
 const clienteQuery = new QueryClient({
   defaultOptions: {
@@ -25,7 +27,7 @@ const clienteQuery = new QueryClient({
 });
 
 function CarregandoRota() {
-  return <div role="status" aria-busy="true" className="carregando-rota">Carregando…</div>;
+  return <div role="status" aria-busy="true" className="carregando-rota">{mensagens.estados.carregando}</div>;
 }
 
 export default function App() {
@@ -47,6 +49,7 @@ export default function App() {
             <Route path="autoforge/agentes" element={<Suspense fallback={<CarregandoRota />}> <PaginaAgentesAutoForge /> </Suspense>} />
             <Route path="chat" element={<Suspense fallback={<CarregandoRota />}> <PaginaChat /> </Suspense>} />
             <Route path="config" element={<Suspense fallback={<CarregandoRota />}> <PaginaConfig /> </Suspense>} />
+            <Route path="*" element={<Suspense fallback={<CarregandoRota />}> <PaginaNaoEncontrada /> </Suspense>} />
           </Route>
         </Routes>
       </BrowserRouter>

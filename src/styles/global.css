@@ -18,7 +18,41 @@ body {
   font-family: var(--forge-font-ui);
   font-size: var(--forge-text-md);
   line-height: var(--forge-leading-md);
+  font-feature-settings: "cv11", "ss01";
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  caret-color: var(--forge-accent);
+}
+
+/* As superfícies que o browser desenha sozinho também são da ferramenta. */
+::selection {
+  background: var(--forge-accent-weak);
+  color: var(--forge-accent-hover);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--forge-border-strong) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--forge-border-strong);
+  border: 3px solid transparent;
+  border-radius: var(--forge-radius-pill);
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--forge-text-subtle);
 }
 
 code,
@@ -26,10 +60,32 @@ kbd,
 pre,
 samp {
   font-family: var(--forge-font-mono);
+  font-size: 0.92em;
+}
+
+kbd {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 0 var(--forge-space-1);
+  border: 1px solid var(--forge-border-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--forge-radius-sm);
+  background: var(--forge-surface-2);
+  color: var(--forge-text-muted);
+  font-size: var(--forge-text-xs);
+  line-height: var(--forge-leading-xs);
 }
 
 a {
   color: var(--forge-accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  transition: color var(--forge-motion-fast);
+}
+
+a:hover {
+  color: var(--forge-accent-hover);
 }
 
 button,
@@ -40,37 +96,110 @@ textarea {
   color: inherit;
 }
 
+input::placeholder,
+textarea::placeholder {
+  color: var(--forge-text-subtle);
+  opacity: 1;
+}
+
 :focus-visible {
   outline: none;
   box-shadow: var(--forge-focus-ring);
 }
 
+/* Números de tabela, custo, contagem e data alinham coluna a coluna. */
+table,
+time,
+data,
+output {
+  font-variant-numeric: tabular-nums;
+}
+
 h1,
 h2,
 h3,
+h4,
 p,
 dl,
-dd {
+dd,
+figure {
   margin: 0;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
 }
 
 h1 {
   font-size: var(--forge-text-xl);
   line-height: var(--forge-leading-xl);
   font-weight: 700;
+  letter-spacing: var(--forge-tracking-tight);
 }
 
 h2 {
   font-size: var(--forge-text-lg);
   line-height: var(--forge-leading-lg);
   font-weight: 600;
+  letter-spacing: var(--forge-tracking-tight);
+}
+
+h3 {
+  font-size: var(--forge-text-md);
+  line-height: var(--forge-leading-md);
+  font-weight: 600;
+}
+
+h4 {
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+  font-weight: 600;
+}
+
+hr {
+  height: 1px;
+  margin: 0;
+  border: 0;
+  background: var(--forge-border);
+}
+
+/* Texto só para leitor de tela. */
+.so-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .carregando-rota {
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: var(--forge-space-3);
   padding: var(--forge-space-8);
-  color: var(--forge-muted);
-  font-size: var(--forge-text-md);
+  color: var(--forge-text-muted);
+  font-size: var(--forge-text-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
 }

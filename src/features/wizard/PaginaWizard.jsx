@@ -4,6 +4,7 @@ import { obterProjeto } from '../../services/projetos.js';
 import { obterPreset } from '../../services/presets.js';
 import { avaliarRegras } from '../../services/regras.js';
 import Botao from '../../components/shared/Botao/Botao.jsx';
+import Icone from '../../components/shared/Icone/Icone.jsx';
 import ConteudoWizard from './ConteudoWizard.jsx';
 import { mensagens } from '../../mensagens.js';
 import estilos from './PaginaWizard.module.css';
@@ -24,7 +25,7 @@ export default function PaginaWizard() {
     const naoEncontrado = erro.codigo === 'FORGE_NOT_FOUND';
     return (
       <div role="alert" className={estilos.erro}>
-        <p>{naoEncontrado ? mensagens.projeto.naoEncontrado : (erro.message ?? mensagens.estados.erroGenerico)}</p>
+        <p className={estilos.erroLinha}><Icone nome="alerta" tamanho={16} className={estilos.erroIcone} />{naoEncontrado ? mensagens.projeto.naoEncontrado : (erro.message ?? mensagens.estados.erroGenerico)}</p>
         {naoEncontrado
           ? <Link to="/">{mensagens.projeto.voltar}</Link>
           : <Botao variante="secundario" onClick={() => { projetoQuery.refetch(); presetQuery.refetch(); }}>{mensagens.estados.tentarDeNovo}</Botao>}

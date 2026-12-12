@@ -54,6 +54,8 @@ describe('PaginaChat', () => {
     await waitFor(() => expect(criarConversa).toHaveBeenCalledWith({ titulo: 'Olá', modelo: 'auto', projetoId: null }));
     await waitFor(() => expect(enviarMensagem).toHaveBeenCalledWith('c1', { conteudo: 'Olá', modelo: 'auto', imagens: [] }, expect.any(Function), expect.anything()));
     expect(await screen.findByText('Oi, tudo bem.')).toBeInTheDocument();
+    // O histórico não é região viva: anunciar cada pedaço do streaming afoga o leitor de tela.
+    expect(screen.getByText('Oi, tudo bem.').closest('[aria-live]')).toBeNull();
   });
 
   it('conversa com projeto selecionado nasce ligada ao projeto', async () => {
