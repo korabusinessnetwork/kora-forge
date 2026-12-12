@@ -1109,7 +1109,8 @@ export function criarServicoAutoForge({
   }
 
   async function gerarLote() {
-    if (gerandoLote || criando || loteEmSequencia || stmts.contarLoteGerando.get().n > 0 || stmts.contarRodadasAtivas.get().n > 0) {
+    // Rodada esperando o merge não impede planejar o próximo lote: o planejador só lê o repositório.
+    if (gerandoLote || criando || loteEmSequencia || stmts.contarLoteGerando.get().n > 0 || stmts.contarTrabalhando.get().n > 0) {
       throw new ErroForge('FORGE_CONFLICT', 'Já existe uma tarefa do AutoForge em andamento.');
     }
     if (!fs.existsSync(path.join(RAIZ, '.git'))) {

@@ -130,7 +130,13 @@ export const mensagens = {
       gerando: 'Analisando o repositório...',
       carregandoLista: 'Carregando os lotes salvos...',
       vazio: 'Nenhum lote gerado ainda.',
+      semPendentes: 'Nenhuma melhoria pendente. Gere um novo lote para continuar.',
       semPropostas: 'A geração não produziu propostas para revisão.',
+      producao: {
+        titulo: 'Produção',
+        descricao: 'Melhorias já executadas ou excluídas. Saíram dos lotes e ficam aqui como histórico.',
+        vazio: 'Nada produzido ainda.',
+      },
       status: {
         gerando: 'Gerando propostas',
         revisao: 'Em revisão',

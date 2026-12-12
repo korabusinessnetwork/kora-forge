@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { renderizarComProvedores } from '../../testes/renderizar.jsx';
 import { mensagens } from '../../mensagens.js';
 import LoteMelhorias from './LoteMelhorias.jsx';
@@ -120,8 +120,7 @@ describe('LoteMelhorias', () => {
     expect(screen.getByText(m.avisos.rodandoSequencia)).toBeTruthy();
   });
 
-  it('proposta que falhou mostra o motivo e só permite excluir', () => {
-    const falhada = {
+  it('proposta que falhou mostra o motivo e só permite excluir', () => {    const falhada = {
       ...proposta,
       status: 'falhou',
       erro: 'Os testes falharam: server/modules/motorIa/servico.test.js > sobe o proxy de verdade',
@@ -140,5 +139,63 @@ describe('LoteMelhorias', () => {
     expect(screen.queryByRole('checkbox', { name: m.acoes.escolherDe(falhada.titulo) })).toBeNull();
     expect(screen.queryByRole('button', { name: m.acoes.executarDe(falhada.titulo) })).toBeNull();
     expect(screen.getByRole('button', { name: m.acoes.excluirDe(falhada.titulo) })).toBeTruthy();
+  });
+
+  it('executada e excluída saem do lote e aparecem em Produção', () => {
+    const concluida = {
+      ...proposta,
+      id: 's2',
+      ordem: 2,
+      titulo: 'Dividir as rotas',
+      status: 'concluida',
+      rodadaId: 'r2',
+      atualizadoEm: '2026-12-11T13:00:00.000Z',
+    };
+    const descartada = {
+      ...proposta,
+      id: 's3',
+      ordem: 3,
+      titulo: 'Trocar a fonte',
+      status: 'descartada',
+      atualizadoEm: '2026-12-11T14:00:00.000Z',
+    };
+    renderizarComProvedores(
+      <LoteMelhorias
+        lotes={[{ ...lote, propostas: [proposta, concluida, descartada] }]}
+        onGerar={vi.fn()}
+        onAprovar={vi.fn()}
+        onDescartar={vi.fn()}
+        onExecutar={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { name: new RegExp(proposta.titulo) })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: new RegExp(concluida.titulo) })).toBeNull();
+    expect(screen.queryByRole('heading', { name: new RegExp(descartada.titulo) })).toBeNull();
+
+    const producao = screen.getByRole('region', { name: m.producao.titulo });
+    const itens = within(producao).getAllByRole('listitem');
+    expect(itens).toHaveLength(2);
+    expect(itens[0].textContent).toContain(descartada.titulo);
+    expect(itens[1].textContent).toContain(concluida.titulo);
+    expect(within(producao).queryByText(proposta.titulo)).toBeNull();
+  });
+
+  it('lote sem pendências some da lista e avisa que já dá para gerar outro', () => {
+    const concluida = { ...proposta, status: 'concluida', rodadaId: 'r2' };
+    renderizarComProvedores(
+      <LoteMelhorias
+        lotes={[{ ...lote, propostas: [concluida] }]}
+        onGerar={vi.fn()}
+        onAprovar={vi.fn()}
+        onDescartar={vi.fn()}
+        onExecutar={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(m.semPendentes)).toBeTruthy();
+    expect(screen.queryByText(m.vazio)).toBeNull();
+    expect(screen.queryByRole('button', { name: m.acoes.rodarEscolhidas(0) })).toBeNull();
+    expect(within(screen.getByRole('region', { name: m.producao.titulo })).getByText(concluida.titulo)).toBeTruthy();
   });
 });

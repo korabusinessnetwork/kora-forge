@@ -214,6 +214,23 @@ describe('lotes do autoforge', () => {
     expect(servico().listar().rodadas).toHaveLength(2);
   });
 
+  it('permite planejar um lote novo enquanto uma rodada espera o merge', async () => {
+    novo({ iniciarAgente: agenteGeradorDeLote(propostasLoteTeste()) });
+    const { lote, execucao } = await servico().gerarLote();
+    await execucao;
+
+    const [primeira] = servico().listar().lotes.find((item) => item.id === lote.id).propostas;
+    servico().aprovarProposta(lote.id, primeira.id);
+    const { execucao: rodada } = await servico().executarProposta(lote.id, primeira.id);
+    await rodada;
+    expect(servico().listar().rodadas[0].status).toBe('revisao');
+
+    const { execucao: planejar } = await servico().gerarLote();
+    const segundo = await planejar;
+    expect(segundo.status).toBe('revisao');
+    expect(servico().listar().lotes).toHaveLength(2);
+  });
+
   it('rejeita dados inválidos e evidências fora da raiz', () => {
     const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'lote-autoforge-'));
     try {

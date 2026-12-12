@@ -120,8 +120,7 @@ export default function PaginaAutoForge() {
   const trabalhando = (rodadas.data?.rodadas ?? []).some((rodada) => rodada.status === 'trabalhando');
   const lotes = rodadas.data?.lotes ?? [];
   const loteGerando = lotes.some((lote) => lote.status === 'gerando');
-  const rodadaAguardandoRevisao = (rodadas.data?.rodadas ?? []).some((rodada) => rodada.status === 'revisao');
-  const bloqueadoParaLote = trabalhando || loteGerando || rodadaAguardandoRevisao;
+  const bloqueadoParaLote = trabalhando || loteGerando;
   const ocupadaAcaoLote = gerarLote.isPending
     || aprovarProposta.isPending
     || desaprovarProposta.isPending

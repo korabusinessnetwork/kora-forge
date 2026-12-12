@@ -188,6 +188,47 @@
   margin: 0;
 }
 
+.producao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-3);
+  padding-top: var(--forge-space-4);
+  border-top: 1px solid var(--forge-border);
+}
+
+.producao h2,
+.producao p {
+  margin: 0;
+}
+
+.listaProducao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.itemProducao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-1);
+  padding: var(--forge-space-3);
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-md);
+}
+
+.itemProducao p {
+  color: var(--forge-text-muted);
+  font-size: var(--forge-text-sm);
+}
+
+.origem {
+  color: var(--forge-text-muted);
+  font-size: var(--forge-text-sm);
+}
+
 .aviso,
 .vazio,
 .erro {
