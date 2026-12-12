@@ -1,20 +1,20 @@
 {
-  "id": "doc-fundacao-obrigatoria",
-  "versao": 1,
-  "severidade": "bloqueio",
-  "resolucao": "automatica",
   "dispensavel": false,
-  "titulo": "A fundação governada entra inteira no plano",
-  "explicacao": "Projeto materializado sem memory/ preenchido é materialização falha, não projeto simples. CLAUDE.md, memory/ e docs/00 a 11 fazem parte da entrega, sempre.",
+  "efeitos": [
+    {
+      "template": "fundacao-kora",
+      "tipo": "adicionar_arquivo"
+    }
+  ],
   "etapa": "fundacao",
+  "explicacao": "Projeto materializado sem memory/ preenchido é materialização falha, não projeto simples. CLAUDE.md, memory/ e docs/00 a 11 fazem parte da entrega, sempre.",
+  "id": "doc-fundacao-obrigatoria",
   "quando": {
     "campo": "preset.id",
     "operador": "existe"
   },
-  "efeitos": [
-    {
-      "tipo": "adicionar_arquivo",
-      "template": "fundacao-kora"
-    }
-  ]
+  "resolucao": "automatica",
+  "severidade": "bloqueio",
+  "titulo": "A fundação governada entra inteira no plano",
+  "versao": 1
 }

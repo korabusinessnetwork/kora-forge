@@ -1,14 +1,19 @@
 {
-  "id": "seg-whitelist-comandos",
-  "versao": 1,
-  "severidade": "bloqueio",
-  "resolucao": "automatica",
   "dispensavel": false,
-  "titulo": "Comando do sistema roda por whitelist, sem shell",
-  "explicacao": "Aplicação local que executa processo precisa de spawn com array de argumentos e shell desligado. Interpolar string transforma campo de formulário em comando.",
+  "efeitos": [
+    {
+      "controle": "S-04",
+      "tipo": "marcar_seguranca"
+    },
+    {
+      "template": "runner-whitelist",
+      "tipo": "adicionar_arquivo"
+    }
+  ],
   "etapa": "arquitetura",
+  "explicacao": "Aplicação local que executa processo precisa de spawn com array de argumentos e shell desligado. Interpolar string transforma campo de formulário em comando.",
+  "id": "seg-whitelist-comandos",
   "quando": {
-    "operador": "e",
     "condicoes": [
       {
         "campo": "preset.categoria",
@@ -20,16 +25,11 @@
         "operador": "igual",
         "valor": "B"
       }
-    ]
+    ],
+    "operador": "e"
   },
-  "efeitos": [
-    {
-      "tipo": "marcar_seguranca",
-      "controle": "S-04"
-    },
-    {
-      "tipo": "adicionar_arquivo",
-      "template": "runner-whitelist"
-    }
-  ]
+  "resolucao": "automatica",
+  "severidade": "bloqueio",
+  "titulo": "Comando do sistema roda por whitelist, sem shell",
+  "versao": 1
 }

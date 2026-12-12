@@ -1,15 +1,19 @@
 {
-  "id": "seo-meta-obrigatorio",
-  "versao": 1,
-  "severidade": "aviso",
-  "resolucao": "humana",
-  "dispensavel": true,
-  "titulo": "Site sem essência ou proposta de valor não gera meta tags",
-  "explicacao": "As meta tags e o Open Graph do site saem da identidade. Sem essência ou proposta de valor, o site nasce sem título e sem descrição para buscador e para link compartilhado.",
-  "etapa": "identidade",
   "campo": "identidade.essencia",
+  "dispensavel": true,
+  "efeitos": [
+    {
+      "tipo": "avisar"
+    },
+    {
+      "template": "seo-base",
+      "tipo": "adicionar_arquivo"
+    }
+  ],
+  "etapa": "identidade",
+  "explicacao": "As meta tags e o Open Graph do site saem da identidade. Sem essência ou proposta de valor, o site nasce sem título e sem descrição para buscador e para link compartilhado.",
+  "id": "seo-meta-obrigatorio",
   "quando": {
-    "operador": "e",
     "condicoes": [
       {
         "campo": "preset.categoria",
@@ -17,7 +21,6 @@
         "valor": "site"
       },
       {
-        "operador": "ou",
         "condicoes": [
           {
             "campo": "identidade.essencia",
@@ -27,17 +30,14 @@
             "campo": "identidade.valor",
             "operador": "vazio"
           }
-        ]
+        ],
+        "operador": "ou"
       }
-    ]
+    ],
+    "operador": "e"
   },
-  "efeitos": [
-    {
-      "tipo": "avisar"
-    },
-    {
-      "tipo": "adicionar_arquivo",
-      "template": "seo-base"
-    }
-  ]
+  "resolucao": "humana",
+  "severidade": "aviso",
+  "titulo": "Site sem essência ou proposta de valor não gera meta tags",
+  "versao": 1
 }

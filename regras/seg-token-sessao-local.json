@@ -1,14 +1,19 @@
 {
-  "id": "seg-token-sessao-local",
-  "versao": 1,
-  "severidade": "bloqueio",
-  "resolucao": "automatica",
   "dispensavel": false,
-  "titulo": "Toda rota local exige token de sessão e checagem de Origin",
-  "explicacao": "Sem isso, qualquer site aberto no browser conversa com o servidor local. O projeto gerado nasce com o token por boot e a allowlist de origem.",
+  "efeitos": [
+    {
+      "controle": "S-02",
+      "tipo": "marcar_seguranca"
+    },
+    {
+      "template": "guarda-sessao-local",
+      "tipo": "adicionar_arquivo"
+    }
+  ],
   "etapa": "arquitetura",
+  "explicacao": "Sem isso, qualquer site aberto no browser conversa com o servidor local. O projeto gerado nasce com o token por boot e a allowlist de origem.",
+  "id": "seg-token-sessao-local",
   "quando": {
-    "operador": "e",
     "condicoes": [
       {
         "campo": "preset.categoria",
@@ -20,16 +25,11 @@
         "operador": "igual",
         "valor": "B"
       }
-    ]
+    ],
+    "operador": "e"
   },
-  "efeitos": [
-    {
-      "tipo": "marcar_seguranca",
-      "controle": "S-02"
-    },
-    {
-      "tipo": "adicionar_arquivo",
-      "template": "guarda-sessao-local"
-    }
-  ]
+  "resolucao": "automatica",
+  "severidade": "bloqueio",
+  "titulo": "Toda rota local exige token de sessão e checagem de Origin",
+  "versao": 1
 }
