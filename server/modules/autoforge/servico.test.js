@@ -141,8 +141,37 @@ describe('lotes do autoforge', () => {
     expect(final.erro).toMatch(/dez propostas válidas/i);
   });
 
-  it('nomeia o teste que derrubou a rodada', () => {
-    const saida = [
+  it('pede uma correção do JSON ao modelo antes de desistir do lote', async () => {
+    const propostas = propostasLoteTeste();
+    const prompts = [];
+    let chamadas = 0;
+    novo({
+      iniciarAgente: async ({ cwd, prompt, arquivoLog }) => {
+        chamadas += 1;
+        prompts.push(prompt);
+        if (chamadas === 1) {
+          fs.mkdirSync(path.join(cwd, 'src'), { recursive: true });
+          fs.writeFileSync(path.join(cwd, 'src', 'App.jsx'), 'export default function App() {}');
+          fs.writeFileSync(arquivoLog, JSON.stringify({ type: 'text', part: { text: '{"propostas":[{"ordem1"]}' } }));
+          return { codigo: 0 };
+        }
+        fs.writeFileSync(
+          arquivoLog,
+          JSON.stringify({ type: 'text', part: { text: JSON.stringify({ propostas }) } }),
+        );
+        return { codigo: 0 };
+      },
+    });
+
+    const { execucao } = await servico().gerarLote();
+    const final = await execucao;
+    expect(final.status).toBe('revisao');
+    expect(final.propostas).toHaveLength(10);
+    expect(chamadas).toBe(2);
+    expect(prompts[1]).toContain('A resposta anterior');
+  });
+
+  it('nomeia o teste que derrubou a rodada', () => {    const saida = [
       '\u001b[31m FAIL \u001b[39m |server| server/modules/motorIa/servico.test.js > sobe o proxy de verdade',
       ' Test Files  1 failed | 119 passed (120)',
     ].join('\n');

@@ -103,7 +103,17 @@ export function montarPromptLoteAutoForge() {
   return BRIEF_LOTE;
 }
 
-export function extrairPropostasDoLog(texto) {
+export function montarPromptReparoLote(resposta, motivo) {
+  return `A resposta anterior do planejador de melhorias foi recusada pelo Forge: ${motivo}
+
+Corrija apenas a sintaxe do JSON abaixo, mantendo as dez propostas e o formato exato. Devolva
+somente o objeto JSON puro, sem markdown, sem comentários e sem criar nem alterar arquivos.
+
+Resposta anterior:
+${String(resposta).slice(0, 12000)}`;
+}
+
+export function extrairResposta(texto) {
   const partes = [];
   for (const linha of String(texto).split('\n')) {
     try {
@@ -113,7 +123,11 @@ export function extrairPropostasDoLog(texto) {
       // Linhas que não são eventos JSON não fazem parte da resposta estruturada.
     }
   }
-  const resposta = partes.join('').trim();
+  return partes.join('').trim();
+}
+
+export function extrairPropostasDoLog(texto) {
+  const resposta = extrairResposta(texto);
   const inicio = resposta.indexOf('{');
   const fim = resposta.lastIndexOf('}');
   if (inicio < 0 || fim <= inicio) {
@@ -1068,8 +1082,26 @@ export function criarServicoAutoForge({
       if (resultado.timeout) throw new ErroForge('FORGE_RUN_FAILED', 'A geração das propostas excedeu o tempo limite.');
       if (resultado.codigo !== 0) throw new ErroForge('FORGE_RUN_FAILED', 'A IA não terminou a geração do lote.');
 
-      const gerado = extrairPropostasDoLog(fs.readFileSync(arquivoLog, 'utf8'));
-      const propostas = validarPropostasLote(gerado, worktree);
+      let propostas;
+      try {
+        propostas = validarPropostasLote(extrairPropostasDoLog(fs.readFileSync(arquivoLog, 'utf8')), worktree);
+      } catch (erro) {
+        if (erro?.codigo !== 'FORGE_VALIDATION') throw erro;
+        // O modelo às vezes erra uma aspa ou dois-pontos no JSON. Uma segunda chamada curta só para
+        // corrigir a sintaxe evita jogar fora a análise inteira (e o dono esperar tudo de novo).
+        const arquivoReparo = path.join(pastaBase, `${id}-reparo.log`);
+        registrarEvento('autoforge.lote.reparo', { loteId: id }, null);
+        const reparo = await agente({
+          opencode: caminhos.opencode,
+          cwd: worktree,
+          env: ambiente(acesso, caminhos, configuracaoPlanejamento),
+          arquivoLog: arquivoReparo,
+          prompt: montarPromptReparoLote(extrairResposta(fs.readFileSync(arquivoLog, 'utf8')), erro.message),
+          timeoutMs: TIMEOUT_LOTE_MS,
+        });
+        if (reparo.timeout || reparo.codigo !== 0) throw erro;
+        propostas = validarPropostasLote(extrairPropostasDoLog(fs.readFileSync(arquivoReparo, 'utf8')), worktree);
+      }
       const removida = await git(['worktree', 'remove', '--force', barra(worktree)]);
       if (removida.estado !== 'sucesso') throw new ErroForge('FORGE_RUN_FAILED', 'Não consegui remover a área temporária da análise.');
       worktreeAdicionada = false;
