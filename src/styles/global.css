@@ -65,3 +65,12 @@ h2 {
   line-height: var(--forge-leading-lg);
   font-weight: 600;
 }
+
+.carregando-rota {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--forge-space-8);
+  color: var(--forge-muted);
+  font-size: var(--forge-text-md);
+}
