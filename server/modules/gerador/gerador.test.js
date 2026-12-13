@@ -4,6 +4,7 @@ import path from 'node:path';
 import { describe, it, expect, afterEach } from 'vitest';
 import { criarAppDeTeste, criarPastaTemporaria } from '../../testes/apoio.js';
 import { carregarTemplatesBuiltin, PASTA_TEMPLATES_BUILTIN } from './servico.js';
+import { resolverNoWorkspace } from '../../lib/caminhos.js';
 import { planoSchema } from '../../../shared/schemas/plano.js';
 
 let contexto;
@@ -366,5 +367,16 @@ describe('recusas do plano', () => {
     await patch(ctx, `/api/projects/${projeto.id}`, { arquivado: true });
     expect((await gerarPlano(ctx, projeto.id)).statusCode).toBe(400);
     expect((await gerarPlano(ctx, 'nao-existe')).statusCode).toBe(404);
+  });
+
+  it('valida rigidamente caminhos contra path traversal na geração do plano', async () => {
+    const ctx = novo();
+    const ws = workspace();
+    const projeto = await projetoPronto(ctx, { ws });
+    const raizProjeto = path.join(ws, projeto.slug);
+    fs.mkdirSync(raizProjeto, { recursive: true });
+    expect(() => {
+      resolverNoWorkspace(raizProjeto, '../fora.js');
+    }).toThrow();
   });
 });
