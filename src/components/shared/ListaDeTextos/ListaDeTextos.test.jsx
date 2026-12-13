@@ -29,13 +29,24 @@ describe('ListaDeTextos', () => {
     expect(onChange).toHaveBeenCalledWith(['matheus']);
   });
 
-  it('edita e remove item existente', () => {
+  it('edita e remove item existente preservando edições anteriores', () => {
     const onChange = renderizar({ itens: ['dev', 'dono'] });
     expect(screen.queryByText(m.vazio)).toBeNull();
     fireEvent.change(screen.getByLabelText('Personas 1'), { target: { value: 'devs' } });
     expect(onChange).toHaveBeenCalledWith(['devs', 'dono']);
     fireEvent.click(screen.getByRole('button', { name: `${m.remover} dono` }));
-    expect(onChange).toHaveBeenCalledWith(['dev']);
+    expect(onChange).toHaveBeenCalledWith(['devs']);
+  });
+
+  it('remover item do meio preserva valores editados dos outros itens', () => {
+    const onChange = renderizar({ itens: ['primeiro', 'segundo', 'terceiro'] });
+    // Edita o terceiro item
+    fireEvent.change(screen.getByLabelText('Personas 3'), { target: { value: 'terceiro-editado' } });
+    expect(onChange).toHaveBeenCalledWith(['primeiro', 'segundo', 'terceiro-editado']);
+    // Remove o segundo item (do meio)
+    fireEvent.click(screen.getByRole('button', { name: `${m.remover} segundo` }));
+    // O terceiro item editado deve continuar com seu valor editado
+    expect(onChange).toHaveBeenCalledWith(['primeiro', 'terceiro-editado']);
   });
 
   it('exige microtexto', () => {
