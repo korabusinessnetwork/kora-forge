@@ -259,7 +259,7 @@ resolveria mas o Node não expõe e exigiria dependência nativa.
 
 ### R-13, o runner usa o npm que vem com o Node, não o que está no PATH
 
-**Severidade**: baixa. **Status**: aberto. **Registrado em**: 2026-09-08.
+**Severidade**: baixa. **Status**: corrigido em 2026-12-13. **Registrado em**: 2026-09-08.
 
 A correção do R-08 resolve o `npm` procurando o `npm-cli.js` ao lado de `process.execPath`. Isso
 acha sempre o npm **empacotado com o Node**, e ignora um npm mais novo que o dono tenha instalado
