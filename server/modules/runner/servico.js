@@ -18,6 +18,11 @@ import { checarRequisitos } from './requisitos.js';
 const LOTE_MAXIMO = 50;
 const INTERVALO_DESPEJO_MS = 1000;
 
+// Runs encerrados com mais de 30 dias e fora dos 30 mais recentes sao removidos no boot.
+const RETENCAO_RUN_MS = 30 * 24 * 3600 * 1000;
+const RUNS_COM_LOG_GARANTIDO = 30;
+const LIMITE_RUNS_LISTADOS = 30;
+
 // A URL que um dev server anuncia é o último passo entre materializar e ver o projeto rodando
 // (B-02). Ela vem da saída de um processo, ou seja, de fora, então a aceitação é estreita: só
 // loopback, sem caminho, sem domínio. O que sai daqui vira link na tela e nada além disso; nunca
@@ -46,12 +51,118 @@ export function criarServicoRunner({ db, transmissor, registrarEvento = () => tr
     `),
     fecharRun: db.prepare('UPDATE command_runs SET estado = @estado, exit_code = @exit_code, terminado_em = @agora WHERE id = @id'),
     run: db.prepare('SELECT id, project_id, estado FROM command_runs WHERE id = ?'),
+    runPorProjeto: db.prepare('SELECT id FROM command_runs WHERE id = ? AND project_id = ?'),
     inserirLog: db.prepare('INSERT INTO command_logs (run_id, stream, linha, ts) VALUES (?, ?, ?, ?)'),
+    listarRunsParaRetencao: db.prepare('SELECT id, estado, iniciado_em, terminado_em FROM command_runs ORDER BY COALESCE(terminado_em, iniciado_em) DESC, id DESC'),
+    apagarRun: db.prepare('DELETE FROM command_runs WHERE id = ?'),
+    rodando: db.prepare("SELECT id, project_id, comando_id FROM command_runs WHERE estado = 'rodando'"),
+    interromperRun: db.prepare("UPDATE command_runs SET estado = 'interrompida', terminado_em = @agora WHERE id = @id AND estado = 'rodando'"),
+    runsProjeto: db.prepare(`
+      SELECT id, comando_id, cmd, estado, exit_code, iniciado_em, terminado_em
+      FROM command_runs
+      WHERE project_id = ?
+      ORDER BY COALESCE(terminado_em, iniciado_em) DESC, id DESC
+      LIMIT ${LIMITE_RUNS_LISTADOS}
+    `),
+    contarRunsProjeto: db.prepare('SELECT count(*) AS total FROM command_runs WHERE project_id = ?'),
+    contarLogs: db.prepare('SELECT count(*) AS total FROM command_logs WHERE run_id = ?'),
+    listarLogs: db.prepare('SELECT id, stream, linha, ts FROM command_logs WHERE run_id = ? ORDER BY id ASC LIMIT ? OFFSET ?'),
     marcarMaterializado: db.prepare("UPDATE projects SET status = 'materializado', caminho_disco = @caminho, atualizado_em = @agora WHERE id = @id"),
   };
   const gravarLogs = db.transaction((runId, linhas) => {
     for (const { stream, linha, ts } of linhas) stmts.inserirLog.run(runId, stream, linha, ts);
   });
+  const apagarRuns = db.transaction((runIds) => {
+    let apagados = 0;
+    for (const runId of runIds) apagados += stmts.apagarRun.run(runId).changes;
+    return apagados;
+  });
+
+  function limparRunsAntigos(agora = Date.now()) {
+    try {
+      const limite = new Date(agora - RETENCAO_RUN_MS).toISOString();
+      const runs = stmts.listarRunsParaRetencao.all();
+      const protegidos = new Set(
+        runs
+          .filter((run) => run.estado === 'rodando')
+          .map((run) => run.id),
+      );
+      const encerradosRecentes = runs
+        .filter((run) => run.estado !== 'rodando' && run.terminado_em)
+        .slice(0, RUNS_COM_LOG_GARANTIDO);
+      for (const run of encerradosRecentes) protegidos.add(run.id);
+
+      const elegiveis = runs
+        .filter((run) => (
+          run.estado !== 'rodando'
+          && run.terminado_em
+          && run.terminado_em < limite
+          && !protegidos.has(run.id)
+        ))
+        .map((run) => run.id);
+
+      return apagarRuns(elegiveis);
+    } catch (erro) {
+      log?.warn({ err: erro }, 'falha ao aplicar retencao de runs do runner');
+      registrarEvento('runner.retencao.falhou', null, null);
+      return 0;
+    }
+  }
+
+  function reconciliarRunsInterrompidos(agora = new Date().toISOString()) {
+    const antigos = stmts.rodando.all();
+    const atualizados = db.transaction(() => antigos.filter((run) => (
+      stmts.interromperRun.run({ id: run.id, agora }).changes > 0
+    )))();
+    for (const run of atualizados) {
+      registrarEvento('comando.interrompido', {
+        runId: run.id,
+        comandoId: run.comando_id,
+        recuperadoNoBoot: true,
+      }, run.project_id);
+    }
+    return atualizados.length;
+  }
+
+  function listarRuns(projetoId) {
+    const agora = Date.now();
+    const runs = stmts.runsProjeto.all(projetoId).map((run) => {
+      const inicio = Date.parse(run.iniciado_em);
+      const fim = run.terminado_em ? Date.parse(run.terminado_em) : agora;
+      return {
+        id: run.id,
+        comandoId: run.comando_id,
+        cmd: run.cmd,
+        estado: run.estado,
+        exitCode: run.exit_code,
+        iniciadoEm: run.iniciado_em,
+        terminadoEm: run.terminado_em,
+        duracaoMs: Number.isFinite(inicio) && Number.isFinite(fim) ? Math.max(0, fim - inicio) : null,
+      };
+    });
+    return { runs, total: stmts.contarRunsProjeto.get(projetoId).total };
+  }
+
+  function listarLogs(projetoId, runId, { limite, deslocamento }) {
+    if (!stmts.runPorProjeto.get(runId, projetoId)) {
+      throw new ErroForge('FORGE_NOT_FOUND', 'Execução não encontrada para este projeto.');
+    }
+    const total = stmts.contarLogs.get(runId).total;
+    return {
+      runId,
+      linhas: stmts.listarLogs.all(runId, limite, deslocamento),
+      paginacao: {
+        limite,
+        deslocamento,
+        total,
+        temMais: deslocamento + limite < total,
+      },
+      semLogsPersistidos: total === 0,
+      aviso: total === 0
+        ? 'Este run não tem linhas armazenadas. Pode não ter produzido saída ou o log pode ter sido removido pela retenção.'
+        : null,
+    };
+  }
 
   const emAndamento = new Map();
   const processos = new Map();
@@ -95,28 +206,52 @@ export function criarServicoRunner({ db, transmissor, registrarEvento = () => tr
   // Escrita: pastas primeiro, depois os arquivos na ordem do plano (RN-05.4). Todo caminho é
   // revalidado contra a raiz aqui, e não só no plano: defesa em profundidade (C4).
   function escreverArquivos(plano) {
-    const contagem = { criados: 0, sobrescritos: 0, pulados: 0 };
-    fs.mkdirSync(plano.raiz, { recursive: true });
-    const pastas = new Set(plano.arquivos.map((arquivo) => path.dirname(arquivo.caminho)).filter((pasta) => pasta !== '.'));
-    for (const pasta of [...pastas].sort()) fs.mkdirSync(resolverNoWorkspace(plano.raiz, pasta), { recursive: true });
+    const relatorio = { criados: [], sobrescritos: [], pulados: [], pendentes: [] };
+    const falhaEscrita = (erro, caminho, indice = 0) => new ErroForge(
+      'FORGE_RUN_FAILED',
+      `Não deu para escrever ${caminho}: ${erro.message}`,
+      {
+        issues: [{ caminho, mensagem: erro.message }],
+        relatorioParcial: {
+          alvoEmFalha: caminho,
+          criados: relatorio.criados,
+          sobrescritos: relatorio.sobrescritos,
+          pulados: relatorio.pulados,
+          pendentes: plano.arquivos
+            .slice(indice)
+            .filter((pendente) => pendente.acao !== 'pular')
+            .map((pendente) => pendente.caminho),
+        },
+      },
+    );
+    try {
+      fs.mkdirSync(plano.raiz, { recursive: true });
+      const pastas = new Set(plano.arquivos.map((arquivo) => path.dirname(arquivo.caminho)).filter((pasta) => pasta !== '.'));
+      for (const pasta of [...pastas].sort()) fs.mkdirSync(resolverNoWorkspace(plano.raiz, pasta), { recursive: true });
+    } catch (erro) {
+      if (erro instanceof ErroForge) throw erro;
+      throw falhaEscrita(erro, plano.raiz);
+    }
 
-    for (const arquivo of plano.arquivos) {
+    for (let indice = 0; indice < plano.arquivos.length; indice += 1) {
+      const arquivo = plano.arquivos[indice];
       if (arquivo.acao === 'pular') {
-        contagem.pulados += 1;
+        relatorio.pulados.push(arquivo.caminho);
         continue;
       }
       const destino = resolverNoWorkspace(plano.raiz, arquivo.caminho);
       try {
         fs.writeFileSync(destino, arquivo.conteudo, 'utf8');
       } catch (erro) {
-        throw new ErroForge('FORGE_RUN_FAILED', `Não deu para escrever ${arquivo.caminho}: ${erro.message}`, {
-          issues: [{ caminho: arquivo.caminho, mensagem: erro.message }],
-          escritos: contagem,
-        });
+        throw falhaEscrita(erro, arquivo.caminho, indice);
       }
-      contagem[arquivo.acao === 'criar' ? 'criados' : 'sobrescritos'] += 1;
+      relatorio[arquivo.acao === 'criar' ? 'criados' : 'sobrescritos'].push(arquivo.caminho);
     }
-    return contagem;
+    return {
+      criados: relatorio.criados.length,
+      sobrescritos: relatorio.sobrescritos.length,
+      pulados: relatorio.pulados.length,
+    };
   }
 
   function finalizar(materializacao, estado) {
@@ -231,7 +366,7 @@ export function criarServicoRunner({ db, transmissor, registrarEvento = () => tr
     terminou.then(concluir);
   }
 
-  async function materializar({ projeto, preset, plano }) {
+  async function materializar({ projeto, preset, plano, hashAprovado, prepararPlanoAtual }) {
     if (emAndamento.has(projeto.id) && !['concluida', 'abortada'].includes(emAndamento.get(projeto.id).estado)) {
       throw new ErroForge('FORGE_CONFLICT', 'Este projeto já está sendo materializado.');
     }
@@ -242,18 +377,23 @@ export function criarServicoRunner({ db, transmissor, registrarEvento = () => tr
       throw new ErroForge('FORGE_TOOL_MISSING', `Falta instalar: ${ausentes.map((f) => f.bin).join(', ')}.`, { ferramentas });
     }
 
-    const arquivos = escreverArquivos(plano);
+    const atual = prepararPlanoAtual ? prepararPlanoAtual() : { projeto, preset, plano };
+    if (hashAprovado && atual.plano.hashBlueprint !== hashAprovado) {
+      throw new ErroForge('FORGE_PLAN_STALE', 'O blueprint, o design ou os arquivos do projeto mudaram depois do plano. Gere o plano de novo e confira antes de aprovar.');
+    }
+
+    const arquivos = escreverArquivos(atual.plano);
     const materializacao = {
-      projetoId: projeto.id,
-      raiz: plano.raiz,
+      projetoId: atual.projeto.id,
+      raiz: atual.plano.raiz,
       estado: 'escrevendo',
       arquivos,
-      comandos: plano.comandos.map((comando) => ({ ...comando, estado: 'pendente', runId: null, exitCode: null, erro: null, url: null })),
+      comandos: atual.plano.comandos.map((comando) => ({ ...comando, estado: 'pendente', runId: null, exitCode: null, erro: null, url: null })),
       indice: 0,
       iniciadaEm: new Date().toISOString(),
       terminadaEm: null,
     };
-    emAndamento.set(projeto.id, materializacao);
+    emAndamento.set(atual.projeto.id, materializacao);
     rodarProximo(materializacao);
     return publico(materializacao);
   }
@@ -301,5 +441,20 @@ export function criarServicoRunner({ db, transmissor, registrarEvento = () => tr
     processos.clear();
   }
 
-  return { materializar, obter, decidir, pararRun, encerrarTudo, checarRequisitos: (preset) => checarRequisitos(preset, process.cwd()) };
+  reconciliarRunsInterrompidos();
+  limparRunsAntigos();
+
+  return {
+    materializar,
+    obter,
+    decidir,
+    pararRun,
+    encerrarTudo,
+    reconciliarRunsInterrompidos,
+    listarRuns,
+    listarLogs,
+    limparRunsAntigos,
+    limparLogsAntigos: limparRunsAntigos,
+    checarRequisitos: (preset) => checarRequisitos(preset, process.cwd()),
+  };
 }

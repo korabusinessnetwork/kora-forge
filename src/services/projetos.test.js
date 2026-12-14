@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { montarQueryProjetos, listarProjetos, criarProjeto } from './projetos.js';
+import { montarQueryProjetos, listarProjetos, listarPaginaProjetos, criarProjeto } from './projetos.js';
 
 const resposta = (data) => ({ status: 200, ok: true, json: async () => ({ data, error: null, meta: { requestId: 'r', duracaoMs: 1 } }) });
 const projeto = {
@@ -23,6 +23,15 @@ describe('serviço de projetos', () => {
     expect(globalThis.fetch.mock.calls[0][0]).toBe('/api/projects?status=rascunho');
     globalThis.fetch = vi.fn().mockResolvedValue(resposta([{ ...projeto, status: 'roxo' }]));
     await expect(listarProjetos()).rejects.toMatchObject({ codigo: 'FORGE_CONTRACT' });
+  });
+
+  it('listarPaginaProjetos codifica filtros e valida a paginação', async () => {
+    const pagina = { projetos: [projeto], pagina: 1, totalPaginas: 1, total: 1 };
+    globalThis.fetch = vi.fn().mockResolvedValue(resposta(pagina));
+    expect(await listarPaginaProjetos({ pagina: 1, status: 'arquivado', busca: 'café & pão' })).toEqual(pagina);
+    expect(globalThis.fetch.mock.calls[0][0]).toBe('/api/projects/paginados?pagina=1&status=arquivado&busca=caf%C3%A9+%26+p%C3%A3o');
+    globalThis.fetch = vi.fn().mockResolvedValue(resposta({ projetos: [], pagina: 0, totalPaginas: 1, total: 0 }));
+    await expect(listarPaginaProjetos()).rejects.toMatchObject({ codigo: 'FORGE_CONTRACT' });
   });
 
   it('criarProjeto envia POST com o corpo e devolve projeto com blueprint', async () => {

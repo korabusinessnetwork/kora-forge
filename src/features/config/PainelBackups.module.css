@@ -1,0 +1,26 @@
+.painel {
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-lg);
+  padding: var(--forge-space-5);
+  background: var(--forge-surface);
+}
+.acoes, .confirmacao {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--forge-space-2);
+  align-items: center;
+}
+.lista {
+  display: grid;
+  gap: var(--forge-space-2);
+  padding: 0;
+  list-style: none;
+}
+.lista li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--forge-space-2);
+  overflow-wrap: anywhere;
+}

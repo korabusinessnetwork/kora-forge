@@ -77,7 +77,9 @@ isso como o que é: código privilegiado.
 - Dry-run obrigatório antes de qualquer escrita.
 - Arquivo existente nunca é sobrescrito sem decisão explícita, com diff visível.
 - O Forge nunca apaga pasta de projeto. Remoção é ação manual do usuário, fora da ferramenta.
-- Plano carrega hash do blueprint. Blueprint alterado invalida o plano (`FORGE_PLAN_STALE`).
+- Plano carrega hash do blueprint, design, preset, raiz e estado dos arquivos. Qualquer alteração
+  invalida o plano (`FORGE_PLAN_STALE`), com nova validação depois da checagem assíncrona de
+  requisitos e antes da primeira escrita.
 
 ### C10, dependências
 - Lockfile versionado. `npm audit` no CI local antes de cada release.

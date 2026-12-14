@@ -6,6 +6,16 @@
   gap: var(--forge-space-5);
 }
 
+.paginacao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--forge-space-3);
+  color: var(--forge-text-muted);
+  font-size: var(--forge-text-sm);
+}
+
 .cabecalho {
   display: flex;
   flex-wrap: wrap;

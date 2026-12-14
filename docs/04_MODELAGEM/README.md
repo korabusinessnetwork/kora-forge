@@ -40,7 +40,7 @@ settings (chave-valor)
 | `project_connections` | Quais conexões um projeto usa |
 | `rules` | Catálogo de regras determinísticas, versionado |
 | `rule_hits` | Cada disparo de regra em um projeto, com o estado final |
-| `command_runs` | Execução de comando pelo runner, com exit code e duração |
+| `command_runs` | Execução de comando pelo runner, com exit code, duração e recuperação de runs interrompidos no boot |
 | `command_logs` | Linhas de stdout e stderr, separadas por stream |
 | `copilot_calls` | Auditoria de consumo do copiloto, para controle de custo |
 | `events` | Log append-only de eventos `dot.case` |
@@ -58,6 +58,10 @@ settings (chave-valor)
 5. `events` é append-only. Nunca é atualizado nem apagado.
 6. Um `rule_hit` por par projeto e regra, garantido por índice único. Reavaliar atualiza o registro, nunca duplica.
 6. Apagar projeto no Forge não apaga a pasta em disco. São coisas separadas de propósito.
+
+Runs encerrados há mais de 30 dias são retidos somente se estiverem entre os 30 encerrados mais
+recentes do Forge; runs ativos e seus logs nunca são removidos. Eventos exportados continuam no
+ledger append-only.
 
 ## Ciclo de vida do documento de design (ADR-009)
 

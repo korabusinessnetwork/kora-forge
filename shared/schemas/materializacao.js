@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { COMANDOS_PERMITIDOS } from '../comandos.js';
 
-export const ESTADOS_RUN = Object.freeze(['rodando', 'sucesso', 'falha', 'cancelado', 'timeout', 'pulado']);
+export const ESTADOS_RUN = Object.freeze(['rodando', 'sucesso', 'falha', 'cancelado', 'timeout', 'interrompida', 'pulado']);
 export const ESTADOS_MATERIALIZACAO = Object.freeze(['escrevendo', 'rodando', 'parado_em_falha', 'concluida', 'abortada']);
 export const ACOES_DECISAO = Object.freeze(['repetir', 'pular', 'abortar']);
 

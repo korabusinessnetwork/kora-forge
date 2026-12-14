@@ -7,6 +7,8 @@ import {
   modelosChatSchema,
   novaConversaSchema,
   novaMensagemSchema,
+  paginaConversasSchema,
+  paginacaoChatSchema,
 } from '../../../shared/schemas/chat.js';
 import { okSchema } from '../../../shared/schemas/ia.js';
 import { validar } from '../../lib/validar.js';
@@ -18,8 +20,18 @@ export default async function rotasChat(app, { chat }) {
     const { projeto } = validar(z.object({ projeto: z.string().min(1).optional() }), request.query ?? {});
     return chat.listar(projeto);
   });
+  app.get('/chat/conversas/pagina', { config: { schemaSaida: paginaConversasSchema } }, async (request) => {
+    const query = validar(paginacaoChatSchema.extend({
+      projeto: z.string().min(1).optional(),
+      antes: z.string().regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z~[0-9a-f-]{36}$/i).optional(),
+    }), request.query ?? {});
+    return chat.listarPagina(query);
+  });
   app.post('/chat/conversas', { config: { schemaSaida: conversaSchema } }, async (request) => chat.criar(validar(novaConversaSchema, request.body ?? {})));
-  app.get('/chat/conversas/:id', { config: { schemaSaida: conversaComMensagensSchema } }, async (request) => chat.obter(request.params.id));
+  app.get('/chat/conversas/:id', { config: { schemaSaida: conversaComMensagensSchema } }, async (request) => {
+    const query = validar(paginacaoChatSchema.extend({ antes: z.string().uuid().optional() }), request.query ?? {});
+    return chat.obter(request.params.id, query);
+  });
   app.delete('/chat/conversas/:id', { config: { schemaSaida: okSchema } }, async (request) => chat.remover(request.params.id));
 
   // Resposta em streaming (text/event-stream). Toda validação acontece antes do hijack, então erro de
@@ -27,11 +39,31 @@ export default async function rotasChat(app, { chat }) {
   app.post('/chat/conversas/:id/mensagens', async (request, reply) => {
     const entrada = validar(novaMensagemSchema, request.body ?? {});
     const preparado = chat.preparar(request.params.id, entrada);
+    const controle = new AbortController();
+    const fechar = () => { if (!reply.raw.writableFinished) controle.abort(); };
+    reply.raw.on('close', fechar);
+    if (reply.raw.destroyed) controle.abort();
     reply.hijack();
-    reply.raw.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
-    for await (const evento of chat.responder(preparado)) {
-      reply.raw.write(`data: ${JSON.stringify(evento)}\n\n`);
+    try {
+      if (!controle.signal.aborted) {
+        try {
+          reply.raw.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
+        } catch {
+          controle.abort();
+        }
+      }
+      for await (const evento of chat.responder(preparado, { sinal: controle.signal })) {
+        if (!controle.signal.aborted && !reply.raw.destroyed) {
+          try {
+            reply.raw.write(`data: ${JSON.stringify(evento)}\n\n`);
+          } catch {
+            controle.abort();
+          }
+        }
+      }
+      if (!controle.signal.aborted && !reply.raw.destroyed) reply.raw.end();
+    } finally {
+      reply.raw.off('close', fechar);
     }
-    reply.raw.end();
   });
 }

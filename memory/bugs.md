@@ -210,8 +210,12 @@ o lote dispara antes e o temporizador nem chega a ser usado.
 sem esperar o comando terminar". Os dois centrais foram vistos ficando vermelhos com a correção
 revertida de propósito.
 
-**Fica em aberto**: `command_logs` cresce sem limite, e agora cresce também para comando que nunca
-termina. Podar ou limitar por run é item próprio, e não urgente.
+**Correção de retenção em 2026-12-13**: `command_logs` passou a limpar no boot runs encerrados com
+mais de 30 dias fora dos 30 mais recentes, sem alterar a experiência do WebSocket.
+
+**Extensão em 2026-12-14**: a retenção passou a remover também o registro de `command_runs` quando
+ele é encerrado há mais de 30 dias e está fora dos 30 runs encerrados mais recentes do Forge; seus
+logs são removidos em cascata. Runs ativos e os 30 runs encerrados mais recentes ficam protegidos.
 
 ### R-12, parar um comando deixa o processo real vivo no Windows
 

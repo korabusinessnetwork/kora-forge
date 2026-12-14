@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { carregarConfig } from './config.js';
 import { prepararHome, gerarTokenDeSessao, lerVersao } from './boot.js';
 import { abrirBanco } from './db/conexao.js';
-import { migrar } from './db/migrar.js';
+import { haMigrationsPendentes, migrar } from './db/migrar.js';
+import { aplicarRestauracaoPendente, criarBackupAutomatico } from './modules/backup/servico.js';
 import { carregarPresetsBuiltin, sincronizarPresets } from './modules/presets/servico.js';
 import { carregarRegrasBuiltin, sincronizarRegras } from './modules/regras/servico.js';
 import { carregarTemplatesBuiltin } from './modules/gerador/servico.js';
@@ -20,7 +21,13 @@ async function iniciar() {
   prepararHome(config.home);
   // Sobra de um boot anterior que morreu antes de limpar. O token dela já está morto, mas some.
   apagarPaginaDeAbertura(config.home);
-  const db = abrirBanco(path.join(config.home, 'forge.db'));
+  const caminhoBanco = path.join(config.home, 'forge.db');
+  await aplicarRestauracaoPendente({ home: config.home, caminhoBanco });
+  const bancoExistia = fs.existsSync(caminhoBanco);
+  const db = abrirBanco(caminhoBanco);
+  if (bancoExistia && haMigrationsPendentes(db)) {
+    await criarBackupAutomatico({ db, home: config.home });
+  }
   const migradas = migrar(db);
   const presets = sincronizarPresets(db, carregarPresetsBuiltin());
   const regras = sincronizarRegras(db, carregarRegrasBuiltin());

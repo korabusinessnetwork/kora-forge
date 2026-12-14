@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import Database from 'better-sqlite3';
 import { describe, it, expect, afterEach } from 'vitest';
 import { criarAppDeTeste, criarPastaTemporaria, apagarQuandoLiberar } from '../../testes/apoio.js';
 import { urlAnunciada } from './servico.js';
@@ -69,6 +70,28 @@ async function projetoEm(ctx, ws) {
 }
 
 describe('escrita de arquivos', () => {
+  it('revalida o hash após checar requisitos e não escreve um plano obsoleto', async () => {
+    const ctx = novo();
+    const ws = workspace();
+    const projeto = await projetoEm(ctx, ws);
+    const raiz = path.join(ws, 'alvo');
+    fs.mkdirSync(raiz);
+    fs.writeFileSync(path.join(raiz, 'CLAUDE.md'), 'alterado durante a checagem');
+    const preset = { requisitos: [] };
+    const planoAtual = plano(raiz, []);
+    planoAtual.hashBlueprint = `sha256:${'b'.repeat(64)}`;
+
+    await expect(ctx.app.servicos.runner.materializar({
+      projeto,
+      preset,
+      plano: planoAtual,
+      hashAprovado: `sha256:${'a'.repeat(64)}`,
+      prepararPlanoAtual: () => ({ projeto, preset, plano: planoAtual }),
+    })).rejects.toMatchObject({ codigo: 'FORGE_PLAN_STALE' });
+    expect(fs.readFileSync(path.join(raiz, 'CLAUDE.md'), 'utf8')).toBe('alterado durante a checagem');
+    expect(fs.existsSync(path.join(raiz, 'docs', '00_VISAO', 'README.md'))).toBe(false);
+  });
+
   it('cria pastas e arquivos, pula os idênticos e conta cada ação', async () => {
     const ctx = novo();
     const ws = workspace();
@@ -117,6 +140,39 @@ describe('escrita de arquivos', () => {
     try { await ctx.app.servicos.runner.materializar({ projeto, preset: { requisitos: [] }, plano: malicioso }); } catch (e) { erro = e; }
     expect(erro?.codigo).toBe('FORGE_PATH_FORBIDDEN');
     expect(fs.existsSync(path.join(ws, 'fora.md'))).toBe(false);
+  });
+
+  it('reporta escritas e pendências quando a escrita parcial falha, sem reverter arquivos', async () => {
+    const ctx = novo();
+    const ws = workspace();
+    const projeto = await projetoEm(ctx, ws);
+    const raiz = path.join(ws, 'alvo');
+    fs.mkdirSync(path.join(raiz, 'bloqueado.txt'), { recursive: true });
+
+    let erro;
+    try {
+      await ctx.app.servicos.runner.materializar({
+        projeto,
+        preset: { requisitos: [] },
+        plano: plano(raiz, [], [
+          arquivo('primeiro.txt', 'já escrito'),
+          arquivo('bloqueado.txt', 'não pode escrever'),
+          arquivo('depois.txt', 'aguardando'),
+        ]),
+      });
+    } catch (falha) {
+      erro = falha;
+    }
+
+    expect(erro?.codigo).toBe('FORGE_RUN_FAILED');
+    expect(erro?.detalhe.relatorioParcial).toEqual({
+      alvoEmFalha: 'bloqueado.txt',
+      criados: ['CLAUDE.md', 'docs/00_VISAO/README.md', 'ok.js', 'falha.js', 'longa.js', 'primeiro.txt'],
+      sobrescritos: [],
+      pulados: [],
+      pendentes: ['bloqueado.txt', 'depois.txt'],
+    });
+    expect(fs.readFileSync(path.join(raiz, 'primeiro.txt'), 'utf8')).toBe('já escrito');
   });
 });
 
@@ -311,6 +367,195 @@ describe('execução de comandos', () => {
 // imprime meia dúzia de linhas e não termina nunca, então o log dele simplesmente não existia no
 // banco enquanto ele rodava. Foi assim que a prova da Fase 1 achou zero linhas para um comando
 // visivelmente em execução.
+describe('retencao dos logs de comando', () => {
+  it('apaga logs antigos fora dos 30 runs recentes e protege runs ativos', async () => {
+    const ctx = novo();
+    const ws = workspace();
+    const projeto = await projetoEm(ctx, ws);
+    const agora = Date.now();
+    const inserirRun = ctx.db.prepare(`
+      INSERT INTO command_runs (id, project_id, comando_id, cmd, args_json, cwd, estado, exit_code, iniciado_em, terminado_em)
+      VALUES (?, ?, 'teste', 'node', '[]', ?, ?, NULL, ?, ?)
+    `);
+    const inserirLog = ctx.db.prepare(`
+      INSERT INTO command_logs (run_id, stream, linha, ts)
+      VALUES (?, 'stdout', 'log', ?)
+    `);
+
+    for (let i = 0; i < 34; i += 1) {
+      const id = `run-${String(i).padStart(2, '0')}`;
+      const idadeDias = 65 - i;
+      const iniciadoEm = new Date(agora - idadeDias * 24 * 3600 * 1000).toISOString();
+      const ativo = i === 33;
+      const terminadoEm = ativo ? null : iniciadoEm;
+      const estado = ativo ? 'rodando' : 'sucesso';
+      inserirRun.run(id, projeto.id, ws, estado, iniciadoEm, terminadoEm);
+      inserirLog.run(id, iniciadoEm);
+    }
+
+    const apagados = ctx.app.servicos.runner.limparLogsAntigos(agora);
+
+    expect(apagados).toBe(3);
+    for (const id of ['run-00', 'run-01', 'run-02']) {
+      expect(ctx.db.prepare('SELECT count(*) AS n FROM command_logs WHERE run_id = ?').get(id).n).toBe(0);
+      expect(ctx.db.prepare('SELECT count(*) AS n FROM command_runs WHERE id = ?').get(id).n).toBe(0);
+    }
+    for (const id of ['run-03', 'run-04', 'run-30', 'run-33']) {
+      expect(ctx.db.prepare('SELECT count(*) AS n FROM command_logs WHERE run_id = ?').get(id).n).toBe(1);
+      expect(ctx.db.prepare('SELECT count(*) AS n FROM command_runs WHERE id = ?').get(id).n).toBe(1);
+    }
+
+    inserirLog.run('run-33', new Date(agora).toISOString());
+    ctx.app.servicos.runner.limparLogsAntigos(agora);
+    expect(ctx.db.prepare('SELECT count(*) AS n FROM command_logs WHERE run_id = ?').get('run-33').n).toBe(2);
+  });
+
+  it('não apaga logs recentes nem logs quando existem menos de 30 runs', async () => {
+    const ctx = novo();
+    const ws = workspace();
+    const projeto = await projetoEm(ctx, ws);
+
+    const runId = 'run-unico';
+    const agora = new Date().toISOString();
+    ctx.db.prepare(`
+      INSERT INTO command_runs (id, project_id, comando_id, cmd, args_json, cwd, estado, exit_code, iniciado_em, terminado_em)
+      VALUES (?, ?, 'teste', 'node', '[]', ?, 'sucesso', 0, ?, ?)
+    `).run(runId, projeto.id, ws, agora, agora);
+    ctx.db.prepare(`
+      INSERT INTO command_logs (run_id, stream, linha, ts)
+      VALUES (?, 'stdout', 'recente', ?)
+    `).run(runId, agora);
+
+    expect(ctx.app.servicos.runner.limparLogsAntigos(Date.now())).toBe(0);
+    expect(ctx.db.prepare('SELECT count(*) AS n FROM command_logs WHERE run_id = ?').get(runId).n).toBe(1);
+  });
+});
+
+describe('recuperação e histórico persistido', () => {
+  it('migra o estado interrompida sem perder runs ou linhas já persistidos', () => {
+    const db = new Database(':memory:');
+    db.pragma('foreign_keys = ON');
+    try {
+      db.exec(`
+        CREATE TABLE projects (id TEXT PRIMARY KEY);
+        INSERT INTO projects (id) VALUES ('projeto-migracao');
+        CREATE TABLE command_runs (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+          comando_id TEXT NOT NULL,
+          cmd TEXT NOT NULL,
+          args_json TEXT NOT NULL,
+          cwd TEXT NOT NULL,
+          estado TEXT NOT NULL DEFAULT 'rodando'
+            CHECK (estado IN ('rodando','sucesso','falha','cancelado','timeout')),
+          exit_code INTEGER,
+          iniciado_em TEXT NOT NULL,
+          terminado_em TEXT
+        );
+        CREATE TABLE command_logs (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          run_id TEXT NOT NULL REFERENCES command_runs(id) ON DELETE CASCADE,
+          stream TEXT NOT NULL CHECK (stream IN ('stdout','stderr')),
+          linha TEXT NOT NULL,
+          ts TEXT NOT NULL
+        );
+        INSERT INTO command_runs VALUES ('run-antigo','projeto-migracao','install','npm','[]','.', 'sucesso',0,'2026-12-01T00:00:00.000Z','2026-12-01T00:01:00.000Z');
+        INSERT INTO command_logs (run_id, stream, linha, ts) VALUES ('run-antigo','stdout','preservada','2026-12-01T00:00:01.000Z');
+      `);
+
+      const migration = fs.readFileSync(new URL('../../db/migrations/20261214_recuperacao_retencao_runs.sql', import.meta.url), 'utf8');
+      db.transaction(() => db.exec(migration))();
+
+      expect(db.prepare('SELECT estado FROM command_runs WHERE id = ?').get('run-antigo').estado).toBe('sucesso');
+      expect(db.prepare('SELECT linha FROM command_logs WHERE run_id = ?').get('run-antigo').linha).toBe('preservada');
+      expect(() => db.prepare("UPDATE command_runs SET estado = 'interrompida' WHERE id = 'run-antigo'").run()).not.toThrow();
+      db.prepare("DELETE FROM command_runs WHERE id = 'run-antigo'").run();
+      expect(db.prepare('SELECT count(*) AS total FROM command_logs').get().total).toBe(0);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('marca runs rodando como interrompidos com evento e mantém a reconciliação idempotente', async () => {
+    const ctx = novo();
+    const ws = workspace();
+    const projeto = await projetoEm(ctx, ws);
+    const iniciadoEm = '2026-12-13T23:00:00.000Z';
+    const inserirRun = ctx.db.prepare(`
+      INSERT INTO command_runs (id, project_id, comando_id, cmd, args_json, cwd, estado, exit_code, iniciado_em, terminado_em)
+      VALUES (?, ?, 'instalar', 'npm', '[]', ?, ?, ?, ?, ?)
+    `);
+    inserirRun.run('run-ativo', projeto.id, ws, 'rodando', null, iniciadoEm, null);
+    inserirRun.run('run-concluido', projeto.id, ws, 'sucesso', 0, iniciadoEm, iniciadoEm);
+
+    const agora = '2026-12-14T01:00:00.000Z';
+    expect(ctx.app.servicos.runner.reconciliarRunsInterrompidos(agora)).toBe(1);
+    expect(ctx.app.servicos.runner.reconciliarRunsInterrompidos(agora)).toBe(0);
+    expect(ctx.db.prepare('SELECT estado, terminado_em FROM command_runs WHERE id = ?').get('run-ativo')).toEqual({
+      estado: 'interrompida',
+      terminado_em: agora,
+    });
+    expect(ctx.db.prepare('SELECT estado, terminado_em FROM command_runs WHERE id = ?').get('run-concluido')).toEqual({
+      estado: 'sucesso',
+      terminado_em: iniciadoEm,
+    });
+    const eventos = ctx.db.prepare("SELECT nome, project_id, payload_json FROM events WHERE nome = 'comando.interrompido'").all();
+    expect(eventos).toHaveLength(1);
+    expect(eventos[0].project_id).toBe(projeto.id);
+    expect(JSON.parse(eventos[0].payload_json)).toMatchObject({ runId: 'run-ativo', comandoId: 'instalar', recuperadoNoBoot: true });
+  });
+
+  it('lista runs e consulta logs em páginas autenticadas, com aviso quando não há linhas', async () => {
+    const ctx = novo();
+    const ws = workspace();
+    const projeto = await projetoEm(ctx, ws);
+    const agora = new Date().toISOString();
+    ctx.db.prepare(`
+      INSERT INTO command_runs (id, project_id, comando_id, cmd, args_json, cwd, estado, exit_code, iniciado_em, terminado_em)
+      VALUES ('run-historico', ?, 'instalar', 'npm', '[]', ?, 'interrompida', NULL, ?, ?)
+    `).run(projeto.id, ws, agora, agora);
+    ctx.db.prepare(`
+      INSERT INTO command_logs (run_id, stream, linha, ts) VALUES ('run-historico', 'stderr', 'erro recuperável', ?)
+    `).run(agora);
+
+    const lista = await get(ctx, `/api/projects/${projeto.id}/runs`);
+    expect(lista.statusCode).toBe(200);
+    expect(lista.json().data.runs[0]).toMatchObject({ id: 'run-historico', estado: 'interrompida', exitCode: null });
+    expect(lista.json().data.runs[0].duracaoMs).toBe(0);
+
+    const pagina = await get(ctx, `/api/projects/${projeto.id}/runs/run-historico/logs?limite=1&deslocamento=0`);
+    expect(pagina.statusCode).toBe(200);
+    expect(pagina.json().data.linhas).toMatchObject([{ stream: 'stderr', linha: 'erro recuperável' }]);
+    expect(pagina.json().data.paginacao).toMatchObject({ limite: 1, deslocamento: 0, total: 1, temMais: false });
+
+    const errado = await get(ctx, `/api/projects/${projeto.id}/runs/run-inexistente/logs`);
+    expect(errado.statusCode).toBe(404);
+    expect((await get(ctx, `/api/projects/${projeto.id}/runs/run-historico/logs?limite=201`)).statusCode).toBe(400);
+    const semToken = await ctx.app.inject({
+      method: 'GET',
+      url: `/api/projects/${projeto.id}/runs`,
+      headers: { host: '127.0.0.1:7337', origin: 'http://127.0.0.1:5173' },
+    });
+    expect(semToken.statusCode).toBe(401);
+  });
+
+  it('explica quando o run existe, mas não há linhas persistidas', async () => {
+    const ctx = novo();
+    const ws = workspace();
+    const projeto = await projetoEm(ctx, ws);
+    const agora = new Date().toISOString();
+    ctx.db.prepare(`
+      INSERT INTO command_runs (id, project_id, comando_id, cmd, args_json, cwd, estado, exit_code, iniciado_em, terminado_em)
+      VALUES ('run-sem-log', ?, 'instalar', 'npm', '[]', ?, 'sucesso', 0, ?, ?)
+    `).run(projeto.id, ws, agora, agora);
+
+    const resposta = await get(ctx, `/api/projects/${projeto.id}/runs/run-sem-log/logs`);
+    expect(resposta.statusCode).toBe(200);
+    expect(resposta.json().data.semLogsPersistidos).toBe(true);
+    expect(resposta.json().data.aviso).toMatch(/retenção/);
+  });
+});
+
 describe('log persiste sem esperar o comando terminar', () => {
   const linhasDe = (ctx, runId) => ctx.db.prepare('SELECT stream, linha FROM command_logs WHERE run_id = ? ORDER BY id').all(runId);
 

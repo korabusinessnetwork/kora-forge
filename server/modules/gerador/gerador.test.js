@@ -194,6 +194,22 @@ describe('POST /projects/:id/plano', () => {
     expect(depois.arquivos.find((a) => a.caminho === 'memory/identity.md').conteudo).toContain('Outra coisa.');
   });
 
+  it('arquivo alterado depois do dry-run invalida a aprovação antes de qualquer escrita', async () => {
+    const ctx = novo();
+    const ws = workspace();
+    const projeto = await projetoPronto(ctx, { ws });
+    const plano = (await gerarPlano(ctx, projeto.id)).json().data;
+    const arquivo = plano.arquivos.find((item) => item.acao === 'criar');
+    const destino = path.join(plano.raiz, arquivo.caminho);
+    fs.mkdirSync(path.dirname(destino), { recursive: true });
+    fs.writeFileSync(destino, 'criado depois da aprovação');
+
+    const resposta = await post(ctx, `/api/projects/${projeto.id}/materializar`, { hashBlueprint: plano.hashBlueprint });
+    expect(resposta.statusCode).toBe(409);
+    expect(resposta.json().error.codigo).toBe('FORGE_PLAN_STALE');
+    expect(fs.readFileSync(destino, 'utf8')).toBe('criado depois da aprovação');
+  });
+
   it('documento do Studio troca tokens e gera rota e esqueleto de cada página', async () => {
     const ctx = novo();
     const projeto = await projetoPronto(ctx, { ws: workspace() });
@@ -322,6 +338,15 @@ describe('POST /projects/:id/plano', () => {
     expect(conflito.tamanhoAtual).toBe(Buffer.byteLength('conteúdo antigo do usuário', 'utf8'));
     expect(segundo.totais.conflitos).toBe(1);
     expect(segundo.totais.pulados).toBe(1);
+
+    const mesmoTamanho = 'x'.repeat(Buffer.byteLength('conteúdo antigo do usuário', 'utf8'));
+    fs.writeFileSync(path.join(plano.raiz, diferente.caminho), mesmoTamanho);
+    const antesDeNovaAlteracao = (await gerarPlano(ctx, projeto.id)).json().data;
+    fs.writeFileSync(path.join(plano.raiz, diferente.caminho), 'y'.repeat(mesmoTamanho.length));
+    const depoisDeNovaAlteracao = (await gerarPlano(ctx, projeto.id)).json().data;
+    expect(depoisDeNovaAlteracao.arquivos.find((a) => a.caminho === '.gitignore').tamanhoAtual)
+      .toBe(antesDeNovaAlteracao.arquivos.find((a) => a.caminho === '.gitignore').tamanhoAtual);
+    expect(depoisDeNovaAlteracao.hashBlueprint).not.toBe(antesDeNovaAlteracao.hashBlueprint);
   });
 });
 

@@ -537,3 +537,11 @@ e sincroniza sem bloquear operações. O vault legado só é lido para copiar no
 é alterado. Preferências só entram na memória quando declaradas explicitamente, e notas consultadas
 por IA são dados não confiáveis. Motivo: concentrar erros, acertos e chamadas num lugar fácil de
 abrir sem expor conteúdo bruto nem segredos. ADR-015.
+
+### 2026-12-14, recuperação local preserva dados e exige nova aprovação
+Antes de migrations pendentes, o Forge cria um backup SQLite consistente em `FORGE_HOME/backups`;
+restauração manual é validada, preparada e só aplicada depois de confirmação explícita. Runs que
+permanecem `rodando` no boot viram `interrompida`, sem tentar matar processos externos por PID.
+O chat mantém todo o histórico local, mas envia apenas as 30 mensagens mais recentes; eventos
+exportados em JSONL permanecem no ledger append-only. Motivo: tornar falhas recuperáveis sem apagar
+histórico protegido nem introduzir sincronização ou comportamento não determinístico.

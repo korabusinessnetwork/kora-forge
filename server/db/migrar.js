@@ -9,6 +9,16 @@ export function listarMigrations(pasta = PASTA_MIGRATIONS) {
   return fs.readdirSync(pasta).filter((nome) => PADRAO_NOME.test(nome)).sort();
 }
 
+export function haMigrationsPendentes(db, pasta = PASTA_MIGRATIONS) {
+  const temRegistro = db.prepare(
+    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'",
+  ).get();
+  const aplicadas = temRegistro
+    ? new Set(db.prepare('SELECT versao FROM schema_migrations').all().map((linha) => linha.versao))
+    : new Set();
+  return listarMigrations(pasta).some((arquivo) => !aplicadas.has(arquivo.replace(/\.sql$/, '')));
+}
+
 // Aplica as migrations pendentes em ordem lexicográfica, cada uma na própria transação,
 // e registra em schema_migrations. Rodar de novo não reaplica nada.
 export function migrar(db, pasta = PASTA_MIGRATIONS) {

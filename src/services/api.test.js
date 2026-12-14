@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { z } from 'zod';
-import { obter, alterar, ErroApi, validarContrato } from './api.js';
+import { obter, alterar, baixarArquivo, ErroApi, validarContrato } from './api.js';
 
 const resposta = (corpo, status = 200) => ({ status, ok: status < 400, json: async () => corpo });
 const envelope = (data, error = null) => ({ data, error, meta: { requestId: 'r1', duracaoMs: 1.5 } });
@@ -37,6 +37,19 @@ describe('camada de serviços', () => {
     expect(opcoes.method).toBe('GET');
     expect(opcoes.body).toBeUndefined();
     expect(opcoes.headers['Content-Type']).toBeUndefined();
+  });
+
+  it('download autenticado valida o tipo do arquivo retornado', async () => {
+    const blob = new Blob(['{"versao":1}\n']);
+    const fetchImpl = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: { get: () => 'application/x-ndjson; charset=utf-8' },
+      blob: async () => blob,
+    });
+    expect(await baixarArquivo('/backups/eventos/exportacao.jsonl', 'application/x-ndjson', { fetchImpl })).toBe(blob);
+    expect(fetchImpl.mock.calls[0][1].headers['X-Forge-Token']).toBe('tok123');
+    expect(fetchImpl.mock.calls[0][1].headers.Accept).toBe('application/x-ndjson');
   });
 
   it('error no envelope vira ErroApi com codigo, mensagem, detalhe e status', async () => {

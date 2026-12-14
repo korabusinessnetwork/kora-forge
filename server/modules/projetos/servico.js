@@ -23,6 +23,13 @@ function paraResumo(linha) {
 }
 
 const escaparLike = (texto) => texto.replace(/[\\%_]/g, '\\$&');
+const TAMANHO_PAGINA = 50;
+const FILTRO_LISTA = `
+  FROM projects p JOIN presets pr ON pr.id = p.preset_id
+  WHERE ((@status IS NULL AND p.status != 'arquivado') OR p.status = @status)
+    AND (@padrao IS NULL OR lower(p.nome) LIKE @padrao ESCAPE '\\' OR p.slug LIKE @padrao ESCAPE '\\')
+`;
+const ORDEM_LISTA = 'ORDER BY p.atualizado_em DESC, p.criado_em DESC, p.id DESC';
 
 // Registry (RN-01, RN-02). Nunca apaga projeto; arquiva. Uma versão ativa de blueprint por projeto.
 export function criarServicoProjetos({ db, presets, registrarEvento = () => true }) {
@@ -30,11 +37,10 @@ export function criarServicoProjetos({ db, presets, registrarEvento = () => true
     porId: db.prepare('SELECT p.*, pr.nome AS preset_nome FROM projects p JOIN presets pr ON pr.id = p.preset_id WHERE p.id = ?'),
     porSlug: db.prepare('SELECT id FROM projects WHERE slug = ?'),
     listar: db.prepare(`
-      SELECT p.*, pr.nome AS preset_nome FROM projects p JOIN presets pr ON pr.id = p.preset_id
-      WHERE ((@status IS NULL AND p.status != 'arquivado') OR p.status = @status)
-        AND (@padrao IS NULL OR lower(p.nome) LIKE @padrao ESCAPE '\\' OR p.slug LIKE @padrao ESCAPE '\\')
-      ORDER BY p.atualizado_em DESC, p.criado_em DESC
+      SELECT p.*, pr.nome AS preset_nome ${FILTRO_LISTA} ${ORDEM_LISTA}
     `),
+    contar: db.prepare(`SELECT COUNT(*) AS total ${FILTRO_LISTA}`),
+    listarPagina: db.prepare(`SELECT p.*, pr.nome AS preset_nome ${FILTRO_LISTA} ${ORDEM_LISTA} LIMIT @limite OFFSET @offset`),
     inserirProjeto: db.prepare(`
       INSERT INTO projects (id, nome, slug, preset_id, preset_versao, caminho_disco, status, etapa_atual, criado_em, atualizado_em)
       VALUES (@id, @nome, @slug, @preset_id, @preset_versao, NULL, 'rascunho', @etapa_atual, @agora, @agora)
@@ -79,6 +85,18 @@ export function criarServicoProjetos({ db, presets, registrarEvento = () => true
   function listar({ status, busca } = {}) {
     const padrao = busca ? `%${escaparLike(busca.trim().toLowerCase())}%` : null;
     return stmts.listar.all({ status: status ?? null, padrao }).map(paraResumo);
+  }
+
+  function listarPaginado({ status, busca, pagina = 1 } = {}) {
+    const padrao = busca ? `%${escaparLike(busca.trim().toLowerCase())}%` : null;
+    const filtro = { status: status ?? null, padrao };
+    return db.transaction(() => {
+      const { total } = stmts.contar.get(filtro);
+      const totalPaginas = Math.max(1, Math.ceil(total / TAMANHO_PAGINA));
+      const paginaAtual = Math.min(pagina, totalPaginas);
+      const projetos = stmts.listarPagina.all({ ...filtro, limite: TAMANHO_PAGINA, offset: (paginaAtual - 1) * TAMANHO_PAGINA }).map(paraResumo);
+      return { projetos, pagina: paginaAtual, totalPaginas, total };
+    })();
   }
 
   function criar({ nome, presetId }) {
@@ -155,5 +173,5 @@ export function criarServicoProjetos({ db, presets, registrarEvento = () => true
     return stmts.versoes.all(id).map((linha) => ({ versao: linha.versao, ativo: Boolean(linha.ativo), criadoEm: linha.criado_em }));
   }
 
-  return { listar, criar, obter, obterOuFalhar, atualizar, salvarBlueprint, listarVersoes };
+  return { listar, listarPaginado, criar, obter, obterOuFalhar, atualizar, salvarBlueprint, listarVersoes };
 }

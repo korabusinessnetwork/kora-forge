@@ -6,7 +6,12 @@ import { ErroApi } from '../../services/api.js';
 import PaginaConfig from './PaginaConfig.jsx';
 
 vi.mock('../../services/settings.js', () => ({ obterSettings: vi.fn(), atualizarSettings: vi.fn() }));
+vi.mock('../../services/backups.js', () => ({
+  listarBackups: vi.fn(), criarBackup: vi.fn(), prepararRestauracao: vi.fn(),
+  confirmarRestauracao: vi.fn(), exportarEventos: vi.fn(),
+}));
 import { obterSettings, atualizarSettings } from '../../services/settings.js';
+import { listarBackups } from '../../services/backups.js';
 
 const m = mensagens.config;
 const padrao = { workspace: null, tema: 'escuro', copilotoTetoUsd: 5 };
@@ -14,7 +19,9 @@ const padrao = { workspace: null, tema: 'escuro', copilotoTetoUsd: 5 };
 beforeEach(() => {
   obterSettings.mockReset();
   atualizarSettings.mockReset();
+  listarBackups.mockReset();
   obterSettings.mockResolvedValue(padrao);
+  listarBackups.mockResolvedValue({ backups: [], pendente: false });
 });
 
 describe('PaginaConfig', () => {

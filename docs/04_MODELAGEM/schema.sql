@@ -135,7 +135,7 @@ CREATE TABLE command_runs (
   args_json    TEXT NOT NULL,
   cwd          TEXT NOT NULL,
   estado       TEXT NOT NULL DEFAULT 'rodando'
-               CHECK (estado IN ('rodando','sucesso','falha','cancelado','timeout')),
+               CHECK (estado IN ('rodando','sucesso','falha','cancelado','timeout','interrompida')),
   exit_code    INTEGER,
   iniciado_em  TEXT NOT NULL,
   terminado_em TEXT

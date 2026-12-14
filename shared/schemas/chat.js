@@ -31,6 +31,10 @@ export const conversaSchema = z.strictObject({
   atualizadoEm: z.string(),
 });
 export const conversasSchema = z.array(conversaSchema);
+export const paginaConversasSchema = z.strictObject({
+  conversas: conversasSchema,
+  proximoCursor: z.string().nullable(),
+});
 
 export const mensagemSchema = z.strictObject({
   id: z.string(),
@@ -42,7 +46,16 @@ export const mensagemSchema = z.strictObject({
   erro: z.string().nullable(),
   criadoEm: z.string(),
 });
-export const conversaComMensagensSchema = conversaSchema.extend({ mensagens: z.array(mensagemSchema) });
+export const conversaComMensagensSchema = conversaSchema.extend({
+  mensagens: z.array(mensagemSchema),
+  proximoCursor: z.string().nullable().optional(),
+  historicoForaDoContexto: z.boolean().optional(),
+});
+
+export const paginacaoChatSchema = z.object({
+  limite: z.coerce.number().int().min(1).max(100).default(30),
+  antes: z.string().min(1).max(200).optional(),
+});
 
 export const novaConversaSchema = z.strictObject({
   titulo: z.string().trim().min(1).max(120),
@@ -54,6 +67,7 @@ export const novaMensagemSchema = z.strictObject({
   conteudo: z.string().max(100_000),
   modelo: z.enum(idsModelos),
   imagens: z.array(imagemSchema).max(MAX_IMAGENS).optional(),
+  mensagemId: z.string().uuid().optional(),
 }).refine((m) => m.conteudo.trim() || (m.imagens?.length ?? 0) > 0, { message: 'Mande um texto ou uma imagem.', path: ['conteudo'] });
 
 // Um evento do streaming de resposta. Validado no front antes de chegar na tela, como todo dado

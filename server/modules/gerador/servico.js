@@ -201,6 +201,7 @@ export function criarServicoGerador({ regras, catalogo, templates = carregarTemp
       }
     }
 
+    const estadosDosArquivos = [];
     const arquivos = [...porDestino.entries()]
       .sort(([a], [b]) => compararTexto(a, b))
       .map(([destino, { template, conteudo }]) => {
@@ -208,23 +209,41 @@ export function criarServicoGerador({ regras, catalogo, templates = carregarTemp
         const stat = inspecionar(raiz, absoluto);
         let acao = 'criar';
         let tamanhoAtual = null;
+        let conteudoAtualSha256 = null;
         if (stat?.isFile()) {
           tamanhoAtual = stat.size;
-          acao = fs.readFileSync(absoluto, 'utf8') === conteudo ? 'pular' : 'sobrescrever';
+          const bytesAtuais = fs.readFileSync(absoluto);
+          conteudoAtualSha256 = createHash('sha256').update(bytesAtuais).digest('hex');
+          acao = bytesAtuais.toString('utf8') === conteudo ? 'pular' : 'sobrescrever';
         }
+        estadosDosArquivos.push({
+          tipoAtual: stat ? (stat.isFile() ? 'arquivo' : stat.isDirectory() ? 'diretorio' : 'outro') : null,
+          conteudoAtualSha256,
+        });
         return { caminho: destino, acao, tamanho: tamanhoEm(conteudo), tamanhoAtual, template, conteudo };
       });
 
-    // Insumo do hash. O documento de design entra aqui porque redesenhar tem que invalidar plano
-    // já aprovado, senão o servidor executaria algo diferente do que a pessoa viu (ADR-002).
+    // O hash cobre o plano efetivo, inclusive destino, conflitos atuais e comandos. Assim, uma
+    // mudança no disco entre dry-run e aprovação exige mostrar e aprovar o plano atualizado.
     //
-    // A chave só entra quando existe documento, e nunca como `design: null`. Projeto sem Studio
-    // precisa gerar o mesmo hash de antes da Fase 2, byte a byte: um `null` no insumo mudaria o
-    // hash de todo projeto que nunca abriu o Studio, e a Fase 1 regrediria em silêncio.
+    // A chave só entra quando existe documento, e nunca como `design: null`: ausência de Studio
+    // continua sendo um estado explícito e estável do plano.
     const insumo = {
       blueprint: blueprint.payload,
       preset: { id: preset.id, versao: preset.versao },
       templates: usados.map((template) => ({ id: template.id, versao: template.versao })),
+      raiz,
+      arquivos: arquivos.map((arquivo, indice) => ({
+        caminho: arquivo.caminho,
+        acao: arquivo.acao,
+        tamanho: arquivo.tamanho,
+        tamanhoAtual: arquivo.tamanhoAtual,
+        template: arquivo.template,
+        conteudoSha256: createHash('sha256').update(arquivo.conteudo, 'utf8').digest('hex'),
+        ...estadosDosArquivos[indice],
+      })),
+      comandos: montarComandos(preset),
+      pendencias,
     };
     if (design) insumo.design = { versao: design.versao, payload: design.payload };
     const hash = createHash('sha256').update(serializarEstavel(insumo)).digest('hex');
@@ -233,7 +252,7 @@ export function criarServicoGerador({ regras, catalogo, templates = carregarTemp
       hashBlueprint: `sha256:${hash}`,
       raiz,
       arquivos,
-      comandos: montarComandos(preset),
+      comandos: insumo.comandos,
       pendencias,
       totais: {
         arquivos: arquivos.length,

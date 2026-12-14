@@ -23,6 +23,15 @@ export const projetoResumoSchema = z.strictObject({
 
 export const listaProjetosSchema = z.array(projetoResumoSchema);
 
+export const paginaProjetosSchema = z.strictObject({
+  projetos: listaProjetosSchema.max(50),
+  pagina: z.number().int().min(1),
+  totalPaginas: z.number().int().min(1),
+  total: z.number().int().min(0),
+}).refine(({ pagina, totalPaginas, total }) => (
+  pagina <= totalPaginas && totalPaginas === Math.max(1, Math.ceil(total / 50))
+));
+
 export const projetoComBlueprintSchema = z.strictObject({
   projeto: projetoResumoSchema,
   blueprint: blueprintRegistroSchema,
@@ -41,4 +50,8 @@ export const patchProjetoSchema = z.strictObject({
 export const filtroProjetosSchema = z.strictObject({
   status: z.enum(STATUS_PROJETO).optional(),
   busca: z.string().max(80).optional(),
+});
+
+export const filtroPaginaProjetosSchema = filtroProjetosSchema.extend({
+  pagina: z.string().regex(/^[1-9]\d{0,5}$/).transform(Number).default(1),
 });

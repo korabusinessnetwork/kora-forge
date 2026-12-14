@@ -66,6 +66,43 @@ export const enviar = (caminho, corpo, opcoes) => requisitar('POST', caminho, co
 export const alterar = (caminho, corpo, opcoes) => requisitar('PATCH', caminho, corpo, opcoes);
 export const criar = (caminho, corpo, opcoes) => requisitar('POST', caminho, corpo, opcoes);
 
+export async function baixarArquivo(caminho, tipoEsperado, { fetchImpl = globalThis.fetch, base = BASE_PADRAO } = {}) {
+  const token = obterToken();
+  const cabecalhos = { Accept: tipoEsperado };
+  if (token) cabecalhos['X-Forge-Token'] = token;
+
+  let resposta;
+  try {
+    resposta = await fetchImpl(`${base}${caminho}`, { method: 'GET', headers: cabecalhos });
+  } catch {
+    throw new ErroApi('FORGE_OFFLINE', CODIGOS_ERRO.FORGE_OFFLINE.mensagem);
+  }
+
+  if (!resposta.ok) {
+    let json;
+    try {
+      json = await resposta.json();
+    } catch {
+      throw new ErroApi('FORGE_CONTRACT', CODIGOS_ERRO.FORGE_CONTRACT.mensagem, { motivo: 'resposta não é JSON' }, resposta.status);
+    }
+    const envelope = envelopeSchema.safeParse(json);
+    if (!envelope.success) {
+      throw new ErroApi('FORGE_CONTRACT', CODIGOS_ERRO.FORGE_CONTRACT.mensagem, { issues: issuesDe(envelope.error) }, resposta.status);
+    }
+    if (envelope.data.error) {
+      const { codigo, mensagem, detalhe } = envelope.data.error;
+      throw new ErroApi(codigo, mensagem, detalhe, resposta.status);
+    }
+    throw new ErroApi('FORGE_CONTRACT', CODIGOS_ERRO.FORGE_CONTRACT.mensagem, {}, resposta.status);
+  }
+
+  const tipoRecebido = (resposta.headers.get('content-type') ?? '').split(';')[0].trim();
+  if (tipoRecebido !== tipoEsperado) {
+    throw new ErroApi('FORGE_CONTRACT', CODIGOS_ERRO.FORGE_CONTRACT.mensagem, { motivo: 'tipo de arquivo inesperado' }, resposta.status);
+  }
+  return resposta.blob();
+}
+
 // Resposta em streaming (text/event-stream), usada só pelo chat. Erro antes do streaming ainda chega
 // no envelope padrão e vira ErroApi; cada evento "data: {...}" vai para onEvento já parseado.
 // Evento malformado (JSON quebrado ou fora de `schemaEvento`) interrompe a leitura com erro de
