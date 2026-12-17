@@ -10,7 +10,9 @@ afterEach(() => {
 });
 
 function pasta(nome = 'kora-forge-bin-') {
-  const criada = fs.mkdtempSync(path.join(os.tmpdir(), nome));
+  // procurarNoPath devolve o caminho real (realpathSync.native). Em máquinas onde o TEMP vem em
+  // nome curto 8.3 (a CI do GitHub usa C:\Users\RUNNER~1), o esperado precisa ser o caminho longo.
+  const criada = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), nome)));
   temporarias.push(criada);
   return criada;
 }
