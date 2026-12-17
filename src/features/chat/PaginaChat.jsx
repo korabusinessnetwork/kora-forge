@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { criarConversa, enviarMensagem, listarPaginaConversas, listarModelosChat, mensagemDeFalhaDoChat, obterConversa, removerConversa } from '../../services/chat.js';
-import { listarPaginaProjetos, obterProjeto } from '../../services/projetos.js';
+import { listarProjetosPorCursor, obterProjeto } from '../../services/projetos.js';
 import Campo from '../../components/shared/Campo/Campo.jsx';
 import Selecao from '../../components/shared/Selecao/Selecao.jsx';
 import Botao from '../../components/shared/Botao/Botao.jsx';
@@ -38,9 +38,9 @@ export default function PaginaChat() {
   const modelos = useQuery({ queryKey: ['chat', 'modelos'], queryFn: () => listarModelosChat() });
   const projetos = useInfiniteQuery({
     queryKey: ['projetos', 'chat'],
-    queryFn: ({ pageParam }) => listarPaginaProjetos({ pagina: pageParam }),
-    initialPageParam: 1,
-    getNextPageParam: (pagina) => pagina.pagina < pagina.totalPaginas ? pagina.pagina + 1 : undefined,
+    queryFn: ({ pageParam }) => listarProjetosPorCursor(pageParam),
+    initialPageParam: undefined,
+    getNextPageParam: (pagina) => pagina.proximoCursor ?? undefined,
   });
   const listaProjetos = [...new Map((projetos.data?.pages ?? []).flatMap((pagina) => pagina.projetos).map((p) => [p.id, p])).values()];
   // Projeto vindo da URL que não está nas páginas carregadas: busca só o nome dele, para o seletor
@@ -136,6 +136,14 @@ export default function PaginaChat() {
   ];
   const opcoesModelo = (modelos.data ?? []).map((x) => ({ valor: x.id, rotulo: x.nome }));
   const motorDesligado = erroMotor === m.motorDesligado;
+  // Quando a falha já aparece como alerta na própria resposta interrompida, o aviso geral repetiria o
+  // mesmo texto e o leitor de tela anunciaria duas vezes. Ele só aparece se trouxer algo novo.
+  const interrompidaVisivel = Boolean(interrompida) && interrompida.conversaId === conversaId;
+  const errosNaConversa = new Set([
+    ...lista.map((msg) => msg.erro),
+    interrompidaVisivel && !respostaSalva ? interrompida.resposta.erro : null,
+  ].filter(Boolean));
+  const mostrarErroGeral = Boolean(erroMotor) && (motorDesligado || !errosNaConversa.has(erroMotor));
 
   return (
     <section className={estilos.pagina} aria-labelledby="titulo-chat">
@@ -308,14 +316,14 @@ export default function PaginaChat() {
                 <Mensagem mensagem={emAndamento.resposta} digitando />
               </>
             ) : null}
-            {interrompida && interrompida.conversaId === conversaId ? (
+            {interrompidaVisivel ? (
               <>
                 {!lista.some((msg) => msg.id === interrompida.pergunta.id) ? <Mensagem mensagem={interrompida.pergunta} /> : null}
                 {!respostaSalva ? <Mensagem mensagem={interrompida.resposta} /> : null}
                 <Botao variante="secundario" onClick={() => enviar(interrompida.pergunta, interrompida)}>Tentar resposta novamente</Botao>
               </>
             ) : null}
-            {erroMotor ? (
+            {mostrarErroGeral ? (
               <div role="alert" className={motorDesligado ? `${estilos.erro} ${estilos.erroMotor}` : estilos.erro}>
                 <Icone nome="alerta" tamanho={16} className={estilos.erroIcone} />
                 <p className={estilos.erroTexto}>{erroMotor}</p>

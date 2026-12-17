@@ -13,10 +13,10 @@ vi.mock('../../services/chat.js', async (importOriginal) => ({
   removerConversa: vi.fn(),
   enviarMensagem: vi.fn(),
 }));
-vi.mock('../../services/projetos.js', () => ({ listarPaginaProjetos: vi.fn(), obterProjeto: vi.fn() }));
+vi.mock('../../services/projetos.js', () => ({ listarProjetosPorCursor: vi.fn(), obterProjeto: vi.fn() }));
 vi.mock('./imagens.js', () => ({ reduzirImagem: vi.fn() }));
 import { listarModelosChat, listarPaginaConversas, criarConversa, obterConversa, enviarMensagem } from '../../services/chat.js';
-import { listarPaginaProjetos, obterProjeto } from '../../services/projetos.js';
+import { listarProjetosPorCursor, obterProjeto } from '../../services/projetos.js';
 import { reduzirImagem } from './imagens.js';
 
 const m = mensagens.chat;
@@ -26,11 +26,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   listarModelosChat.mockResolvedValue([{ id: 'auto', nome: 'Automático' }, { id: 'rapido', nome: 'Rápido' }]);
   listarPaginaConversas.mockResolvedValue({ conversas: [], proximoCursor: null });
-  listarPaginaProjetos.mockResolvedValue({
+  listarProjetosPorCursor.mockResolvedValue({
     projetos: [{ id: 'p1', nome: 'Loja da Ana', slug: 'loja', status: 'rascunho' }],
-    pagina: 1,
-    totalPaginas: 1,
-    total: 1,
+    proximoCursor: null,
   });
   criarConversa.mockResolvedValue(CONVERSA);
   obterConversa.mockResolvedValue({ ...CONVERSA, mensagens: [] });
@@ -79,32 +77,29 @@ describe('PaginaChat', () => {
   });
 
   it('carrega projetos por ação e mantém a seleção e os itens já carregados', async () => {
-    listarPaginaProjetos
+    listarProjetosPorCursor
       .mockResolvedValueOnce({
         projetos: [{ id: 'p1', nome: 'Loja da Ana', slug: 'loja', status: 'rascunho' }],
-        pagina: 1,
-        totalPaginas: 2,
-        total: 2,
+        proximoCursor: '2026-01-02~p1',
       })
       .mockResolvedValueOnce({
         projetos: [{ id: 'p2', nome: 'Site da Bia', slug: 'site', status: 'rascunho' }],
-        pagina: 2,
-        totalPaginas: 2,
-        total: 2,
+        proximoCursor: null,
       });
     renderizarComProvedores(<PaginaChat />);
     const seletor = await screen.findByLabelText(m.filtroProjeto);
-    await waitFor(() => expect(listarPaginaProjetos).toHaveBeenCalledWith({ pagina: 1 }));
+    await waitFor(() => expect(listarProjetosPorCursor).toHaveBeenCalledWith(undefined));
     fireEvent.change(seletor, { target: { value: 'p1' } });
     fireEvent.click(screen.getByRole('button', { name: m.carregarMaisProjetos }));
     expect(await screen.findByRole('option', { name: 'Site da Bia' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Loja da Ana' })).toBeInTheDocument();
     expect(seletor).toHaveValue('p1');
-    expect(listarPaginaProjetos).toHaveBeenCalledWith({ pagina: 2 });
+    expect(listarProjetosPorCursor).toHaveBeenLastCalledWith('2026-01-02~p1');
+    expect(screen.queryByRole('button', { name: m.carregarMaisProjetos })).not.toBeInTheDocument();
   });
 
   it('mostra um estado vazio quando não há projetos', async () => {
-    listarPaginaProjetos.mockResolvedValue({ projetos: [], pagina: 1, totalPaginas: 1, total: 0 });
+    listarProjetosPorCursor.mockResolvedValue({ projetos: [], proximoCursor: null });
     renderizarComProvedores(<PaginaChat />);
     expect(await screen.findByText(m.semProjetos)).toBeInTheDocument();
   });
@@ -215,6 +210,31 @@ describe('PaginaChat', () => {
     const alertas = await screen.findAllByRole('alert');
     expect(alertas.some((alerta) => alerta.textContent.includes('excede o limite permitido'))).toBe(true);
     expect(screen.queryByText('Requisição inválida.')).not.toBeInTheDocument();
+  });
+
+  it('falha no envio aparece num único alerta, sem repetir o mesmo aviso', async () => {
+    enviarMensagem.mockImplementationOnce(async (_id, _entrada, onEvento) => {
+      onEvento({ delta: 'Começo' });
+      throw Object.assign(new Error('O motor caiu no meio da resposta.'), { codigo: 'FORGE_IA_FALHOU' });
+    });
+    renderizarComProvedores(<PaginaChat />);
+    fireEvent.change(await screen.findByPlaceholderText(m.placeholder), { target: { value: 'oi' } });
+    fireEvent.click(screen.getByRole('button', { name: m.enviar }));
+    // Espera o estado final (resposta interrompida), não o texto ainda em streaming.
+    expect(await screen.findByRole('button', { name: 'Tentar resposta novamente' })).toBeInTheDocument();
+    expect(screen.getByText('Começo')).toBeInTheDocument();
+    const alertas = screen.getAllByRole('alert');
+    expect(alertas).toHaveLength(1);
+    expect(alertas[0]).toHaveTextContent('O motor caiu no meio da resposta.');
+  });
+
+  it('falha antes de existir resposta continua avisando no alerta geral', async () => {
+    criarConversa.mockRejectedValueOnce(new Error('Não foi possível criar a conversa.'));
+    renderizarComProvedores(<PaginaChat />);
+    fireEvent.change(await screen.findByPlaceholderText(m.placeholder), { target: { value: 'oi' } });
+    fireEvent.click(screen.getByRole('button', { name: m.enviar }));
+    const alerta = await screen.findByRole('alert');
+    expect(alerta).toHaveTextContent('Não foi possível criar a conversa.');
   });
 
   it('projeto da URL fora das páginas carregadas aparece pelo nome, nunca pelo id cru', async () => {

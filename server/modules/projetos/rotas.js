@@ -1,5 +1,6 @@
 import {
   listaProjetosSchema, paginaProjetosSchema, projetoComBlueprintSchema, criarProjetoSchema, patchProjetoSchema, filtroProjetosSchema, filtroPaginaProjetosSchema,
+  paginaCursorProjetosSchema, filtroCursorProjetosSchema,
 } from '../../../shared/schemas/projeto.js';
 import { blueprintSchema, listaVersoesBlueprintSchema } from '../../../shared/schemas/blueprint.js';
 import { validar } from '../../lib/validar.js';
@@ -26,6 +27,11 @@ export default async function rotasProjetos(app, { projetos, presets, regras, se
   app.get('/projects/paginados', { config: { schemaSaida: paginaProjetosSchema } }, async (request) => {
     const filtro = validar(filtroPaginaProjetosSchema, limparQuery(request.query));
     return projetos.listarPaginado(filtro);
+  });
+
+  app.get('/projects/cursor', { config: { schemaSaida: paginaCursorProjetosSchema } }, async (request) => {
+    const filtro = validar(filtroCursorProjetosSchema, limparQuery(request.query));
+    return projetos.listarPorCursor(filtro);
   });
 
   app.post('/projects', { config: { schemaSaida: projetoComBlueprintSchema } }, async (request, reply) => {

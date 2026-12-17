@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { montarQueryProjetos, listarProjetos, listarPaginaProjetos, criarProjeto } from './projetos.js';
+import { montarQueryProjetos, listarProjetos, listarPaginaProjetos, listarProjetosPorCursor, criarProjeto } from './projetos.js';
 
 const resposta = (data) => ({ status: 200, ok: true, json: async () => ({ data, error: null, meta: { requestId: 'r', duracaoMs: 1 } }) });
 const projeto = {
@@ -32,6 +32,17 @@ describe('serviço de projetos', () => {
     expect(globalThis.fetch.mock.calls[0][0]).toBe('/api/projects/paginados?pagina=1&status=arquivado&busca=caf%C3%A9+%26+p%C3%A3o');
     globalThis.fetch = vi.fn().mockResolvedValue(resposta({ projetos: [], pagina: 0, totalPaginas: 1, total: 0 }));
     await expect(listarPaginaProjetos()).rejects.toMatchObject({ codigo: 'FORGE_CONTRACT' });
+  });
+
+  it('listarProjetosPorCursor codifica o cursor e valida o contrato', async () => {
+    const pagina = { projetos: [projeto], proximoCursor: '2026-09-02T00:00:00.000Z~p1' };
+    globalThis.fetch = vi.fn().mockResolvedValue(resposta(pagina));
+    expect(await listarProjetosPorCursor()).toEqual(pagina);
+    expect(globalThis.fetch.mock.calls[0][0]).toBe('/api/projects/cursor');
+    await listarProjetosPorCursor('2026-09-02T00:00:00.000Z~p1');
+    expect(globalThis.fetch.mock.calls[1][0]).toBe('/api/projects/cursor?apos=2026-09-02T00%3A00%3A00.000Z%7Ep1');
+    globalThis.fetch = vi.fn().mockResolvedValue(resposta({ projetos: [], proximoCursor: 'sem-separador' }));
+    await expect(listarProjetosPorCursor()).rejects.toMatchObject({ codigo: 'FORGE_CONTRACT' });
   });
 
   it('criarProjeto envia POST com o corpo e devolve projeto com blueprint', async () => {
