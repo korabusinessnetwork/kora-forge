@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { describe, it, expect, afterEach } from 'vitest';
-import { resolverNoWorkspace, resolverNaRaizCanonica, canonizar, garantirDentro, inspecionar } from './caminhos.js';
+import { resolverNoWorkspace, resolverNaRaizCanonica, canonizar, diretorioDeExecucao, garantirDentro, inspecionar } from './caminhos.js';
 
 const raiz = path.resolve('/ws');
 const temporarias = [];
@@ -148,6 +149,44 @@ describe('inspecionar', () => {
     } catch (falha) {
       erro = falha;
     }
+    expect(erro?.codigo).toBe('FORGE_PATH_FORBIDDEN');
+  });
+});
+
+describe('diretorioDeExecucao', () => {
+  // Nome curto 8.3 do Windows, obtido pelo próprio cmd (Node não expõe GetShortPathName).
+  function nomeCurto(longo) {
+    const saida = spawnSync('cmd.exe', ['/d', '/c', `for %I in ("${longo}") do @echo %~sI`], { encoding: 'utf8', shell: false, windowsVerbatimArguments: true });
+    return saida.status === 0 ? saida.stdout.trim() : longo;
+  }
+
+  it('devolve o caminho como veio quando a pasta não existe', () => {
+    const inexistente = path.join(pasta(), 'nao-existe');
+    expect(diretorioDeExecucao(inexistente, path.dirname(inexistente))).toBe(inexistente);
+  });
+
+  it('devolve o caminho real de uma pasta que existe', () => {
+    const base = pasta();
+    expect(diretorioDeExecucao(base, path.dirname(base))).toBe(fs.realpathSync.native(base));
+  });
+
+  it.runIf(process.platform === 'win32')('troca o nome curto 8.3 pelo nome longo', (contexto) => {
+    const longo = path.join(fs.realpathSync.native(pasta()), 'pasta com nome longo do projeto');
+    fs.mkdirSync(longo);
+    const curto = nomeCurto(longo);
+    // Volume sem nomes 8.3 não tem o que provar aqui.
+    if (curto === longo) return contexto.skip();
+    expect(curto).not.toBe(longo);
+    expect(diretorioDeExecucao(curto, path.dirname(curto))).toBe(longo);
+  });
+
+  it('recusa quando o caminho real sai da raiz, como numa junction trocada depois da validação', () => {
+    const ws = pasta();
+    const fora = pasta();
+    const projeto = path.join(ws, 'projeto');
+    fs.symlinkSync(fora, projeto, 'junction');
+    let erro;
+    try { diretorioDeExecucao(projeto, ws); } catch (falha) { erro = falha; }
     expect(erro?.codigo).toBe('FORGE_PATH_FORBIDDEN');
   });
 });

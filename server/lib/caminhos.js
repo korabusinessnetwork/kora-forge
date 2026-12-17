@@ -83,6 +83,29 @@ export function canonizar(raiz) {
   return caminhoCanonico(path.resolve(raiz));
 }
 
+// Diretório onde um processo do Runner nasce, já validado contra o workspace. No Windows, um
+// caminho com nome curto 8.3 (C:\Users\MATHEU~1\...) vira o nome longo: ferramentas como o Vite
+// comparam a raiz real com o caminho pedido e respondem 403 quando um vem curto e o outro longo.
+// Se a pasta ainda não existe, devolve o caminho como veio, e o spawn informa a falha.
+// O caminho real é conferido de novo contra a raiz real: uma junction trocada depois da validação
+// não pode levar o processo para fora do workspace.
+export function diretorioDeExecucao(caminhoValidado, raiz) {
+  let real;
+  try {
+    real = fs.realpathSync.native(caminhoValidado);
+  } catch {
+    return caminhoValidado;
+  }
+  let raizReal;
+  try {
+    raizReal = fs.realpathSync.native(raiz);
+  } catch {
+    throw recusar('Não foi possível resolver a raiz do workspace.', { raiz });
+  }
+  if (!caminhoDentro(raizReal, real)) throw recusar('O diretório de execução saiu do workspace.', { caminho: caminhoValidado });
+  return real;
+}
+
 // Mesmo controle de `resolverNoWorkspace`, mas a raiz chega já canônica e não é resolvida de novo.
 // Recanonizar a cada chamada abria uma janela (TOCTOU): se uma pasta abaixo da raiz virasse
 // junction para fora depois da primeira validação, a raiz "nova" seguia o link e o destino passava

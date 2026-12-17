@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { ErroForge } from '../../lib/erro.js';
-import { canonizar, resolverNaRaizCanonica, resolverNoWorkspace } from '../../lib/caminhos.js';
+import { canonizar, diretorioDeExecucao, resolverNaRaizCanonica, resolverNoWorkspace } from '../../lib/caminhos.js';
 import { executar, parar as pararProcesso, validarComando } from '../../lib/processo.js';
 import { checarRequisitos } from './requisitos.js';
 
@@ -296,7 +296,20 @@ export function criarServicoRunner({ db, transmissor, registrarEvento = () => tr
     if (!comando) return finalizar(materializacao, 'concluida');
 
     validarComando(comando);
-    const cwd = resolverNoWorkspace(path.dirname(materializacao.raiz), path.basename(materializacao.raiz));
+    const workspace = path.dirname(materializacao.raiz);
+    let cwd;
+    try {
+      cwd = diretorioDeExecucao(resolverNoWorkspace(workspace, path.basename(materializacao.raiz)), workspace);
+    } catch (erro) {
+      // Esta função também roda no fim de um processo filho, fora de qualquer try do chamador:
+      // lançar aqui derrubaria o servidor. A recusa para a fila e espera decisão, como uma falha.
+      if (!(erro instanceof ErroForge)) throw erro;
+      comando.estado = 'falha';
+      comando.erro = erro.message;
+      materializacao.estado = 'parado_em_falha';
+      registrarEvento('comando.falhou', { comandoId: comando.id, estado: 'falha', exitCode: null, codigo: erro.codigo }, materializacao.projetoId);
+      return;
+    }
     const runId = randomUUID();
     const agora = new Date().toISOString();
     stmts.inserirRun.run({ id: runId, project_id: materializacao.projetoId, comando_id: comando.id, cmd: comando.cmd, args_json: JSON.stringify(comando.args), cwd, agora });
