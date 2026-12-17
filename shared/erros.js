@@ -11,6 +11,7 @@ export const CODIGOS_ERRO = Object.freeze({
   FORGE_CONFLICT: { status: 409, mensagem: 'Arquivo existente com conflito não resolvido.' },
   FORGE_CICLO_INDISPONIVEL: { status: 409, mensagem: 'O ciclo contínuo ainda não está disponível. Os controles de segurança precisam ser comprovados antes do início.' },
   FORGE_CICLO_ATIVO: { status: 409, mensagem: 'Já existe um ciclo contínuo ativo ou aguardando decisão.' },
+  FORGE_CICLO_LIMPEZA_PENDENTE: { status: 409, mensagem: 'O último ciclo parou sem conseguir remover o trabalho temporário. A limpeza precisa dar certo antes de um novo início.' },
   FORGE_CICLO_SEM_PROVEDOR_GRATUITO: { status: 409, mensagem: 'O ciclo contínuo precisa de uma chave de provedor gratuito ativa.' },
   FORGE_CICLO_COTA_GRATUITA: { status: 409, mensagem: 'A cota gratuita dos provedores se esgotou. O ciclo parou sem gastar tentativas.' },
   FORGE_CICLO_SAIDA_INVALIDA: { status: 422, mensagem: 'A saída do ambiente isolado foi recusada pela validação.' },

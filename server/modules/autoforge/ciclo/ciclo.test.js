@@ -33,7 +33,8 @@ function criar({ executarTentativa, ideias = [], proveGratis = true, comprovados
 }
 
 const tentativas = (db) => db.prepare('SELECT numero, estado, etapa, codigo, resumo, log_ref AS logRef FROM autoforge_ciclo_tentativas ORDER BY rowid').all();
-const ciclo = (db) => db.prepare('SELECT status, motivo_codigo AS motivo FROM autoforge_ciclos').get();
+const ciclo = (db) => db.prepare('SELECT status, motivo_codigo AS motivo FROM autoforge_ciclos ORDER BY rowid LIMIT 1').get();
+const limpezaDe = (db) => db.prepare('SELECT limpeza_codigo AS limpeza FROM autoforge_ciclos ORDER BY rowid LIMIT 1').get().limpeza;
 
 describe('texto', () => {
   it('normaliza títulos sem acento, caixa ou pontuação', () => {
@@ -257,7 +258,49 @@ describe('motor do ciclo', () => {
     await new Promise((resolver) => setTimeout(resolver, 20));
     await falhaNaLimpeza.motor.parar();
     expect(limpou).toBe(1);
-    expect(ciclo(falhaNaLimpeza.db)).toEqual({ status: 'parado', motivo: 'FORGE_CICLO_LIMPEZA' });
+    // O motivo da parada continua visível; a falha de limpeza fica na coluna própria.
+    expect(ciclo(falhaNaLimpeza.db)).toEqual({ status: 'parado', motivo: 'FORGE_CICLO_PARADO_PELO_DONO' });
+    expect(limpezaDe(falhaNaLimpeza.db)).toBe('FORGE_CICLO_LIMPEZA');
+  });
+
+  it('falha de limpeza preserva o motivo original e barra novo início até a limpeza dar certo', async () => {
+    let limpezaFalha = true;
+    const tentativasDeLimpeza = [];
+    const { db, repo, motor } = criar({
+      ideias: [],
+      extra: {
+        limparSemSucesso: async ({ cicloId }) => {
+          tentativasDeLimpeza.push(cicloId);
+          if (limpezaFalha) throw new Error('arquivo em uso');
+        },
+      },
+    });
+    motor.iniciar();
+    await motor.aguardar();
+    expect(ciclo(db)).toEqual({ status: 'parado', motivo: 'FORGE_CICLO_SEM_IDEIAS' });
+    expect(limpezaDe(db)).toBe('FORGE_CICLO_LIMPEZA');
+
+    // O trabalho temporário ainda existe: nem o motor nem o repositório aceitam outro ciclo.
+    expect(() => motor.iniciar()).toThrow(expect.objectContaining({ codigo: 'FORGE_CICLO_LIMPEZA_PENDENTE' }));
+    expect(() => repo.criarCiclo((id) => `autoforge/ciclo-${id.slice(0, 8)}`))
+      .toThrow(expect.objectContaining({ codigo: 'FORGE_CICLO_LIMPEZA_PENDENTE' }));
+    expect(() => db.prepare("INSERT INTO autoforge_ciclos (id, status, branch, criado_em, atualizado_em) VALUES ('x', 'ativo', 'b', 't', 't')").run())
+      .toThrow(/UNIQUE/);
+
+    await expect(motor.repetirLimpeza()).rejects.toMatchObject({ codigo: 'FORGE_CICLO_LIMPEZA_PENDENTE' });
+    expect(limpezaDe(db)).toBe('FORGE_CICLO_LIMPEZA');
+
+    limpezaFalha = false;
+    expect(await motor.repetirLimpeza()).toBe(true);
+    expect(limpezaDe(db)).toBeNull();
+    expect(ciclo(db)).toEqual({ status: 'parado', motivo: 'FORGE_CICLO_SEM_IDEIAS' });
+    expect(tentativasDeLimpeza).toHaveLength(3);
+    expect(new Set(tentativasDeLimpeza).size).toBe(1);
+    expect(await motor.repetirLimpeza()).toBe(false);
+
+    const novo = motor.iniciar();
+    expect(novo.cicloId).not.toBe(tentativasDeLimpeza[0]);
+    await motor.aguardar();
   });
 
   it('para sem avançar quando não consegue gravar a falha', async () => {
@@ -285,6 +328,20 @@ describe('motor do ciclo', () => {
     expect(tentativas(db)[0]).toMatchObject({ estado: 'interrompida', codigo: 'FORGE_CICLO_REINICIO' });
     expect(db.prepare('SELECT status FROM autoforge_ciclo_ideias').get().status).toBe('interrompida');
     expect(repo.historicoDeFalhas()).toHaveLength(1);
+    // Caiu sem sucessos: a limpeza nunca rodou, então fica pendente e barra o próximo ciclo.
+    expect(limpezaDe(db)).toBe('FORGE_CICLO_LIMPEZA');
+    expect(() => repo.criarCiclo((id) => id)).toThrow(expect.objectContaining({ codigo: 'FORGE_CICLO_LIMPEZA_PENDENTE' }));
+  });
+
+  it('reinício com sucessos deixa o ciclo aguardando merge, sem limpeza pendente', () => {
+    const { db, repo } = criar();
+    const cicloId = repo.criarCiclo((id) => `b-${id}`);
+    const ideiaId = repo.registrarIdeia(cicloId, 'A', 'a');
+    const tentativaId = repo.iniciarTentativa(cicloId, ideiaId, 1);
+    repo.encerrarTentativa(tentativaId, { estado: 'sucesso', commitRef: COMMIT });
+    repo.recuperarNoInicio();
+    expect(ciclo(db)).toEqual({ status: 'aguardando_merge', motivo: 'FORGE_CICLO_REINICIO' });
+    expect(limpezaDe(db)).toBeNull();
   });
 
   it('o banco recusa um segundo ciclo ocupando o sistema', () => {

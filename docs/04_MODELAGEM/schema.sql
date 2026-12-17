@@ -247,11 +247,14 @@ CREATE TABLE autoforge_ciclos (
   motivo_codigo TEXT,
   branch        TEXT NOT NULL,
   criado_em     TEXT NOT NULL,
-  atualizado_em TEXT NOT NULL
+  atualizado_em TEXT NOT NULL,
+  -- Falha de limpeza fica aqui, separada do motivo da parada; enquanto não for NULL o ciclo ocupa o
+  -- sistema (o trabalho temporário ainda existe) e um novo início é recusado.
+  limpeza_codigo TEXT
 );
 
 CREATE UNIQUE INDEX idx_autoforge_ciclo_unico ON autoforge_ciclos((1))
-  WHERE status IN ('ativo', 'parando', 'aguardando_merge');
+  WHERE status IN ('ativo', 'parando', 'aguardando_merge') OR limpeza_codigo IS NOT NULL;
 
 CREATE TABLE autoforge_ciclo_ideias (
   id                TEXT PRIMARY KEY,

@@ -9,9 +9,12 @@ export function criarRepositorioCiclo(db, { agora = () => new Date().toISOString
   const stmts = {
     inserirCiclo: db.prepare("INSERT INTO autoforge_ciclos (id, status, branch, criado_em, atualizado_em) VALUES (@id, 'ativo', @branch, @agora, @agora)"),
     atualizarCiclo: db.prepare('UPDATE autoforge_ciclos SET status = @status, motivo_codigo = @motivo, atualizado_em = @agora WHERE id = @id'),
-    obterCiclo: db.prepare('SELECT id, status, motivo_codigo AS motivoCodigo, branch, criado_em AS criadoEm, atualizado_em AS atualizadoEm FROM autoforge_ciclos WHERE id = ?'),
-    ocupante: db.prepare("SELECT id, status FROM autoforge_ciclos WHERE status IN ('ativo','parando','aguardando_merge') LIMIT 1"),
-    ultimo: db.prepare('SELECT id, status, motivo_codigo AS motivoCodigo, branch, criado_em AS criadoEm, atualizado_em AS atualizadoEm FROM autoforge_ciclos ORDER BY criado_em DESC, rowid DESC LIMIT 1'),
+    registrarLimpeza: db.prepare('UPDATE autoforge_ciclos SET limpeza_codigo = @codigo, atualizado_em = @agora WHERE id = @id'),
+    encerrarCiclo: db.prepare('UPDATE autoforge_ciclos SET status = @status, motivo_codigo = @motivo, limpeza_codigo = @limpeza, atualizado_em = @agora WHERE id = @id'),
+    obterCiclo: db.prepare('SELECT id, status, motivo_codigo AS motivoCodigo, limpeza_codigo AS limpezaCodigo, branch, criado_em AS criadoEm, atualizado_em AS atualizadoEm FROM autoforge_ciclos WHERE id = ?'),
+    ocupante: db.prepare("SELECT id, status, limpeza_codigo AS limpezaCodigo FROM autoforge_ciclos WHERE status IN ('ativo','parando','aguardando_merge') OR limpeza_codigo IS NOT NULL LIMIT 1"),
+    limpezaPendente: db.prepare('SELECT id, limpeza_codigo AS limpezaCodigo FROM autoforge_ciclos WHERE limpeza_codigo IS NOT NULL LIMIT 1'),
+    ultimo: db.prepare('SELECT id, status, motivo_codigo AS motivoCodigo, limpeza_codigo AS limpezaCodigo, branch, criado_em AS criadoEm, atualizado_em AS atualizadoEm FROM autoforge_ciclos ORDER BY criado_em DESC, rowid DESC LIMIT 1'),
     inserirIdeia: db.prepare("INSERT INTO autoforge_ciclo_ideias (id, ciclo_id, titulo, titulo_normalizado, status, criado_em, atualizado_em) VALUES (@id, @cicloId, @titulo, @normalizado, 'em_andamento', @agora, @agora)"),
     atualizarIdeia: db.prepare('UPDATE autoforge_ciclo_ideias SET status = @status, atualizado_em = @agora WHERE id = @id'),
     fechadas: db.prepare("SELECT titulo_normalizado AS normalizado FROM autoforge_ciclo_ideias WHERE ciclo_id = ? AND status IN ('concluida','esgotada')"),
@@ -35,7 +38,15 @@ export function criarRepositorioCiclo(db, { agora = () => new Date().toISOString
     interromperIdeias: db.prepare("UPDATE autoforge_ciclo_ideias SET status = 'interrompida', atualizado_em = @agora WHERE status = 'em_andamento'"),
     fecharTentativasDoCiclo: db.prepare("UPDATE autoforge_ciclo_tentativas SET estado = 'interrompida', codigo = @codigo, resumo = 'O ciclo parou durante a tentativa.', encerrado_em = @agora WHERE ciclo_id = @cicloId AND estado = 'ativa'"),
     fecharIdeiasDoCiclo: db.prepare("UPDATE autoforge_ciclo_ideias SET status = 'interrompida', atualizado_em = @agora WHERE ciclo_id = @cicloId AND status = 'em_andamento'"),
-    interromperCiclos: db.prepare("UPDATE autoforge_ciclos SET status = CASE WHEN EXISTS (SELECT 1 FROM autoforge_ciclo_tentativas t WHERE t.ciclo_id = autoforge_ciclos.id AND t.estado = 'sucesso') THEN 'aguardando_merge' ELSE 'interrompido' END, motivo_codigo = 'FORGE_CICLO_REINICIO', atualizado_em = @agora WHERE status IN ('ativo','parando')"),
+    // Sem sucessos, quem cai no meio do ciclo nunca rodou a limpeza: o trabalho temporário ainda
+    // existe, então a pendência é registrada e barra o próximo início até repetirLimpeza().
+    interromperCiclos: db.prepare(`
+      UPDATE autoforge_ciclos
+      SET status = CASE WHEN EXISTS (SELECT 1 FROM autoforge_ciclo_tentativas t WHERE t.ciclo_id = autoforge_ciclos.id AND t.estado = 'sucesso') THEN 'aguardando_merge' ELSE 'interrompido' END,
+          limpeza_codigo = CASE WHEN EXISTS (SELECT 1 FROM autoforge_ciclo_tentativas t WHERE t.ciclo_id = autoforge_ciclos.id AND t.estado = 'sucesso') THEN limpeza_codigo ELSE 'FORGE_CICLO_LIMPEZA' END,
+          motivo_codigo = 'FORGE_CICLO_REINICIO', atualizado_em = @agora
+      WHERE status IN ('ativo','parando')
+    `),
   };
 
   function protegido(operacao) {
@@ -49,7 +60,9 @@ export function criarRepositorioCiclo(db, { agora = () => new Date().toISOString
 
   return {
     criarCiclo: (nomeDaBranch) => protegido(() => {
-      if (stmts.ocupante.get()) throw new ErroForge('FORGE_CICLO_ATIVO');
+      const ocupante = stmts.ocupante.get();
+      if (ocupante?.limpezaCodigo) throw new ErroForge('FORGE_CICLO_LIMPEZA_PENDENTE');
+      if (ocupante) throw new ErroForge('FORGE_CICLO_ATIVO');
       const id = randomUUID();
       stmts.inserirCiclo.run({ id, branch: nomeDaBranch(id), agora: agora() });
       return id;
@@ -59,6 +72,16 @@ export function criarRepositorioCiclo(db, { agora = () => new Date().toISOString
     definirStatus: (id, status, motivo = null) => protegido(() => {
       stmts.atualizarCiclo.run({ id, status, motivo, agora: agora() });
     }),
+    // Fim do ciclo numa única escrita: status, motivo da parada e pendência de limpeza juntos, para
+    // nunca ficar gravado um ciclo parado sem a pendência que barra o próximo início.
+    encerrarCiclo: (id, { status, motivo = null, limpeza = null }) => protegido(() => {
+      stmts.encerrarCiclo.run({ id, status, motivo, limpeza, agora: agora() });
+    }),
+    // Falha de limpeza (codigo) ou limpeza concluída (null). Não toca em status nem em motivo_codigo.
+    registrarLimpeza: (id, codigo) => protegido(() => {
+      stmts.registrarLimpeza.run({ id, codigo, agora: agora() });
+    }),
+    limpezaPendente: () => stmts.limpezaPendente.get() ?? null,
     registrarIdeia: (cicloId, titulo, normalizado) => protegido(() => {
       const id = randomUUID();
       stmts.inserirIdeia.run({ id, cicloId, titulo, normalizado, agora: agora() });

@@ -65,10 +65,12 @@ registrado como atendido:
   em 1 a cada canal criado, então dois canais com a mesma chave e a mesma sessão aceitariam os quadros
   um do outro. O adaptador deve gerar chave nova (`gerarChaveCanal`) ou sessão nova a cada tentativa
   e nunca reutilizar o par chave+sessão entre canais.
-- **(c) Motivo e limpeza separados.** Hoje uma falha de limpeza sem sucessos sobrescreve o motivo
-  original do encerramento na única coluna `motivo_codigo` (o dono vê `FORGE_CICLO_LIMPEZA` e perde,
-  por exemplo, `FORGE_CICLO_COTA_GRATUITA`). Antes da ativação, o motivo da parada e o resultado da
-  limpeza precisam ficar em campos separados.
+- **(c) Motivo e limpeza separados.** Resolvido no motor em 2026-12-17 (migration
+  `20261217_autoforge_ciclo_limpeza`): o motivo da parada fica em `motivo_codigo` e a falha de
+  limpeza em `limpeza_codigo`. Enquanto a limpeza estiver pendente o ciclo continua ocupando o
+  sistema, o início é recusado com `FORGE_CICLO_LIMPEZA_PENDENTE` e `repetirLimpeza()` tenta de
+  novo. Falta ao adaptador futuro expor essa nova tentativa ao dono; isso não comprova nenhum
+  controle.
 
 ## Alternativas consideradas
 

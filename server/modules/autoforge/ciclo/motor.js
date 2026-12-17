@@ -154,12 +154,32 @@ export function criarMotorCiclo({
       }
     }
     const status = sucessos > 0 ? 'aguardando_merge' : 'parado';
+    // O motivo da parada nunca é trocado pela falha de limpeza: cada um tem sua coluna. Com a limpeza
+    // pendente o ciclo segue ocupando o sistema, porque o trabalho temporário ainda existe.
     try {
-      repo.definirStatus(cicloId, status, limpeza ?? motivo);
+      repo.encerrarCiclo(cicloId, { status, motivo, limpeza });
     } catch {
-      // o estado volta a ser corrigido pela recuperação no próximo início do Forge
+      // sem gravar, o ciclo fica em 'ativo' ou 'parando', que continua ocupando o sistema; a
+      // recuperação no próximo início do Forge corrige o estado
     }
-    evento('autoforge.ciclo.encerrado', { cicloId, status });
+    evento('autoforge.ciclo.encerrado', { cicloId, status, ...(limpeza ? { limpeza } : {}) });
+  }
+
+  // Repete a remoção do trabalho temporário de um ciclo que parou sem conseguir limpar. Só quando
+  // ela dá certo a pendência sai e um novo ciclo pode começar.
+  async function repetirLimpeza() {
+    if (atual) throw new ErroForge('FORGE_CICLO_ATIVO');
+    const pendente = repo.limpezaPendente();
+    if (!pendente) return false;
+    try {
+      await ambiente?.limparSemSucesso?.({ cicloId: pendente.id });
+    } catch {
+      evento('autoforge.ciclo.limpeza_falhou', { cicloId: pendente.id });
+      throw new ErroForge('FORGE_CICLO_LIMPEZA_PENDENTE');
+    }
+    repo.registrarLimpeza(pendente.id, null);
+    evento('autoforge.ciclo.limpeza_concluida', { cicloId: pendente.id });
+    return true;
   }
 
   function iniciar() {
@@ -171,6 +191,7 @@ export function criarMotorCiclo({
     if (outraTarefaAtiva()) {
       throw new ErroForge('FORGE_CICLO_ATIVO', 'Há uma rodada ou lote do AutoForge ativo ou aguardando decisão.');
     }
+    if (repo.limpezaPendente()) throw new ErroForge('FORGE_CICLO_LIMPEZA_PENDENTE');
     if (!temProvedorGratuito()) throw new ErroForge('FORGE_CICLO_SEM_PROVEDOR_GRATUITO');
     const cicloId = repo.criarCiclo(nomeDaBranch);
     const controller = new AbortController();
@@ -198,5 +219,5 @@ export function criarMotorCiclo({
     return true;
   }
 
-  return { iniciar, parar, aguardar: () => atual?.execucao ?? Promise.resolve(), ativo: () => atual !== null };
+  return { iniciar, parar, repetirLimpeza, aguardar: () => atual?.execucao ?? Promise.resolve(), ativo: () => atual !== null };
 }
