@@ -293,7 +293,8 @@ describe('execução de comandos', () => {
     expect(runs).toHaveLength(2);
     expect(runs[0]).toMatchObject({ comando_id: 'um', cmd: 'node', estado: 'sucesso', exit_code: 0 });
     expect(JSON.parse(runs[0].args_json)).toEqual(['ok.js']);
-    expect(fs.realpathSync(runs[0].cwd)).toBe(fs.realpathSync(raiz));
+    // .native expande nome curto 8.3: o cwd gravado é o caminho real, e a raiz pode vir curta (CI).
+    expect(fs.realpathSync.native(runs[0].cwd)).toBe(fs.realpathSync.native(raiz));
 
     const logs = ctx.db.prepare('SELECT stream, linha FROM command_logs ORDER BY id').all();
     expect(logs).toEqual([{ stream: 'stdout', linha: 'feito' }, { stream: 'stdout', linha: 'feito' }]);
