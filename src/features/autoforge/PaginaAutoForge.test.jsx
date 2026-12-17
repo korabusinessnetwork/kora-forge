@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { onlineManager } from '@tanstack/react-query';
 import { Route, Routes } from 'react-router-dom';
 import { renderizarComProvedores } from '../../testes/renderizar.jsx';
 import { mensagens } from '../../mensagens.js';
@@ -13,13 +14,14 @@ vi.mock('../../services/autoforge.js', () => ({
   executarPropostaLote: vi.fn(),
   executarSelecionadasLote: vi.fn(),
   gerarLoteAutoForge: vi.fn(),
+  obterEstadoCicloAutoForge: vi.fn(),
   obterLog: vi.fn(),
   aprovarRodada: vi.fn(),
   descartarRodada: vi.fn(),
   solicitarAtualizacaoAutoForge: vi.fn(),
 }));
 
-import { obterRodadas, criarRodada, obterLog, aprovarRodada, descartarRodada, solicitarAtualizacaoAutoForge } from '../../services/autoforge.js';
+import { obterRodadas, obterEstadoCicloAutoForge, criarRodada, obterLog, aprovarRodada, descartarRodada, gerarLoteAutoForge, solicitarAtualizacaoAutoForge } from '../../services/autoforge.js';
 import PaginaAutoForge from './PaginaAutoForge.jsx';
 import PaginaAgentesAutoForge from './PaginaAgentesAutoForge.jsx';
 
@@ -44,9 +46,17 @@ const RODADA = {
   subagentes: [],
 };
 
+const ESTADO_CICLO = {
+  status: 'bloqueado',
+  motivoCodigo: 'FORGE_CICLO_INDISPONIVEL',
+  controles: [{ id: 'isolamento', rotulo: 'Ambiente isolado do sistema operacional', criterio: 12, atendido: false }],
+  historico: [],
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
   obterRodadas.mockResolvedValue({ rodadas: [RODADA], atualizacaoPendente: false });
+  obterEstadoCicloAutoForge.mockResolvedValue(ESTADO_CICLO);
   obterLog.mockResolvedValue({ texto: 'linha do log' });
   criarRodada.mockResolvedValue({ ...RODADA, id: 'r2', status: 'trabalhando' });
   aprovarRodada.mockResolvedValue({ rodada: { ...RODADA, status: 'aprovada' }, reiniciar: true });
@@ -55,6 +65,181 @@ beforeEach(() => {
 });
 
 describe('PaginaAutoForge', () => {
+  it('mantém o início bloqueado enquanto consulta o estado', () => {
+    obterEstadoCicloAutoForge.mockReturnValueOnce(new Promise(() => {}));
+    renderizarComProvedores(<PaginaAutoForge />);
+    const secao = screen.getByRole('region', { name: m.ciclo.titulo });
+    expect(within(secao).getByRole('button', { name: m.ciclo.iniciar }).disabled).toBe(true);
+    expect(within(secao).getByText(mensagens.estados.carregando)).toBeTruthy();
+  });
+
+  it('mostra o ciclo bloqueado e explica por que não pode iniciar', async () => {
+    renderizarComProvedores(<PaginaAutoForge />);
+    const botao = screen.getByRole('button', { name: m.ciclo.iniciar });
+    expect(botao.disabled).toBe(true);
+    expect(await screen.findByText(m.ciclo.bloqueado)).toBeTruthy();
+    expect(botao.getAttribute('aria-describedby')).toBe('estado-ciclo-autoforge');
+    expect(screen.getByText('Ambiente isolado do sistema operacional')).toBeTruthy();
+    expect(screen.getByText(m.ciclo.historico.vazio)).toBeTruthy();
+  });
+
+  it('lista as tentativas com falha com ideia, etapa, resumo e log local', async () => {
+    obterEstadoCicloAutoForge.mockResolvedValue({
+      ...ESTADO_CICLO,
+      historico: [{
+        id: 't1', cicloId: 'c1', ideia: 'Melhorar o menu', tentativa: 2, estado: 'falha', etapa: 'testes',
+        codigo: 'FORGE_TESTES', resumo: 'npm test falhou', logRef: 'ciclo-1/t2.log', criadoEm: '2026-12-16T10:00:00.000Z', encerradoEm: '2026-12-16T10:01:00.000Z',
+      }],
+    });
+    renderizarComProvedores(<PaginaAutoForge />);
+    expect(await screen.findByText('Melhorar o menu')).toBeTruthy();
+    expect(screen.getByText(m.ciclo.historico.tentativa(2, 'falha'))).toBeTruthy();
+    expect(screen.getByText(m.ciclo.historico.etapa('testes'))).toBeTruthy();
+    expect(screen.getByText('npm test falhou')).toBeTruthy();
+    expect(screen.getByText(m.ciclo.historico.log('ciclo-1/t2.log'))).toBeTruthy();
+  });
+
+  it('consulta o servidor local mesmo quando o navegador informa estar offline', async () => {
+    const estavaOnline = onlineManager.isOnline();
+    onlineManager.setOnline(false);
+    try {
+      renderizarComProvedores(<PaginaAutoForge />);
+      expect(await screen.findByText(m.ciclo.bloqueado)).toBeTruthy();
+      expect(obterEstadoCicloAutoForge).toHaveBeenCalledOnce();
+      expect(screen.getByRole('button', { name: m.ciclo.iniciar }).disabled).toBe(true);
+    } finally {
+      onlineManager.setOnline(estavaOnline);
+    }
+  });
+
+  it('informa falha e permite nova consulta offline quando o servidor local está indisponível', async () => {
+    const estavaOnline = onlineManager.isOnline();
+    onlineManager.setOnline(false);
+    obterEstadoCicloAutoForge.mockRejectedValueOnce(new Error('Servidor indisponível'));
+    try {
+      renderizarComProvedores(<PaginaAutoForge />);
+      expect(await screen.findByText(/Servidor indisponível/)).toBeTruthy();
+      const secao = screen.getByRole('region', { name: m.ciclo.titulo });
+      fireEvent.click(within(secao).getByRole('button', { name: mensagens.estados.tentarDeNovo }));
+      expect(await screen.findByText(m.ciclo.bloqueado)).toBeTruthy();
+      expect(obterEstadoCicloAutoForge).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole('button', { name: m.ciclo.iniciar }).disabled).toBe(true);
+    } finally {
+      onlineManager.setOnline(estavaOnline);
+    }
+  });
+
+  it('carrega rodadas e logs e cria uma rodada com o navegador offline', async () => {
+    const estavaOnline = onlineManager.isOnline();
+    onlineManager.setOnline(false);
+    try {
+      renderizarComProvedores(<PaginaAutoForge />);
+      expect(await screen.findByText(new RegExp(m.status.revisao))).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: m.carta.abrir }));
+      expect(await screen.findByText('linha do log')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: m.nova }));
+      await waitFor(() => expect(criarRodada).toHaveBeenCalledOnce());
+    } finally {
+      onlineManager.setOnline(estavaOnline);
+    }
+  });
+
+  it('informa falha de aprovação offline sem executá-la após reconectar', async () => {
+    const estavaOnline = onlineManager.isOnline();
+    onlineManager.setOnline(false);
+    aprovarRodada.mockRejectedValueOnce(new Error('Servidor local indisponível'));
+    try {
+      renderizarComProvedores(<PaginaAutoForge />);
+      fireEvent.click(await screen.findByRole('button', { name: m.aprovar }));
+      expect(await screen.findByText('Servidor local indisponível')).toBeTruthy();
+      expect(aprovarRodada).toHaveBeenCalledTimes(1);
+      await act(async () => { onlineManager.setOnline(true); });
+      expect(aprovarRodada).toHaveBeenCalledTimes(1);
+    } finally {
+      onlineManager.setOnline(estavaOnline);
+    }
+  });
+
+  it('informa falha ao gerar lote offline em vez de enfileirar a ação', async () => {
+    const estavaOnline = onlineManager.isOnline();
+    onlineManager.setOnline(false);
+    gerarLoteAutoForge.mockRejectedValueOnce(new Error('Servidor local indisponível'));
+    try {
+      renderizarComProvedores(<PaginaAutoForge />);
+      expect(await screen.findByText(new RegExp(m.status.revisao))).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: m.lote.gerar }));
+      expect(await screen.findByText('Servidor local indisponível')).toBeTruthy();
+      await act(async () => { onlineManager.setOnline(true); });
+      expect(gerarLoteAutoForge).toHaveBeenCalledTimes(1);
+    } finally {
+      onlineManager.setOnline(estavaOnline);
+    }
+  });
+
+  it('informa falha ao carregar o log offline e permite tentar de novo', async () => {
+    const estavaOnline = onlineManager.isOnline();
+    onlineManager.setOnline(false);
+    obterLog.mockRejectedValueOnce(new Error('Log indisponível'));
+    try {
+      renderizarComProvedores(<PaginaAutoForge />);
+      fireEvent.click(await screen.findByRole('button', { name: m.carta.abrir }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Log indisponível');
+      fireEvent.click(screen.getByRole('button', { name: mensagens.estados.tentarDeNovo }));
+      expect(await screen.findByText('linha do log')).toBeTruthy();
+    } finally {
+      onlineManager.setOnline(estavaOnline);
+    }
+  });
+
+  it('não mostra lotes vazios quando a consulta local falha offline', async () => {
+    const estavaOnline = onlineManager.isOnline();
+    onlineManager.setOnline(false);
+    obterRodadas.mockRejectedValueOnce(new Error('Lista indisponível'));
+    try {
+      renderizarComProvedores(<PaginaAutoForge />);
+      const secao = screen.getByRole('region', { name: m.lote.titulo });
+      expect(await within(secao).findByRole('alert')).toHaveTextContent('Lista indisponível');
+      expect(within(secao).queryByText(m.lote.vazio)).toBeNull();
+      expect(within(secao).queryByText(m.lote.producao.vazio)).toBeNull();
+      fireEvent.click(within(secao).getByRole('button', { name: mensagens.estados.tentarDeNovo }));
+      expect(await within(secao).findByText(m.lote.vazio)).toBeTruthy();
+    } finally {
+      onlineManager.setOnline(estavaOnline);
+    }
+  });
+
+  it('mantém o início bloqueado quando a consulta falha e permite tentar de novo', async () => {
+    obterEstadoCicloAutoForge.mockRejectedValueOnce(new Error('Erro de conexão'));
+    renderizarComProvedores(<PaginaAutoForge />);
+    expect(await screen.findByText(/Não foi possível consultar o estado do ciclo contínuo/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: m.ciclo.iniciar }).disabled).toBe(true);
+    const secao = screen.getByRole('region', { name: m.ciclo.titulo });
+    fireEvent.click(within(secao).getByRole('button', { name: mensagens.estados.tentarDeNovo }));
+    expect(await screen.findByText(m.ciclo.bloqueado)).toBeTruthy();
+    expect(screen.getByRole('button', { name: m.ciclo.iniciar }).disabled).toBe(true);
+  });
+
+  it('indica a nova consulta e impede repetição após erro com dados anteriores', async () => {
+    let concluirConsulta;
+    obterEstadoCicloAutoForge
+      .mockResolvedValueOnce(ESTADO_CICLO)
+      .mockRejectedValueOnce(new Error('Erro de conexão'))
+      .mockImplementationOnce(() => new Promise((resolve) => { concluirConsulta = resolve; }));
+    renderizarComProvedores(<PaginaAutoForge />);
+    expect(await screen.findByText(m.ciclo.bloqueado)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: m.nova }));
+    const secao = screen.getByRole('region', { name: m.ciclo.titulo });
+    const tentar = await within(secao).findByRole('button', { name: mensagens.estados.tentarDeNovo });
+    fireEvent.click(tentar);
+    await waitFor(() => expect(tentar.disabled).toBe(true));
+    expect(tentar.getAttribute('aria-busy')).toBe('true');
+    expect(screen.getByRole('button', { name: m.ciclo.iniciar }).disabled).toBe(true);
+
+    await act(async () => concluirConsulta(ESTADO_CICLO));
+    expect(await screen.findByText(m.ciclo.bloqueado)).toBeTruthy();
+  });
+
   it('mostra a rodada em revisão e, ao abrir a mensagem, o resumo e o diff', async () => {
     renderizarComProvedores(<PaginaAutoForge />);
     expect(await screen.findByText(new RegExp(m.status.revisao))).toBeTruthy();

@@ -12,6 +12,7 @@ const m = mensagens.autoforge.escritorio;
 export default function PaginaAgentesAutoForge() {
   const navegar = useNavigate();
   const rodadas = useQuery({
+    networkMode: 'always',
     queryKey: ['autoforge'],
     queryFn: obterRodadas,
     refetchInterval: (query) => intervaloAgentes(query.state.data),

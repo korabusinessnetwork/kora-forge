@@ -13,7 +13,7 @@ export function criarPastaTemporaria(prefixo = 'kora-forge-teste-') {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefixo));
 }
 
-export function criarAppDeTeste({ pluginsApi = [], config: extra = {}, pastaDist = null } = {}) {
+export function criarAppDeTeste({ pluginsApi = [], config: extra = {}, pastaDist = null, solicitarEncerramento = () => {} } = {}) {
   const home = criarPastaTemporaria();
   const db = abrirBanco(':memory:');
   migrar(db);
@@ -29,7 +29,7 @@ export function criarAppDeTeste({ pluginsApi = [], config: extra = {}, pastaDist
     copilotoTetoUsdPadrao: 5,
     ...extra,
   };
-  const app = construirApp({ db, tokenSessao: TOKEN_TESTE, config, versao: '0.0.0-teste', logger: false, pluginsApi, pastaDist });
+  const app = construirApp({ db, tokenSessao: TOKEN_TESTE, config, versao: '0.0.0-teste', logger: false, pluginsApi, pastaDist, solicitarEncerramento });
   const cabecalhos = {
     host: '127.0.0.1:7337',
     'x-forge-token': TOKEN_TESTE,

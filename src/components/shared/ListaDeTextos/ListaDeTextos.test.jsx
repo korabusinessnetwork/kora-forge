@@ -29,13 +29,25 @@ describe('ListaDeTextos', () => {
     expect(onChange).toHaveBeenCalledWith(['matheus']);
   });
 
-  it('edita e remove item existente', () => {
+  it('edita e remove item existente preservando edições anteriores', () => {
     const onChange = renderizar({ itens: ['dev', 'dono'] });
     expect(screen.queryByText(m.vazio)).toBeNull();
     fireEvent.change(screen.getByLabelText('Personas 1'), { target: { value: 'devs' } });
     expect(onChange).toHaveBeenCalledWith(['devs', 'dono']);
     fireEvent.click(screen.getByRole('button', { name: `${m.remover} dono` }));
-    expect(onChange).toHaveBeenCalledWith(['dev']);
+    expect(onChange).toHaveBeenCalledWith(['devs']);
+  });
+
+  it('editar o item do meio e remover o primeiro preserva valor e foco', () => {
+    const onChange = renderizar({ itens: ['primeiro', 'segundo', 'terceiro'] });
+    const entradaDoMeio = screen.getByLabelText('Personas 2');
+    entradaDoMeio.focus();
+    fireEvent.change(entradaDoMeio, { target: { value: 'segundo-editado' } });
+    expect(onChange).toHaveBeenCalledWith(['primeiro', 'segundo-editado', 'terceiro']);
+    expect(entradaDoMeio).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: `${m.remover} primeiro` }));
+    expect(onChange).toHaveBeenCalledWith(['segundo-editado', 'terceiro']);
+    expect(screen.getByLabelText('Personas 1')).toHaveValue('segundo-editado');
   });
 
   it('exige microtexto', () => {

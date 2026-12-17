@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { obterProjeto, atualizarProjeto, listarVersoesBlueprint } from '../../services/projetos.js';
+import { listarRunsProjeto, listarLogsRun } from '../../services/runner.js';
 import { obterPreset } from '../../services/presets.js';
 import { listarRegras } from '../../services/regras.js';
 import Botao from '../../components/shared/Botao/Botao.jsx';
@@ -16,6 +17,23 @@ import AcaoIaCodigo from './AcaoIaCodigo.jsx';
 import estilos from './PaginaProjeto.module.css';
 
 const m = mensagens.projeto;
+const TAMANHO_PAGINA_LOG = 50;
+
+const rotuloEstadoRun = {
+  rodando: 'Em execução',
+  sucesso: 'Concluído',
+  falha: 'Falha de comando',
+  cancelado: 'Cancelado',
+  timeout: 'Tempo esgotado',
+  interrompida: 'Interrompido pelo reinício do Forge',
+};
+
+function formatarDuracao(duracaoMs) {
+  if (duracaoMs === null) return '—';
+  const segundos = Math.floor(duracaoMs / 1000);
+  if (segundos < 60) return `${segundos} s`;
+  return `${Math.floor(segundos / 60)} min ${segundos % 60} s`;
+}
 
 export default function PaginaProjeto() {
   const { id } = useParams();
@@ -26,6 +44,23 @@ export default function PaginaProjeto() {
   const regras = useQuery({ queryKey: ['regras', id], queryFn: () => listarRegras(id), enabled: Boolean(consulta.data) });
   const [editando, setEditando] = useState(false);
   const [nomeNovo, setNomeNovo] = useState('');
+  const [runSelecionado, setRunSelecionado] = useState(null);
+  const [deslocamentoLogs, setDeslocamentoLogs] = useState(0);
+  const runs = useQuery({
+    queryKey: ['projeto', id, 'runs'],
+    queryFn: () => listarRunsProjeto(id),
+    enabled: Boolean(consulta.data),
+  });
+  const logs = useQuery({
+    queryKey: ['projeto', id, 'run', runSelecionado, 'logs', deslocamentoLogs],
+    queryFn: () => listarLogsRun(id, runSelecionado, { limite: TAMANHO_PAGINA_LOG, deslocamento: deslocamentoLogs }),
+    enabled: Boolean(consulta.data && runSelecionado),
+  });
+
+  useEffect(() => {
+    setRunSelecionado(null);
+    setDeslocamentoLogs(0);
+  }, [id]);
 
   const atualizar = useMutation({
     mutationFn: (patch) => atualizarProjeto(id, patch),
@@ -151,6 +186,97 @@ export default function PaginaProjeto() {
             ))}
           </ol>
         ) : <p role="status" className={estilos.estado}>{mensagens.estados.carregando}</p>}
+      </section>
+
+      <section aria-labelledby="titulo-runs" className={estilos.historicoRuns}>
+        <h2 id="titulo-runs">Histórico de execuções</h2>
+        {runs.isPending ? <p role="status" className={estilos.estado}>Carregando execuções…</p> : null}
+        {runs.isError ? (
+          <div role="alert" className={estilos.erro}>
+            <p>{runs.error?.message ?? mensagens.estados.erroGenerico}</p>
+            <Botao variante="secundario" onClick={() => runs.refetch()}>{mensagens.estados.tentarDeNovo}</Botao>
+          </div>
+        ) : null}
+        {runs.data?.runs.length === 0 ? <p className={estilos.estado}>Ainda não há execuções registradas para este projeto.</p> : null}
+        {runs.data?.runs.length > 0 ? (
+          <ol className={estilos.listaRuns}>
+            {runs.data.runs.map((run) => (
+              <li key={run.id} className={estilos.run}>
+                <div className={estilos.runResumo}>
+                  <strong>{run.cmd} · {run.comandoId}</strong>
+                  <span>{rotuloEstadoRun[run.estado] ?? run.estado}</span>
+                  <span>Duração: {formatarDuracao(run.duracaoMs)}</span>
+                  <span>Exit code: {run.exitCode ?? '—'}</span>
+                  <time dateTime={run.iniciadoEm}>{formatarData(run.iniciadoEm)}</time>
+                </div>
+                <div className={estilos.acoesRun}>
+                  <Botao
+                    variante="fantasma"
+                    aria-pressed={runSelecionado === run.id}
+                    onClick={() => {
+                      setRunSelecionado(run.id);
+                      setDeslocamentoLogs(0);
+                    }}
+                  >
+                    {runSelecionado === run.id ? 'Log aberto' : 'Ver log'}
+                  </Botao>
+                  {run.estado === 'interrompida' ? (
+                    <Link to={`/projetos/${projeto.id}/wizard`} className={estilos.linkDiscreto}>
+                      Gerar novo plano para retomar
+                    </Link>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ol>
+        ) : null}
+        {runs.data && runs.data.total > runs.data.runs.length ? (
+          <p className={estilos.sutil}>Mostrando as {runs.data.runs.length} execuções mais recentes.</p>
+        ) : null}
+        {runSelecionado ? (
+          <div className={estilos.painelLog} role="region" aria-labelledby="titulo-log-run">
+            <h3 id="titulo-log-run">Log da execução</h3>
+            {logs.isPending ? <p role="status" className={estilos.estado}>Carregando log…</p> : null}
+            {logs.isError ? (
+              <div role="alert" className={estilos.erro}>
+                <p>{logs.error?.message ?? mensagens.estados.erroGenerico}</p>
+                <Botao variante="secundario" onClick={() => logs.refetch()}>{mensagens.estados.tentarDeNovo}</Botao>
+              </div>
+            ) : null}
+            {logs.data?.aviso ? <p role="note" className={estilos.aviso}>{logs.data.aviso}</p> : null}
+            {logs.data?.linhas.length > 0 ? (
+              <>
+                <pre className={estilos.saidaLog} role="log">
+                  {logs.data.linhas.map((linha) => `${linha.stream === 'stderr' ? '[stderr] ' : ''}${linha.linha}`).join('\n')}
+                </pre>
+                <div className={estilos.paginacaoLogs}>
+                  <Botao
+                    variante="fantasma"
+                    desabilitado={deslocamentoLogs === 0}
+                    onClick={() => setDeslocamentoLogs(Math.max(0, deslocamentoLogs - TAMANHO_PAGINA_LOG))}
+                  >
+                    Linhas anteriores
+                  </Botao>
+                  <span className={estilos.sutil}>
+                    {deslocamentoLogs + 1}–{Math.min(deslocamentoLogs + logs.data.linhas.length, logs.data.paginacao.total)} de {logs.data.paginacao.total}
+                  </span>
+                  <Botao
+                    variante="fantasma"
+                    desabilitado={!logs.data.paginacao.temMais}
+                    onClick={() => setDeslocamentoLogs(deslocamentoLogs + TAMANHO_PAGINA_LOG)}
+                  >
+                    Próximas linhas
+                  </Botao>
+                </div>
+              </>
+            ) : null}
+          </div>
+        ) : null}
+        {runs.data?.runs.some((run) => run.estado === 'interrompida') ? (
+          <p className={estilos.micro}>
+            A retomada sempre exige um novo plano, revisão dos conflitos atuais e aprovação antes de qualquer escrita.
+          </p>
+        ) : null}
       </section>
     </section>
   );

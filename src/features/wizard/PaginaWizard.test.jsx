@@ -451,6 +451,38 @@ describe('aprovar e materializar', () => {
     expect(await screen.findByText(mm.planoVelho)).toBeInTheDocument();
   });
 
+  it('falha de escrita mostra os arquivos parciais sem esconder o ponto de falha', async () => {
+    emMaterializar();
+    const hashBlueprint = `sha256:${'a'.repeat(64)}`;
+    gerarPlano.mockReset()
+      .mockResolvedValueOnce({
+        hashBlueprint, raiz: '/dev/kora/alfa',
+        arquivos: [{ caminho: 'src/App.jsx', acao: 'criar', tamanho: 10, tamanhoAtual: null, template: 'fundacao-kora', conteudo: 'x' }],
+        comandos: [], pendencias: [], totais: { arquivos: 1, bytes: 10, conflitos: 0, pulados: 0 },
+      })
+      .mockResolvedValueOnce({
+        hashBlueprint, raiz: '/dev/kora/alfa',
+        arquivos: [{ caminho: 'src/App.jsx', acao: 'sobrescrever', tamanho: 10, tamanhoAtual: 4, template: 'fundacao-kora', conteudo: 'x' }],
+        comandos: [], pendencias: [], totais: { arquivos: 1, bytes: 10, conflitos: 1, pulados: 0 },
+      });
+    materializar.mockRejectedValue(new ErroApi('FORGE_RUN_FAILED', 'Não deu para escrever arquivo.', {
+      relatorioParcial: {
+        alvoEmFalha: 'src/App.jsx',
+        criados: ['package.json'],
+        sobrescritos: [],
+        pendentes: ['src/App.jsx'],
+      },
+    }, 500));
+    renderizar('/projetos/p1/wizard/materializar');
+    fireEvent.click(await screen.findByRole('button', { name: mm.aprovar }));
+    expect(await screen.findByText(/A escrita parou em src\/App.jsx/)).toBeInTheDocument();
+    expect(screen.getByText('package.json')).toBeInTheDocument();
+    expect(within(screen.getByText('Pendentes').nextElementSibling).getByText('src/App.jsx')).toBeInTheDocument();
+    expect(screen.getByText(/foram mantidos/)).toBeInTheDocument();
+    expect(await screen.findByText(mensagens.plano.conflitos(1))).toBeInTheDocument();
+    expect(gerarPlano).toHaveBeenCalledTimes(2);
+  });
+
   it('falha em um comando oferece repetir, pular e abortar', async () => {
     emMaterializar();
     obterMaterializacao.mockResolvedValue(estadoDe({

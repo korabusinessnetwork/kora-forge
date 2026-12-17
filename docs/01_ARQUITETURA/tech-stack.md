@@ -21,7 +21,7 @@ conforme restrição T-03 em `memory/restrictions.md`.
 
 | Item | Escolha | Por quê |
 |---|---|---|
-| Runtime | Node 20 LTS | já instalado, mesmo ecossistema do front |
+| Runtime | Node 22.22.2+ ou 24.15+ (LTS) | mesmo ecossistema do front; mínimo exigido pelas dependências travadas (decisão de 2026-12-17) |
 | HTTP | Fastify | leve, schema-first, integra com Zod |
 | Tempo real | `@fastify/websocket` | stream de log do runner |
 | Banco | SQLite via `better-sqlite3` | zero configuração, síncrono, um arquivo, sem servidor |

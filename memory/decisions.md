@@ -88,6 +88,13 @@ todas pequenas, sem binário nativo, cobertas pela restrição T-03.
 Node 20.19 ou superior, porque o Vite 8 exige. Motivo: manter o Vite atual vale mais que
 suportar 20.x antigo em uma ferramenta de uso pessoal. `INSTALACAO.md` atualizado.
 
+### 2026-12-17, versão mínima do Node sobe para 22.22.2 ou 24.15
+Substitui a decisão de 2026-09-02. As dependências travadas já não rodavam no Node 20: `better-sqlite3`
+13 exige N-API 10 (Node 22+), `jsdom` 30 exige `^22.22.2 || ^24.15.0 || >=26` e `undici` 8.10 exige
+22.19+. O dono escolheu subir o mínimo em vez de rebaixar dependências (o rebaixamento trazia um
+SQLite mais antigo e não tinha prova da árvore inteira). `engines` passa a `^22.22.2 || >=24.15.0` e a
+CI do Windows testa 22.22 e 24.15. Motivo: declarar só o que de fato roda.
+
 ### 2026-09-02, token de sessão por fragmento de URL
 O token vai em `#token=`, não em query string. Motivo: fragmento não chega ao servidor, logo
 não entra em log de acesso nem em histórico de proxy. Registrado em `docs/07` e `docs/11` (C2).
@@ -505,6 +512,21 @@ build rodam no servidor, não são aceitos da IA. Motivo: um agente com aprovaç
 do app em uso pode derrubar o produto; a worktree e a porteira limitam o estrago e mantêm a decisão
 final humana. ADR-014.
 
+### 2026-12-15, exceção de autonomia para o ciclo contínuo do AutoForge
+O dono autorizou uma exceção restrita à E-03: ao iniciar o ciclo contínuo, as ideias podem ser
+executadas em sequência sem confirmação individual até a parada. Isolamento comprovado, limite
+de três tentativas por ideia e aprovação manual do merge continuam obrigatórios. O dono também
+autorizou criar e descartar, sem dry-run individual, somente temporários criados pelo ciclo em sua
+área efêmera isolada; arquivos pessoais, checkout, logs e sucessos ficam fora dessa exceção.
+Os outros fluxos e as demais restrições de segurança não mudam. A implementação depende das
+provas descritas no spec e ainda não está liberada.
+
+### 2026-12-16, teto de CPU do ciclo vale dentro da VM, não no host
+O Windows cliente usa o escalonador root, que não suporta controle de CPU por VM, então um teto
+global incluindo o trabalho no host não é comprovável. O dono escolheu relaxar o requisito: o
+limite de CPU é o número de vCPUs da VM (um) mais o tempo máximo por tentativa. O custo de
+virtualização no host fica fora do teto e é um risco aceito. Os demais controles não mudam.
+
 ### 2026-12-10, chave Anthropic guardada sem ativar geração
 A galeria de IA pode guardar a chave da API Claude no cofre, mas não a encaminha ao motor gratuito
 nem a coloca nas filas. O teste só consulta a lista de modelos quando o dono clica; qualquer uso
@@ -537,3 +559,11 @@ e sincroniza sem bloquear operações. O vault legado só é lido para copiar no
 é alterado. Preferências só entram na memória quando declaradas explicitamente, e notas consultadas
 por IA são dados não confiáveis. Motivo: concentrar erros, acertos e chamadas num lugar fácil de
 abrir sem expor conteúdo bruto nem segredos. ADR-015.
+
+### 2026-12-14, recuperação local preserva dados e exige nova aprovação
+Antes de migrations pendentes, o Forge cria um backup SQLite consistente em `FORGE_HOME/backups`;
+restauração manual é validada, preparada e só aplicada depois de confirmação explícita. Runs que
+permanecem `rodando` no boot viram `interrompida`, sem tentar matar processos externos por PID.
+O chat mantém todo o histórico local, mas envia apenas as 30 mensagens mais recentes; eventos
+exportados em JSONL permanecem no ledger append-only. Motivo: tornar falhas recuperáveis sem apagar
+histórico protegido nem introduzir sincronização ou comportamento não determinístico.

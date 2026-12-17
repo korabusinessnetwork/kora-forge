@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 import { abrirBanco } from './conexao.js';
-import { migrar, listarMigrations, PASTA_MIGRATIONS } from './migrar.js';
+import { migrar, listarMigrations, haMigrationsPendentes, PASTA_MIGRATIONS } from './migrar.js';
 
 const RAIZ = fileURLToPath(new URL('../../', import.meta.url));
 const SCHEMA_DOCUMENTADO = path.join(RAIZ, 'docs/04_MODELAGEM/schema.sql');
@@ -17,6 +17,15 @@ function colunas(db, tabela) {
 }
 
 describe('migrations', () => {
+  it('detecta migrations pendentes sem alterar o banco', () => {
+    const db = abrirBanco(':memory:');
+    expect(haMigrationsPendentes(db)).toBe(true);
+    expect(db.prepare("SELECT name FROM sqlite_master WHERE name = 'schema_migrations'").get()).toBeUndefined();
+    migrar(db);
+    expect(haMigrationsPendentes(db)).toBe(false);
+    db.close();
+  });
+
   it('nomes seguem YYYYMMDD_descricao.sql e vêm em ordem', () => {
     const lista = listarMigrations();
     expect(lista.length).toBeGreaterThan(0);
@@ -58,6 +67,19 @@ describe('migrations', () => {
     expect(db.pragma('foreign_keys', { simple: true })).toBe(1);
     expect(db.pragma('journal_mode', { simple: true })).toBe('wal');
     db.close();
+    fs.rmSync(pasta, { recursive: true, force: true });
+  });
+
+  it('preserva o estado bloqueado do ciclo ao reabrir o banco', () => {
+    const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'kora-forge-ciclo-'));
+    const arquivo = path.join(pasta, 'forge.db');
+    const criado = abrirBanco(arquivo);
+    migrar(criado);
+    criado.close();
+    const reaberto = abrirBanco(arquivo);
+    expect(reaberto.prepare('SELECT status FROM autoforge_ciclo_estado WHERE id = 1').get()).toEqual({ status: 'bloqueado' });
+    expect(() => reaberto.prepare("UPDATE autoforge_ciclo_estado SET status = 'ativo'").run()).toThrow();
+    reaberto.close();
     fs.rmSync(pasta, { recursive: true, force: true });
   });
 

@@ -54,7 +54,13 @@ um risco.
 | S-05 | Chave de API nunca vai para `.env`, SQLite em claro, log, telemetria ou front. Só para o cofre criptografado. | Vazamento de credencial |
 | S-06 | Preset importado de fora é validado por schema e roda com os mesmos limites de whitelist. | Preset malicioso executando comando arbitrário |
 | S-07 | Conteúdo lido do disco enviado ao copiloto vai delimitado como dado não confiável. | Prompt injection via arquivo do projeto |
-| S-08 | Nenhuma ação destrutiva sem dry-run e confirmação. Apagar arquivo existente exige confirmação explícita, nunca faz parte de um fluxo automático. | Perda de trabalho |
+| S-08 | Nenhuma ação destrutiva sem dry-run e confirmação, exceto o descarte dos temporários isolados do ciclo contínuo descrito abaixo. | Perda de trabalho |
+
+**Exceção S-08**, 2026-12-15, categoria `segurança`, autorizada pelo dono
+@korabusinessnetwork: o ciclo contínuo pode descartar automaticamente somente arquivos
+temporários que ele próprio criou em sua área efêmera isolada. Arquivos pessoais, checkout,
+logs e sucessos não podem ser descartados por essa exceção. O isolamento e a identificação
+segura dessa área devem ser comprovados antes de ativar o ciclo, prevenindo perda de trabalho.
 
 ## Custo
 
@@ -79,5 +85,11 @@ um risco.
 |---|---|
 | E-01 | O Forge não edita código de projeto já materializado. Depois de criado, o projeto pertence ao VS Code e ao Claude Code. |
 | E-02 | O Studio não é ferramenta de design geral. Ele desenha o que o design system do projeto suporta, e só. |
-| E-03 | Nenhuma execução autônoma. Toda ação com efeito colateral passa por confirmação humana. |
+| E-03 | Nenhuma execução autônoma, exceto o ciclo contínuo do AutoForge descrito abaixo. Nos demais fluxos, toda ação com efeito colateral passa por confirmação humana. |
 | E-04 | Projeto gerado nunca depende do Forge em runtime. Apagar o Forge não pode quebrar nada. |
+
+**Exceção E-03**, 2026-12-15, categoria `escopo`, autorizada pelo dono
+@korabusinessnetwork: ao iniciar expressamente o ciclo contínuo do AutoForge, o dono autoriza
+a execução sequencial de ideias sem confirmação individual até solicitar a parada. A exceção
+exige isolamento comprovado, no máximo três tentativas por ideia e merge manual; não se aplica
+aos demais fluxos nem flexibiliza outras restrições, salvo a exceção S-08 delimitada acima.

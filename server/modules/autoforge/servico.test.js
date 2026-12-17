@@ -3,7 +3,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { criarAppDeTeste } from '../../testes/apoio.js';
-import { formatarLog, extrairResumo, ultimoErroDaIa, falhasDosTestes, validarPropostasLote } from './servico.js';
+import { abrirBanco } from '../../db/conexao.js';
+import { migrar } from '../../db/migrar.js';
+import { cicloIniciadoAutoForgeSchema, estadoCicloAutoForgeSchema } from '../../../shared/schemas/autoforge.js';
+import { CONTROLES_OBRIGATORIOS } from './ciclo/controles.js';
+import { criarMotorCiclo } from './ciclo/motor.js';
+import { criarRepositorioCiclo } from './ciclo/repositorio.js';
+import { criarServicoAutoForge, formatarLog, extrairResumo, ultimoErroDaIa, falhasDosTestes, haProvedorGratuitoAtivo, validarPropostasLote } from './servico.js';
 
 let ctx;
 afterEach(async () => {
@@ -278,6 +284,145 @@ describe('lotes do autoforge', () => {
 });
 
 describe('autoforge', () => {
+  it('mantém o ciclo bloqueado também para chamadas diretas e não inicia processos', async () => {
+    const { chamadas, prompts } = novo();
+    const estado = (await req('GET', '/autoforge/ciclo')).json().data;
+    expect(estado).toMatchObject({ status: 'bloqueado', motivoCodigo: 'FORGE_CICLO_INDISPONIVEL', historico: [] });
+    expect(estado.controles.length).toBeGreaterThan(0);
+    expect(estado.controles.every((controle) => controle.atendido === false)).toBe(true);
+    const antes = ctx.db.prepare('SELECT * FROM autoforge_rodadas').all();
+
+    const respostas = await Promise.all([
+      req('POST', '/autoforge/ciclo/iniciar', {}),
+      req('POST', '/autoforge/ciclo/iniciar', {}),
+    ]);
+    for (const resposta of respostas) {
+      expect(resposta.statusCode).toBe(409);
+      expect(resposta.json().error.codigo).toBe('FORGE_CICLO_INDISPONIVEL');
+    }
+    expect(() => servico().iniciarCiclo()).toThrow(expect.objectContaining({ codigo: 'FORGE_CICLO_INDISPONIVEL' }));
+    expect((await req('POST', '/autoforge/ciclo/iniciar', { extra: true })).statusCode).toBe(400);
+    expect((await ctx.app.inject({ method: 'POST', url: '/api/autoforge/ciclo/iniciar', payload: {} })).statusCode).toBe(401);
+    for (const [method, url] of [['GET', '/api/autoforge/ciclo'], ['POST', '/api/autoforge/ciclo/iniciar']]) {
+      const semToken = { ...ctx.cabecalhos };
+      delete semToken['x-forge-token'];
+      expect((await ctx.app.inject({ method, url, headers: semToken })).statusCode).toBe(401);
+      expect((await ctx.app.inject({ method, url, headers: { ...ctx.cabecalhos, origin: 'http://example.invalid' } })).statusCode).toBe(401);
+    }
+    expect(ctx.db.prepare('SELECT * FROM autoforge_rodadas').all()).toEqual(antes);
+    for (const tabela of ['autoforge_ciclos', 'autoforge_ciclo_ideias', 'autoforge_ciclo_tentativas']) {
+      expect(ctx.db.prepare(`SELECT COUNT(*) AS n FROM ${tabela}`).get().n, tabela).toBe(0);
+    }
+    expect(chamadas).toEqual([]);
+    expect(prompts).toEqual([]);
+    expect((await req('GET', '/autoforge/ciclo')).json().data).toEqual(estado);
+    const parada = await req('POST', '/autoforge/ciclo/parar', {});
+    expect(parada.statusCode).toBe(200);
+    expect(parada.json().data).toEqual(estado);
+    expect((await req('POST', '/autoforge/ciclo/parar', { extra: true })).statusCode).toBe(400);
+  });
+
+  it('informa falha de persistência sem liberar o início do ciclo', async () => {
+    novo();
+    ctx.db.pragma('ignore_check_constraints = ON');
+    ctx.db.prepare("UPDATE autoforge_ciclo_estado SET status = 'ativo' WHERE id = 1").run();
+    expect((await req('GET', '/autoforge/ciclo')).statusCode).toBe(500);
+    expect((await req('POST', '/autoforge/ciclo/iniciar', {})).json().error.codigo).toBe('FORGE_CICLO_INDISPONIVEL');
+    ctx.db.prepare('DELETE FROM autoforge_ciclo_estado WHERE id = 1').run();
+    const resposta = await req('GET', '/autoforge/ciclo');
+    expect(resposta.statusCode).toBe(500);
+    expect(resposta.json().error.codigo).toBe('FORGE_INTERNAL');
+    expect((await req('POST', '/autoforge/ciclo/iniciar', {})).json().error.codigo).toBe('FORGE_CICLO_INDISPONIVEL');
+  });
+
+  it('iniciar devolve { cicloId, branch } no contrato da rota (ambiente falso só neste teste)', async () => {
+    novo();
+    // O serviço real segue sem ambiente: troca-se só a função chamada pela rota, para provar que a
+    // saída do motor com todos os controles comprovados passa pelo schemaSaida declarado.
+    const motor = criarMotorCiclo({
+      repo: criarRepositorioCiclo(ctx.db),
+      ambiente: { controlesComprovados: () => CONTROLES_OBRIGATORIOS.map((controle) => controle.id) },
+      selecionarIdeia: async () => null,
+      temProvedorGratuito: () => true,
+    });
+    const original = servico().iniciarCiclo;
+    servico().iniciarCiclo = () => motor.iniciar();
+    try {
+      const resposta = await req('POST', '/autoforge/ciclo/iniciar', {});
+      expect(resposta.statusCode).toBe(200);
+      const dados = resposta.json().data;
+      expect(cicloIniciadoAutoForgeSchema.parse(dados)).toEqual(dados);
+      expect(dados.branch).toBe(`autoforge/ciclo-${dados.cicloId.slice(0, 8)}`);
+      await motor.aguardar();
+      expect(ctx.db.prepare('SELECT status, motivo_codigo AS motivo FROM autoforge_ciclos WHERE id = ?').get(dados.cicloId))
+        .toEqual({ status: 'parado', motivo: 'FORGE_CICLO_SEM_IDEIAS' });
+    } finally {
+      servico().iniciarCiclo = original;
+    }
+    expect(() => servico().iniciarCiclo()).toThrow(expect.objectContaining({ codigo: 'FORGE_CICLO_INDISPONIVEL' }));
+  });
+
+  it('só considera provedor gratuito com conexão ativa', () => {
+    novo();
+    const inserir = (provedor, status) => ctx.db.prepare(
+      "INSERT INTO api_connections (id, template_id, alias, status, criado_em, atualizado_em) VALUES (?, ?, ?, ?, 't', 't')",
+    ).run(`${provedor}-${status}`, `ia-${provedor}`, `ia-${provedor}-${status}`, status);
+    expect(haProvedorGratuitoAtivo(ctx.db)).toBe(false);
+    inserir('groq', 'pendente');
+    inserir('openrouter', 'invalida');
+    inserir('anthropic', 'ativa');
+    inserir('huggingface', 'ativa');
+    expect(haProvedorGratuitoAtivo(ctx.db)).toBe(false);
+    inserir('groq', 'ativa');
+    expect(haProvedorGratuitoAtivo(ctx.db)).toBe(true);
+  });
+
+  it('a recuperação no boot fecha o ciclo ativo, a tentativa aberta e preserva o sucesso', () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'forge-ciclo-boot-'));
+    const bancos = [];
+    try {
+      const semear = (comSucesso) => {
+        const db = abrirBanco(':memory:');
+        bancos.push(db);
+        migrar(db);
+        const repo = criarRepositorioCiclo(db);
+        const cicloId = repo.criarCiclo((id) => `autoforge/ciclo-${id.slice(0, 8)}`);
+        let sucessoId = null;
+        if (comSucesso) {
+          const ideiaA = repo.registrarIdeia(cicloId, 'Ideia A', 'ideia a');
+          sucessoId = repo.iniciarTentativa(cicloId, ideiaA, 1);
+          repo.encerrarTentativa(sucessoId, { estado: 'sucesso', etapa: 'concluida', commitRef: 'a'.repeat(40) });
+          repo.fecharIdeia(ideiaA, 'concluida');
+        }
+        const ideiaB = repo.registrarIdeia(cicloId, 'Ideia B', 'ideia b');
+        const ativaId = repo.iniciarTentativa(cicloId, ideiaB, 1);
+        return { db, cicloId, sucessoId, ativaId, ideiaB };
+      };
+
+      for (const comSucesso of [true, false]) {
+        const { db, cicloId, sucessoId, ativaId, ideiaB } = semear(comSucesso);
+        const servicoBoot = criarServicoAutoForge({ db, home });
+        expect(db.prepare('SELECT status, motivo_codigo AS motivo FROM autoforge_ciclos WHERE id = ?').get(cicloId))
+          .toEqual({ status: comSucesso ? 'aguardando_merge' : 'interrompido', motivo: 'FORGE_CICLO_REINICIO' });
+        expect(db.prepare('SELECT estado, codigo, encerrado_em AS fim FROM autoforge_ciclo_tentativas WHERE id = ?').get(ativaId))
+          .toMatchObject({ estado: 'interrompida', codigo: 'FORGE_CICLO_REINICIO', fim: expect.any(String) });
+        expect(db.prepare("SELECT COUNT(*) AS n FROM autoforge_ciclo_tentativas WHERE estado = 'ativa'").get().n).toBe(0);
+        expect(db.prepare('SELECT status FROM autoforge_ciclo_ideias WHERE id = ?').get(ideiaB).status).toBe('interrompida');
+        if (comSucesso) {
+          expect(db.prepare('SELECT estado, commit_ref AS commitRef FROM autoforge_ciclo_tentativas WHERE id = ?').get(sucessoId))
+            .toEqual({ estado: 'sucesso', commitRef: 'a'.repeat(40) });
+          expect(db.prepare("SELECT status FROM autoforge_ciclo_ideias WHERE titulo = 'Ideia A'").get().status).toBe('concluida');
+        }
+        const estado = estadoCicloAutoForgeSchema.parse(servicoBoot.estadoCiclo());
+        expect(estado.historico.map((linha) => linha.id)).toEqual([ativaId]);
+        expect(() => servicoBoot.iniciarCiclo()).toThrow(expect.objectContaining({ codigo: 'FORGE_CICLO_INDISPONIVEL' }));
+      }
+    } finally {
+      for (const db of bancos) db.close();
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
+
   it('persiste o pedido normalizado e o entrega ao agente sem shell', async () => {
     const { prompts } = novo();
     const { rodada, execucao } = await servico().criar({

@@ -47,6 +47,8 @@ import rotasAgenteCodigo from './modules/agenteCodigo/rotas.js';
 import { criarServicoAutoForge } from './modules/autoforge/servico.js';
 import rotasAutoForge from './modules/autoforge/rotas.js';
 import { criarServicoMemoriaObsidiana } from './modules/memoriaObsidiana/servico.js';
+import { criarServicoBackups } from './modules/backup/servico.js';
+import rotasBackups from './modules/backup/rotas.js';
 
 // Nunca logar segredo (C6): o token e headers de autorização saem redigidos.
 const CAMINHOS_REDIGIDOS = ['req.headers["x-forge-token"]', 'req.headers.authorization', 'req.headers.cookie'];
@@ -57,6 +59,9 @@ function opcoesDeLog(logger) {
 }
 
 function mensagemSegura(erro) {
+  if (erro?.code === 'FST_ERR_CTP_BODY_TOO_LARGE') {
+    return 'Corpo da requisição excede o limite permitido. Reduza o tamanho e tente novamente.';
+  }
   if (erro instanceof SyntaxError || String(erro?.code ?? '').startsWith('FST_ERR_CTP')) {
     return 'Corpo da requisição não é JSON válido.';
   }
@@ -71,8 +76,12 @@ export function traduzirErro(erro, log = null) {
   if (status === 401) return new ErroForge('FORGE_UNAUTHORIZED');
   if (status === 404) return new ErroForge('FORGE_NOT_FOUND');
   if (Number.isInteger(status) && status >= 400 && status < 500) {
-    return new ErroForge('FORGE_VALIDATION', 'Requisição inválida.', {
-      issues: [{ caminho: '', mensagem: mensagemSegura(erro) }],
+    const mensagem = mensagemSegura(erro);
+    // Corpo grande demais tem causa única e acionável: a mensagem do limite é a principal, para a
+    // tela que mostra só `message` (o Chat, por exemplo) dizer o que fazer em vez de algo genérico.
+    const principal = erro?.code === 'FST_ERR_CTP_BODY_TOO_LARGE' ? mensagem : 'Requisição inválida.';
+    return new ErroForge('FORGE_VALIDATION', principal, {
+      issues: [{ caminho: '', mensagem }],
     });
   }
   log?.error({ err: erro }, 'erro inesperado');
@@ -149,7 +158,8 @@ export function construirApp({ db, tokenSessao, config, versao, logger = false, 
     registrarEvento,
     memoriaObsidiana,
   });
-  app.decorate('servicos', { settings, presets, projetos, regras, catalogo, design, gerador, runner, transmissor, registrarEvento, ideias, eficiencia, cofre, motorIa, chavesIa, chat, copiloto, agenteCodigo, relatorioIa, autoforge, memoriaObsidiana });
+  const backups = criarServicoBackups({ db, home: config.home, supervisor: config.supervisor === true });
+  app.decorate('servicos', { settings, presets, projetos, regras, catalogo, design, gerador, runner, transmissor, registrarEvento, ideias, eficiencia, cofre, motorIa, chavesIa, chat, copiloto, agenteCodigo, relatorioIa, autoforge, memoriaObsidiana, backups });
   app.addHook('onClose', async () => {
     runner.encerrarTudo();
     motorIa.parar({ silencioso: true });
@@ -197,6 +207,7 @@ export function construirApp({ db, tokenSessao, config, versao, logger = false, 
     instancia.register(rotasCopiloto, { copiloto });
     instancia.register(rotasAgenteCodigo, { agenteCodigo, projetos, settings });
     instancia.register(rotasAutoForge, { autoforge, solicitarEncerramento });
+    instancia.register(rotasBackups, { backups, solicitarEncerramento });
     instancia.register(rotasSettings, { settings });
     instancia.register(rotasPresets, { presets });
     instancia.register(rotasProjetos, { projetos, presets, regras, settings });

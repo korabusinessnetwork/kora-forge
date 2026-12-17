@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { criarConversa, enviarMensagem, listarConversas, listarModelosChat, obterConversa, removerConversa } from '../../services/chat.js';
-import { listarProjetos } from '../../services/projetos.js';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { criarConversa, enviarMensagem, listarPaginaConversas, listarModelosChat, mensagemDeFalhaDoChat, obterConversa, removerConversa } from '../../services/chat.js';
+import { listarProjetosPorCursor, obterProjeto } from '../../services/projetos.js';
 import Campo from '../../components/shared/Campo/Campo.jsx';
 import Selecao from '../../components/shared/Selecao/Selecao.jsx';
 import Botao from '../../components/shared/Botao/Botao.jsx';
@@ -23,10 +23,12 @@ export default function PaginaChat() {
   const cliente = useQueryClient();
   const [parametros] = useSearchParams();
   const [projetoId, setProjetoId] = useState(parametros.get('projeto') ?? '');
+  const [buscaTitulo, setBuscaTitulo] = useState('');
   const [conversaId, setConversaId] = useState(null);
   const [modelo, setModelo] = useState('auto');
   const [emAndamento, setEmAndamento] = useState(null);
   const [erroMotor, setErroMotor] = useState(null);
+  const [interrompida, setInterrompida] = useState(null);
   // O histórico não é região viva (anunciaria cada pedaço do streaming). Só o fim da resposta é dito.
   const [anuncio, setAnuncio] = useState('');
   const cancelar = useRef(null);
@@ -34,11 +36,43 @@ export default function PaginaChat() {
   const acompanhando = useRef(true);
 
   const modelos = useQuery({ queryKey: ['chat', 'modelos'], queryFn: () => listarModelosChat() });
-  const projetos = useQuery({ queryKey: ['projetos', 'chat'], queryFn: () => listarProjetos() });
-  const conversas = useQuery({ queryKey: ['chat', 'conversas', projetoId], queryFn: () => listarConversas(projetoId || undefined) });
-  const conversa = useQuery({ queryKey: ['chat', 'conversa', conversaId], queryFn: () => obterConversa(conversaId), enabled: Boolean(conversaId) });
+  const projetos = useInfiniteQuery({
+    queryKey: ['projetos', 'chat'],
+    queryFn: ({ pageParam }) => listarProjetosPorCursor(pageParam),
+    initialPageParam: undefined,
+    getNextPageParam: (pagina) => pagina.proximoCursor ?? undefined,
+  });
+  const listaProjetos = [...new Map((projetos.data?.pages ?? []).flatMap((pagina) => pagina.projetos).map((p) => [p.id, p])).values()];
+  // Projeto vindo da URL que não está nas páginas carregadas: busca só o nome dele, para o seletor
+  // nunca mostrar o id cru. Enquanto carrega (ou se falhar) fica um rótulo humano.
+  const projetoForaDaLista = Boolean(projetoId) && !listaProjetos.some((p) => p.id === projetoId);
+  const projetoSelecionado = useQuery({
+    queryKey: ['projeto', projetoId],
+    queryFn: () => obterProjeto(projetoId),
+    enabled: projetoForaDaLista && !projetos.isPending,
+  });
+  const busca = buscaTitulo.trim();
+  const conversas = useInfiniteQuery({
+    queryKey: ['chat', 'conversas', projetoId, busca],
+    queryFn: ({ pageParam }) => listarPaginaConversas(projetoId || undefined, pageParam, busca || undefined),
+    initialPageParam: undefined,
+    getNextPageParam: (pagina) => pagina.proximoCursor ?? undefined,
+  });
+  const conversa = useInfiniteQuery({
+    queryKey: ['chat', 'conversa', conversaId],
+    queryFn: ({ pageParam }) => obterConversa(conversaId, pageParam),
+    enabled: Boolean(conversaId),
+    initialPageParam: undefined,
+    getNextPageParam: (pagina) => pagina.proximoCursor ?? undefined,
+  });
 
-  const lista = conversa.data?.mensagens ?? [];
+  const paginas = conversa.data?.pages ?? [];
+  const lista = [...new Map([...paginas].reverse().flatMap((pagina) => pagina.mensagens).map((msg) => [msg.id, msg])).values()];
+  const listaConversas = [...new Map((conversas.data?.pages ?? []).flatMap((pagina) => pagina.conversas).map((item) => [item.id, item])).values()];
+  const conversaAtual = paginas[0];
+  const respostaSalva = interrompida && lista.some((msg, i) => msg.papel === 'assistant' && msg.erro && msg.conteudo === interrompida.resposta.conteudo && lista.slice(0, i).some((anterior) => anterior.id === interrompida.pergunta.id));
+
+  useEffect(() => () => cancelar.current?.abort(), []);
 
   // Mantém o fim da conversa à vista enquanto a resposta chega, mas só se a pessoa já estava lá:
   // quem subiu para reler não é puxado de volta.
@@ -47,11 +81,13 @@ export default function PaginaChat() {
     if (el && acompanhando.current) el.scrollTop = el.scrollHeight;
   }, [lista.length, emAndamento]);
 
-  async function enviar({ conteudo, imagens }) {
+  async function enviar({ conteudo, imagens }, tentativa = null) {
     setErroMotor(null);
+    setInterrompida(null);
     setAnuncio('');
     acompanhando.current = true;
     let id = conversaId;
+    let parcial = null;
     try {
       if (!id) {
         const nova = await criarConversa({ titulo: (conteudo || 'Imagem').slice(0, 60), modelo, projetoId: projetoId || null });
@@ -60,21 +96,32 @@ export default function PaginaChat() {
       }
       const controle = new AbortController();
       cancelar.current = controle;
-      setEmAndamento({ pergunta: { papel: 'user', conteudo, imagens }, resposta: { papel: 'assistant', conteudo: '', raciocinio: '' } });
-      await enviarMensagem(id, { conteudo, modelo, imagens }, (ev) => {
+      const mensagemId = tentativa?.mensagemId ?? crypto.randomUUID();
+      const modeloEnvio = tentativa?.modelo ?? modelo;
+      parcial = { conversaId: id, mensagemId, modelo: modeloEnvio, pergunta: { id: mensagemId, papel: 'user', conteudo, imagens }, resposta: { papel: 'assistant', conteudo: '', raciocinio: '' } };
+      let terminou = false;
+      let falhou = false;
+      setEmAndamento(parcial);
+      await enviarMensagem(id, { conteudo, modelo: modeloEnvio, imagens, mensagemId }, (ev) => {
+        if (ev.delta) parcial.resposta.conteudo += ev.delta;
+        if (ev.raciocinio) parcial.resposta.raciocinio += ev.raciocinio;
+        if (ev.erro) { parcial.resposta.erro = ev.erro; falhou = true; }
+        if (ev.fim) terminou = true;
         setEmAndamento((atual) => {
           if (!atual) return atual;
-          const r = { ...atual.resposta };
-          if (ev.delta) r.conteudo += ev.delta;
-          if (ev.raciocinio) r.raciocinio += ev.raciocinio;
-          if (ev.erro) r.erro = ev.erro;
-          return { ...atual, resposta: r };
+          return { ...atual, resposta: { ...parcial.resposta } };
         });
       }, { sinal: controle.signal });
-      setAnuncio(m.respostaPronta);
+      if (terminou) setAnuncio(m.respostaPronta);
+      else if (falhou) setInterrompida({ ...parcial, resposta: { ...parcial.resposta } });
+      else throw new Error('A conexão terminou antes da resposta. Tente novamente.');
     } catch (erro) {
       if (erro?.codigo === 'FORGE_IA_INDISPONIVEL') setErroMotor(m.motorDesligado);
-      else if (erro?.name !== 'AbortError') setErroMotor(erro?.message ?? e.erroGenerico);
+      else {
+        const aviso = erro?.name === 'AbortError' ? 'Resposta cancelada. Você pode tentar novamente.' : mensagemDeFalhaDoChat(erro, e.erroGenerico);
+        setErroMotor(aviso);
+        if (parcial) setInterrompida({ ...parcial, resposta: { ...parcial.resposta, erro: aviso } });
+      }
     } finally {
       cancelar.current = null;
       setEmAndamento(null);
@@ -82,16 +129,28 @@ export default function PaginaChat() {
     }
   }
 
-  const opcoesProjeto = [{ valor: '', rotulo: m.todosProjetos }, ...(projetos.data ?? []).map((p) => ({ valor: p.id, rotulo: p.nome }))];
+  const opcoesProjeto = [
+    { valor: '', rotulo: m.todosProjetos },
+    ...(projetoForaDaLista ? [{ valor: projetoId, rotulo: projetoSelecionado.data?.projeto?.nome ?? m.projetoSelecionado }] : []),
+    ...listaProjetos.map((p) => ({ valor: p.id, rotulo: p.nome })),
+  ];
   const opcoesModelo = (modelos.data ?? []).map((x) => ({ valor: x.id, rotulo: x.nome }));
   const motorDesligado = erroMotor === m.motorDesligado;
+  // Quando a falha já aparece como alerta na própria resposta interrompida, o aviso geral repetiria o
+  // mesmo texto e o leitor de tela anunciaria duas vezes. Ele só aparece se trouxer algo novo.
+  const interrompidaVisivel = Boolean(interrompida) && interrompida.conversaId === conversaId;
+  const errosNaConversa = new Set([
+    ...lista.map((msg) => msg.erro),
+    interrompidaVisivel && !respostaSalva ? interrompida.resposta.erro : null,
+  ].filter(Boolean));
+  const mostrarErroGeral = Boolean(erroMotor) && (motorDesligado || !errosNaConversa.has(erroMotor));
 
   return (
     <section className={estilos.pagina} aria-labelledby="titulo-chat">
       <aside className={estilos.lateral}>
         <div className={estilos.lateralTopo}>
           <h1 id="titulo-chat" className={estilos.titulo}>{m.titulo}</h1>
-          <Botao variante="secundario" onClick={() => setConversaId(null)}>
+          <Botao variante="secundario" desabilitado={Boolean(emAndamento)} onClick={() => { setConversaId(null); setInterrompida(null); }}>
             <span className={estilos.botaoConteudo}><Icone nome="mais" tamanho={14} />{m.nova}</span>
           </Botao>
         </div>
@@ -100,9 +159,41 @@ export default function PaginaChat() {
             id="chat-projeto"
             className={estilos.selecaoLateral}
             valor={projetoId}
-            onChange={(valor) => { setProjetoId(valor); setConversaId(null); }}
+            disabled={Boolean(emAndamento)}
+            onChange={(valor) => { setProjetoId(valor); setConversaId(null); setInterrompida(null); }}
             opcoes={opcoesProjeto}
             aria-describedby="chat-projeto-microtexto"
+          />
+        </Campo>
+        {projetos.isPending ? <p role="status" className={estilos.estadoLista}>{m.carregandoProjetos}</p> : null}
+        {projetos.data && listaProjetos.length === 0 ? <p className={estilos.estadoLista}>{m.semProjetos}</p> : null}
+        {projetos.hasNextPage ? (
+          <Botao variante="secundario" desabilitado={projetos.isFetchingNextPage} onClick={() => projetos.fetchNextPage()}>
+            {m.carregarMaisProjetos}
+          </Botao>
+        ) : null}
+        {projetos.isFetchNextPageError ? (
+          <div role="alert" className={estilos.erroLista}>
+            <p>{projetos.error?.message ?? e.erroGenerico}</p>
+            <Botao variante="secundario" onClick={() => projetos.fetchNextPage()}>{e.tentarDeNovo}</Botao>
+          </div>
+        ) : null}
+        {projetos.isError && !projetos.data ? (
+          <div role="alert" className={estilos.erroLista}>
+            <p>{projetos.error?.message ?? e.erroGenerico}</p>
+            <Botao variante="secundario" onClick={() => projetos.refetch()}>{e.tentarDeNovo}</Botao>
+          </div>
+        ) : null}
+
+        <Campo id="chat-busca-titulo" rotulo={m.buscaTitulo} microtexto={m.microBuscaTitulo}>
+          <input
+            id="chat-busca-titulo"
+            className={estilos.buscaTitulo}
+            type="search"
+            value={buscaTitulo}
+            onChange={(evento) => setBuscaTitulo(evento.target.value)}
+            placeholder={m.placeholderBuscaTitulo}
+            aria-describedby="chat-busca-titulo-microtexto"
           />
         </Campo>
 
@@ -113,22 +204,24 @@ export default function PaginaChat() {
             <Botao variante="secundario" onClick={() => conversas.refetch()}>{e.tentarDeNovo}</Botao>
           </div>
         ) : null}
-        {conversas.data?.length === 0 ? <p className={estilos.vazioLista}>{m.semConversas}</p> : null}
-        {conversas.data?.length ? (
+        {conversas.data && listaConversas.length === 0 ? <p className={estilos.vazioLista}>{busca ? m.semResultadoBusca : m.semConversas}</p> : null}
+        {listaConversas.length ? (
           <ul className={estilos.conversas}>
-            {conversas.data.map((c) => (
+            {listaConversas.map((c) => (
               <li key={c.id} className={c.id === conversaId ? `${estilos.conversa} ${estilos.ativa}` : estilos.conversa}>
                 <button
                   type="button"
                   className={estilos.itemConversa}
                   aria-current={c.id === conversaId ? 'true' : undefined}
-                  onClick={() => setConversaId(c.id)}
+                  disabled={Boolean(emAndamento)}
+                  onClick={() => { setConversaId(c.id); setInterrompida(null); }}
                 >
                   {c.titulo}
                 </button>
                 <button
                   type="button"
                   className={estilos.apagar}
+                  disabled={Boolean(emAndamento)}
                   aria-label={`${m.apagar} ${c.titulo}`}
                   onClick={async () => {
                     if (!window.confirm(m.confirmarApagar)) return;
@@ -143,13 +236,14 @@ export default function PaginaChat() {
             ))}
           </ul>
         ) : null}
+        {conversas.hasNextPage ? <Botao variante="secundario" desabilitado={conversas.isFetchingNextPage} onClick={() => conversas.fetchNextPage()}>Carregar mais conversas</Botao> : null}
       </aside>
 
       <div className={estilos.principal}>
         <div className={estilos.topo}>
           {/* O título só existe com conversa aberta; o espaço fica reservado para o topo não pular. */}
-          {conversaId && conversa.data?.titulo
-            ? <h2 className={estilos.tituloConversa}>{conversa.data.titulo}</h2>
+          {conversaId && conversaAtual?.titulo
+            ? <h2 className={estilos.tituloConversa}>{conversaAtual.titulo}</h2>
             : <span className={estilos.tituloConversa} aria-hidden="true" />}
           {opcoesModelo.length ? (
             <div className={estilos.modelo} title={m.microModelo}>
@@ -192,14 +286,44 @@ export default function PaginaChat() {
                 <Botao variante="secundario" onClick={() => conversa.refetch()}>{e.tentarDeNovo}</Botao>
               </div>
             ) : null}
-            {lista.map((msg) => <Mensagem key={msg.id} mensagem={msg} />)}
+            {conversaAtual?.historicoForaDoContexto ? <p className={estilos.estadoConversa}>Na próxima resposta, apenas as 30 mensagens mais recentes serão enviadas ao modelo; mensagens e imagens anteriores ficam fora do contexto.</p> : null}
+            {conversa.hasNextPage ? <Botao variante="secundario" desabilitado={conversa.isFetchingNextPage} onClick={() => { acompanhando.current = false; conversa.fetchNextPage(); }}>Carregar mensagens anteriores</Botao> : null}
+            {lista.map((msg, indice) => {
+              const perguntaAnterior = msg.papel === 'assistant' && msg.erro ? lista[indice - 1] : null;
+              const podeTentarNovamente = perguntaAnterior?.papel === 'user'
+                && (!interrompida || interrompida.pergunta.id !== perguntaAnterior.id);
+              return (
+                <Fragment key={msg.id}>
+                  <Mensagem mensagem={msg} />
+                  {podeTentarNovamente ? (
+                    <Botao
+                      variante="secundario"
+                      desabilitado={Boolean(emAndamento)}
+                      onClick={() => enviar(perguntaAnterior, {
+                        mensagemId: perguntaAnterior.id,
+                        modelo: perguntaAnterior.modelo ?? modelo,
+                      })}
+                    >
+                      Tentar resposta novamente
+                    </Botao>
+                  ) : null}
+                </Fragment>
+              );
+            })}
             {emAndamento ? (
               <>
-                <Mensagem mensagem={emAndamento.pergunta} />
+                {!lista.some((msg) => msg.id === emAndamento.pergunta.id) ? <Mensagem mensagem={emAndamento.pergunta} /> : null}
                 <Mensagem mensagem={emAndamento.resposta} digitando />
               </>
             ) : null}
-            {erroMotor ? (
+            {interrompidaVisivel ? (
+              <>
+                {!lista.some((msg) => msg.id === interrompida.pergunta.id) ? <Mensagem mensagem={interrompida.pergunta} /> : null}
+                {!respostaSalva ? <Mensagem mensagem={interrompida.resposta} /> : null}
+                <Botao variante="secundario" onClick={() => enviar(interrompida.pergunta, interrompida)}>Tentar resposta novamente</Botao>
+              </>
+            ) : null}
+            {mostrarErroGeral ? (
               <div role="alert" className={motorDesligado ? `${estilos.erro} ${estilos.erroMotor}` : estilos.erro}>
                 <Icone nome="alerta" tamanho={16} className={estilos.erroIcone} />
                 <p className={estilos.erroTexto}>{erroMotor}</p>

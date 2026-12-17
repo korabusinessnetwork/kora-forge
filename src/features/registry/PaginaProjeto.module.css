@@ -376,3 +376,82 @@
 .versaoAtiva .mono {
   color: var(--forge-text);
 }
+
+.historicoRuns {
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-3);
+  margin-top: var(--forge-space-3);
+}
+
+.listaRuns {
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--forge-space-3);
+  padding: var(--forge-space-3) 0;
+  border-bottom: 1px solid var(--forge-border);
+}
+
+.runResumo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--forge-space-2) var(--forge-space-4);
+  min-width: 0;
+  color: var(--forge-text-muted);
+  font-size: var(--forge-text-sm);
+  line-height: var(--forge-leading-sm);
+}
+
+.runResumo strong {
+  color: var(--forge-text);
+  overflow-wrap: anywhere;
+}
+
+.acoesRun,
+.paginacaoLogs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--forge-space-2) var(--forge-space-3);
+}
+
+.painelLog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--forge-space-3);
+  padding: var(--forge-space-4);
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-md);
+  background: var(--forge-surface);
+}
+
+.saidaLog {
+  max-height: 420px;
+  overflow: auto;
+  margin: 0;
+  padding: var(--forge-space-3);
+  border-radius: var(--forge-radius-sm);
+  background: var(--forge-bg);
+  color: var(--forge-text);
+  font-family: var(--forge-font-mono);
+  font-size: var(--forge-text-xs);
+  line-height: var(--forge-leading-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.paginacaoLogs {
+  justify-content: space-between;
+}

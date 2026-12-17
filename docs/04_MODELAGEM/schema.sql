@@ -135,7 +135,7 @@ CREATE TABLE command_runs (
   args_json    TEXT NOT NULL,
   cwd          TEXT NOT NULL,
   estado       TEXT NOT NULL DEFAULT 'rodando'
-               CHECK (estado IN ('rodando','sucesso','falha','cancelado','timeout')),
+               CHECK (estado IN ('rodando','sucesso','falha','cancelado','timeout','interrompida')),
   exit_code    INTEGER,
   iniciado_em  TEXT NOT NULL,
   terminado_em TEXT
@@ -231,6 +231,61 @@ CREATE TABLE autoforge_rodadas (
   atualizar_programa INTEGER NOT NULL DEFAULT 0 CHECK (atualizar_programa IN (0,1))
 );
 CREATE INDEX idx_autoforge_criado ON autoforge_rodadas(criado_em DESC);
+
+-- Estado inicial do ciclo contínuo, sem execução (migration 20261214_autoforge_loop_continuo)
+CREATE TABLE autoforge_ciclo_estado (
+  id     INTEGER PRIMARY KEY CHECK (id = 1),
+  status TEXT NOT NULL CHECK (status = 'bloqueado')
+);
+
+INSERT INTO autoforge_ciclo_estado (id, status) VALUES (1, 'bloqueado');
+
+-- Histórico do ciclo contínuo (migration 20261216_autoforge_ciclo_historico)
+CREATE TABLE autoforge_ciclos (
+  id            TEXT PRIMARY KEY,
+  status        TEXT NOT NULL CHECK (status IN ('ativo', 'parando', 'parado', 'interrompido', 'aguardando_merge')),
+  motivo_codigo TEXT,
+  branch        TEXT NOT NULL,
+  criado_em     TEXT NOT NULL,
+  atualizado_em TEXT NOT NULL,
+  -- Falha de limpeza fica aqui, separada do motivo da parada; enquanto não for NULL o ciclo ocupa o
+  -- sistema (o trabalho temporário ainda existe) e um novo início é recusado.
+  limpeza_codigo TEXT
+);
+
+CREATE UNIQUE INDEX idx_autoforge_ciclo_unico ON autoforge_ciclos((1))
+  WHERE status IN ('ativo', 'parando', 'aguardando_merge') OR limpeza_codigo IS NOT NULL;
+
+CREATE TABLE autoforge_ciclo_ideias (
+  id                TEXT PRIMARY KEY,
+  ciclo_id          TEXT NOT NULL REFERENCES autoforge_ciclos(id) ON DELETE CASCADE,
+  titulo            TEXT NOT NULL,
+  titulo_normalizado TEXT NOT NULL,
+  status            TEXT NOT NULL CHECK (status IN ('em_andamento', 'concluida', 'esgotada', 'interrompida')),
+  criado_em         TEXT NOT NULL,
+  atualizado_em     TEXT NOT NULL
+);
+
+CREATE UNIQUE INDEX idx_autoforge_ideia_titulo ON autoforge_ciclo_ideias(ciclo_id, titulo_normalizado);
+
+CREATE TABLE autoforge_ciclo_tentativas (
+  id          TEXT PRIMARY KEY,
+  ciclo_id    TEXT NOT NULL REFERENCES autoforge_ciclos(id) ON DELETE CASCADE,
+  ideia_id    TEXT NOT NULL REFERENCES autoforge_ciclo_ideias(id) ON DELETE CASCADE,
+  numero      INTEGER NOT NULL CHECK (numero BETWEEN 1 AND 3),
+  estado      TEXT NOT NULL CHECK (estado IN ('ativa', 'sucesso', 'falha', 'interrompida')),
+  etapa       TEXT,
+  codigo      TEXT,
+  resumo      TEXT,
+  log_ref     TEXT,
+  commit_ref  TEXT,
+  criado_em   TEXT NOT NULL,
+  encerrado_em TEXT
+);
+
+CREATE UNIQUE INDEX idx_autoforge_tentativa_numero ON autoforge_ciclo_tentativas(ideia_id, numero)
+  WHERE estado IN ('ativa', 'sucesso', 'falha');
+CREATE INDEX idx_autoforge_tentativa_ciclo ON autoforge_ciclo_tentativas(ciclo_id, criado_em DESC);
 
 -- Lotes do AutoForge (ADR-016, migration 20261211_autoforge_lotes)
 CREATE TABLE autoforge_lotes (

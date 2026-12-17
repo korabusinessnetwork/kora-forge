@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { criarAppDeTeste } from '../../testes/apoio.js';
-import { projetoComBlueprintSchema, listaProjetosSchema } from '../../../shared/schemas/projeto.js';
+import { projetoComBlueprintSchema, listaProjetosSchema, paginaProjetosSchema, paginaCursorProjetosSchema } from '../../../shared/schemas/projeto.js';
 
 let contexto;
 afterEach(async () => { if (contexto) { await contexto.fechar(); contexto = null; } });
@@ -63,6 +63,7 @@ describe('GET /projects', () => {
     const c = await criar(ctx, 'Gama');
     await patch(ctx, `/api/projects/${c.projeto.id}`, { arquivado: true });
     await patch(ctx, `/api/projects/${a.projeto.id}`, { nome: 'Alfa Renomeado' });
+    ctx.db.prepare("UPDATE projects SET atualizado_em = '9999-01-01' WHERE id = ?").run(a.projeto.id);
 
     const padrao = await get(ctx, '/api/projects');
     expect(padrao.statusCode).toBe(200);
@@ -78,6 +79,111 @@ describe('GET /projects', () => {
     expect((await get(ctx, '/api/projects?busca=%25')).json().data).toHaveLength(0);
     expect((await get(ctx, '/api/projects?status=roxo')).statusCode).toBe(400);
     expect(b.projeto.id).toBeTruthy();
+  });
+});
+
+describe('GET /projects/paginados', () => {
+  it('pagina no servidor com ordem estável, filtros e ajuste para a última página', async () => {
+    const ctx = novo();
+    const inserir = ctx.db.prepare(`
+      INSERT INTO projects (id, nome, slug, preset_id, preset_versao, status, etapa_atual, criado_em, atualizado_em)
+      VALUES (?, ?, ?, 'criar-site', 1, ?, 'identidade', '2026-01-01', '2026-01-01')
+    `);
+    for (let i = 0; i < 105; i += 1) {
+      const id = String(i).padStart(3, '0');
+      inserir.run(id, `Projeto ${id}`, `projeto-${id}`, i < 4 ? 'arquivado' : 'rascunho');
+    }
+
+    const primeira = (await get(ctx, '/api/projects/paginados')).json().data;
+    const segunda = (await get(ctx, '/api/projects/paginados?pagina=2')).json().data;
+    const ultima = (await get(ctx, '/api/projects/paginados?pagina=99')).json().data;
+    expect(paginaProjetosSchema.safeParse(primeira).success).toBe(true);
+    expect(primeira).toMatchObject({ pagina: 1, totalPaginas: 3, total: 101 });
+    expect(primeira.projetos).toHaveLength(50);
+    expect(segunda.projetos).toHaveLength(50);
+    expect(ultima).toMatchObject({ pagina: 3, totalPaginas: 3, total: 101 });
+    expect(ultima.projetos).toHaveLength(1);
+    const ids = [...primeira.projetos, ...segunda.projetos, ...ultima.projetos].map((p) => p.id);
+    expect(new Set(ids).size).toBe(101);
+    expect(ids).toEqual([...ids].sort().reverse());
+
+    const filtrada = (await get(ctx, '/api/projects/paginados?status=arquivado&busca=PROJETO-00&pagina=2')).json().data;
+    expect(filtrada).toMatchObject({ pagina: 1, totalPaginas: 1, total: 4 });
+    expect(filtrada.projetos.every((p) => p.status === 'arquivado')).toBe(true);
+    const vazia = (await get(ctx, '/api/projects/paginados?busca=%25&pagina=7')).json().data;
+    expect(vazia).toEqual({ projetos: [], pagina: 1, totalPaginas: 1, total: 0 });
+    ctx.db.prepare("UPDATE projects SET status = 'arquivado' WHERE CAST(id AS INTEGER) >= 54").run();
+    const cinquenta = (await get(ctx, '/api/projects/paginados?pagina=2')).json().data;
+    expect(cinquenta).toMatchObject({ pagina: 1, totalPaginas: 1, total: 50 });
+    expect(cinquenta.projetos).toHaveLength(50);
+  });
+
+  it('rejeita páginas e filtros inválidos e exige autenticação', async () => {
+    const ctx = novo();
+    for (const query of ['pagina=0', 'pagina=-1', 'pagina=1.5', 'pagina=1000000', 'pagina=1&pagina=2', 'status=roxo', 'outro=x']) {
+      expect((await get(ctx, `/api/projects/paginados?${query}`)).statusCode).toBe(400);
+    }
+    expect((await ctx.app.inject({ method: 'GET', url: '/api/projects/paginados' })).statusCode).not.toBe(200);
+    const origemEstranha = await ctx.app.inject({
+      method: 'GET', url: '/api/projects/paginados', headers: { ...ctx.cabecalhos, origin: 'https://exemplo.invalido' },
+    });
+    expect(origemEstranha.statusCode).not.toBe(200);
+  });
+});
+
+describe('GET /projects/cursor', () => {
+  it('percorre todos os projetos ativos sem pular nem repetir, mesmo com edição e arquivamento entre cargas', async () => {
+    const ctx = novo();
+    const inserir = ctx.db.prepare(`
+      INSERT INTO projects (id, nome, slug, preset_id, preset_versao, status, etapa_atual, criado_em, atualizado_em)
+      VALUES (?, ?, ?, 'criar-site', 1, ?, 'identidade', ?, ?)
+    `);
+    // 120 projetos, vários com o mesmo criado_em para exercitar o desempate pelo id.
+    for (let i = 0; i < 120; i += 1) {
+      const id = String(i).padStart(3, '0');
+      const criado = `2026-01-${String(1 + Math.floor(i / 7)).padStart(2, '0')}T00:00:00.000Z`;
+      inserir.run(id, `Projeto ${id}`, `projeto-${id}`, i === 5 ? 'arquivado' : 'rascunho', criado, criado);
+    }
+
+    const primeira = (await get(ctx, '/api/projects/cursor')).json().data;
+    expect(paginaCursorProjetosSchema.safeParse(primeira).success).toBe(true);
+    expect(primeira.projetos).toHaveLength(50);
+    expect(primeira.proximoCursor).toMatch(/~/);
+
+    // Entre as cargas: um projeto da segunda página é editado (subiria para o topo na ordem por
+    // atualização) e um da primeira é arquivado (deslocaria o OFFSET em uma posição).
+    const daSegunda = '050';
+    ctx.db.prepare("UPDATE projects SET nome = 'Editado', atualizado_em = '2027-01-01T00:00:00.000Z' WHERE id = ?").run(daSegunda);
+    ctx.db.prepare("UPDATE projects SET status = 'arquivado' WHERE id = ?").run(primeira.projetos[10].id);
+
+    const segunda = (await get(ctx, `/api/projects/cursor?apos=${encodeURIComponent(primeira.proximoCursor)}`)).json().data;
+    const terceira = (await get(ctx, `/api/projects/cursor?apos=${encodeURIComponent(segunda.proximoCursor)}`)).json().data;
+    expect(terceira.proximoCursor).toBeNull();
+    const ids = [...primeira.projetos, ...segunda.projetos, ...terceira.projetos].map((p) => p.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toHaveLength(119);
+    expect(ids).toContain(daSegunda);
+    expect(ids).not.toContain('005');
+  });
+
+  it('com exatamente 50 projetos não oferece próxima página', async () => {
+    const ctx = novo();
+    const inserir = ctx.db.prepare(`
+      INSERT INTO projects (id, nome, slug, preset_id, preset_versao, status, etapa_atual, criado_em, atualizado_em)
+      VALUES (?, ?, ?, 'criar-site', 1, 'rascunho', 'identidade', '2026-01-01', '2026-01-01')
+    `);
+    for (let i = 0; i < 50; i += 1) inserir.run(`p${i}`, `P ${i}`, `p-${i}`);
+    const pagina = (await get(ctx, '/api/projects/cursor')).json().data;
+    expect(pagina.projetos).toHaveLength(50);
+    expect(pagina.proximoCursor).toBeNull();
+  });
+
+  it('rejeita cursor malformado e exige autenticação', async () => {
+    const ctx = novo();
+    for (const query of ['apos=semseparador', 'apos=a~b~c', `apos=${'x'.repeat(41)}~id`, 'outro=x']) {
+      expect((await get(ctx, `/api/projects/cursor?${query}`)).statusCode).toBe(400);
+    }
+    expect((await ctx.app.inject({ method: 'GET', url: '/api/projects/cursor' })).statusCode).not.toBe(200);
   });
 });
 

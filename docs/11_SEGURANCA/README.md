@@ -46,9 +46,15 @@ isso como o que é: código privilegiado.
 ### C4, filesystem
 - Toda escrita resolve o caminho absoluto e verifica que ele começa pela raiz do workspace, depois de normalizar. Fora disso: `FORGE_PATH_FORBIDDEN`.
 - Implementado em `server/lib/caminhos.js`: `resolverNoWorkspace` recusa caminho absoluto (POSIX e Windows), qualquer `..` e qualquer resultado fora da raiz; `garantirDentro` fecha o caso do caminho que só parece estar dentro (`/ws-outro` contra a raiz `/ws`).
-- Symlink que aponte para fora do workspace é recusado antes de qualquer leitura, comparando o caminho real com a raiz.
+- A raiz do workspace é resolvida canonicamente e os ancestrais existentes do destino são inspecionados antes da escrita. Symlink ou junction que redirecione para fora do workspace é recusado com `FORGE_PATH_FORBIDDEN`; caminhos internos válidos continuam permitidos.
+- Escrita em série (materialização, `server/modules/runner/servico.js`) resolve o workspace canônico **uma vez** (`canonizar`) e valida cada pasta e cada arquivo contra essa âncora fixa com `resolverNaRaizCanonica`, imediatamente antes de cada `mkdirSync`/`writeFileSync`. Antes, cada destino era validado contra a raiz do projeto recanonizada a cada chamada: se a pasta do projeto virasse junction para fora depois da primeira checagem, as seguintes seguiam o link e aprovavam a escrita lá fora (TOCTOU). Um teste troca a raiz por junction entre validações e prova `FORGE_PATH_FORBIDDEN`.
+- **Risco residual, registrado com honestidade:** a janela entre validar e escrever foi reduzida, não eliminada. O Node não expõe `openat`/`O_NOFOLLOW` por componente do caminho, então um processo local rodando com a mesma conta ainda pode trocar uma pasta por junction no intervalo entre a checagem e a chamada ao sistema. Quem tem essa capacidade já escreve onde quiser com a mesma conta, por isso o risco é baixo para uso interativo. O ciclo contínuo do AutoForge, que escreve sem um humano olhando, exige operação segura contra troca (ADR-017): workspace dedicado, sem outro processo da mesma conta escrevendo nele durante o ciclo.
 - Nada de escrita fora do workspace e de `~/.kora-forge/`. O Forge nunca toca em pasta de sistema.
 - O vault de memória operacional fica sob `FORGE_HOME`; escritas verificam a raiz dedicada e recusam diretórios/arquivos simbólicos para impedir redirecionamento para fora do vault. A migração só lê `Aprendizados/` e `Relatorios/` do vault legado.
+
+### Limites de entrada do Chat
+- O corpo da rota de envio de mensagem é limitado a 7 MiB; as demais rotas mantêm o limite padrão.
+- Cada imagem pode conter no máximo 1.000.000 caracteres na data URL, e uma mensagem pode anexar até seis imagens.
 
 ### C5, segredos
 - Chave vive apenas no cofre: AES-256-GCM, chave derivada da senha mestre por scrypt, nonce único por entrada. Ver **ADR-006**.
@@ -77,7 +83,9 @@ isso como o que é: código privilegiado.
 - Dry-run obrigatório antes de qualquer escrita.
 - Arquivo existente nunca é sobrescrito sem decisão explícita, com diff visível.
 - O Forge nunca apaga pasta de projeto. Remoção é ação manual do usuário, fora da ferramenta.
-- Plano carrega hash do blueprint. Blueprint alterado invalida o plano (`FORGE_PLAN_STALE`).
+- Plano carrega hash do blueprint, design, preset, raiz e estado dos arquivos. Qualquer alteração
+  invalida o plano (`FORGE_PLAN_STALE`), com nova validação depois da checagem assíncrona de
+  requisitos e antes da primeira escrita.
 
 ### C10, dependências
 - Lockfile versionado. `npm audit` no CI local antes de cada release.

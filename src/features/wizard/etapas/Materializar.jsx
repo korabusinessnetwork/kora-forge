@@ -48,7 +48,15 @@ export default function Materializar({ valor, onChange, projeto }) {
   });
 
   const atualizar = (dados) => clienteQuery.setQueryData(['materializacao', projeto.id], dados);
-  const aprovar = useMutation({ mutationFn: () => materializar(projeto.id, plano.data.hashBlueprint), onSuccess: atualizar });
+  const aprovar = useMutation({
+    mutationFn: () => materializar(projeto.id, plano.data.hashBlueprint),
+    onSuccess: atualizar,
+    onError: (erro) => {
+      if (erro?.codigo === 'FORGE_PLAN_STALE' || (erro?.codigo === 'FORGE_RUN_FAILED' && erro?.detalhe?.relatorioParcial)) {
+        void clienteQuery.invalidateQueries({ queryKey: ['plano', projeto.id] });
+      }
+    },
+  });
   const decidir = useMutation({ mutationFn: (acao) => decidirMaterializacao(projeto.id, acao), onSuccess: atualizar });
   const parar = useMutation({
     mutationFn: (runId) => pararRun(runId),
@@ -70,6 +78,7 @@ export default function Materializar({ valor, onChange, projeto }) {
 
   const faltaWorkspace = plano.error?.detalhe?.issues?.[0]?.caminho === 'workspace';
   const ferramentas = aprovar.error?.detalhe?.ferramentas?.filter((ferramenta) => !ferramenta.ok) ?? [];
+  const relatorioParcial = aprovar.error?.detalhe?.relatorioParcial;
   const planoVelho = aprovar.error?.codigo === 'FORGE_PLAN_STALE';
   const emAndamento = dados && EM_ANDAMENTO.includes(dados.estado);
   const terminada = dados && TERMINADA.includes(dados.estado);
@@ -132,13 +141,28 @@ export default function Materializar({ valor, onChange, projeto }) {
               </ul>
             </>
           ) : <p className={estilos.erroLinha}><Icone nome="alerta" tamanho={16} className={estilos.erroIcone} />{planoVelho ? mm.planoVelho : (aprovar.error?.message ?? mensagens.estados.erroGenerico)}</p>}
+          {relatorioParcial ? (
+            <div>
+              <p>A escrita parou em {relatorioParcial.alvoEmFalha}. Os arquivos já escritos foram mantidos; revise o plano atualizado antes de tentar novamente.</p>
+              {[
+                ['Criados', relatorioParcial.criados],
+                ['Sobrescritos', relatorioParcial.sobrescritos],
+                ['Pendentes', relatorioParcial.pendentes],
+              ].map(([rotulo, arquivos]) => arquivos?.length ? (
+                <div key={rotulo}>
+                  <strong>{rotulo}</strong>
+                  <ul className={estilos.erroLista}>{arquivos.map((arquivo) => <li key={arquivo}>{arquivo}</li>)}</ul>
+                </div>
+              ) : null)}
+            </div>
+          ) : null}
         </div>
       ) : null}
 
       {plano.data && !dados ? (
         <div className={estilos.aprovar}>
           <p className={estilos.aprovarTexto}>{mm.aprovarMicro}</p>
-          <Botao variante="primario" carregando={aprovar.isPending || emAndamento} onClick={() => aprovar.mutate()}>{mm.aprovar}</Botao>
+          <Botao variante="primario" carregando={aprovar.isPending || emAndamento || plano.isFetching} desabilitado={plano.isError || plano.isFetching} onClick={() => aprovar.mutate()}>{mm.aprovar}</Botao>
         </div>
       ) : null}
 

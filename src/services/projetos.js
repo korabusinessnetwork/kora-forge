@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { listaProjetosSchema, projetoComBlueprintSchema } from '@shared/schemas/projeto.js';
+import { listaProjetosSchema, paginaProjetosSchema, paginaCursorProjetosSchema, projetoComBlueprintSchema } from '@shared/schemas/projeto.js';
 import { listaVersoesBlueprintSchema } from '@shared/schemas/blueprint.js';
 import { obter, enviar, alterar, validarContrato } from './api.js';
 
@@ -16,6 +16,19 @@ export function montarQueryProjetos({ status, busca } = {}) {
 
 export async function listarProjetos(filtro = {}) {
   return validarContrato(listaProjetosSchema, await obter(`/projects${montarQueryProjetos(filtro)}`));
+}
+
+export async function listarPaginaProjetos({ status, busca, pagina = 1 } = {}) {
+  const params = new URLSearchParams({ pagina: String(pagina) });
+  if (status) params.set('status', status);
+  if (busca) params.set('busca', busca);
+  return validarContrato(paginaProjetosSchema, await obter(`/projects/paginados?${params}`));
+}
+
+// Seletor do Chat: próxima leva de 50 projetos depois do cursor (ou a primeira, sem cursor).
+export async function listarProjetosPorCursor(apos) {
+  const params = apos ? `?${new URLSearchParams({ apos })}` : '';
+  return validarContrato(paginaCursorProjetosSchema, await obter(`/projects/cursor${params}`));
 }
 
 export async function criarProjeto(dados) {

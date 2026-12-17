@@ -5,6 +5,8 @@ import { carregarConfig } from './config.js';
 import { prepararHome, gerarTokenDeSessao, lerVersao } from './boot.js';
 import { abrirBanco } from './db/conexao.js';
 import { migrar } from './db/migrar.js';
+import { aplicarRestauracaoPendente, executarBackupDeBoot } from './modules/backup/servico.js';
+import { criarRegistradorDeEventos } from './modules/eventos/servico.js';
 import { carregarPresetsBuiltin, sincronizarPresets } from './modules/presets/servico.js';
 import { carregarRegrasBuiltin, sincronizarRegras } from './modules/regras/servico.js';
 import { carregarTemplatesBuiltin } from './modules/gerador/servico.js';
@@ -20,8 +22,24 @@ async function iniciar() {
   prepararHome(config.home);
   // Sobra de um boot anterior que morreu antes de limpar. O token dela já está morto, mas some.
   apagarPaginaDeAbertura(config.home);
-  const db = abrirBanco(path.join(config.home, 'forge.db'));
+  const caminhoBanco = path.join(config.home, 'forge.db');
+  await aplicarRestauracaoPendente({ home: config.home, caminhoBanco });
+  const bancoExistia = fs.existsSync(caminhoBanco);
+  const db = abrirBanco(caminhoBanco);
+  // Pré-migração é obrigatório (falha derruba o boot); o periódico falhando vira só aviso.
+  const backupBoot = await executarBackupDeBoot({ db, home: config.home, bancoExistia });
+  if (backupBoot.aviso) console.warn(`${backupBoot.aviso.codigo} (${backupBoot.aviso.causa}): ${backupBoot.aviso.mensagem}`);
   const migradas = migrar(db);
+  if (backupBoot.aviso) {
+    // Fire-and-forget: registrar a falha no histórico nunca pode derrubar o boot.
+    const avisarRegistro = () => console.warn('Aviso: não foi possível registrar a falha do backup no histórico.');
+    try {
+      criarRegistradorDeEventos({ db, log: { warn: avisarRegistro } })(
+        'backup.automatico_falhou',
+        { codigo: backupBoot.aviso.codigo, causa: backupBoot.aviso.causa },
+      );
+    } catch { avisarRegistro(); }
+  }
   const presets = sincronizarPresets(db, carregarPresetsBuiltin());
   const regras = sincronizarRegras(db, carregarRegrasBuiltin());
   // Template fora do contrato derruba o boot: melhor parar do que gerar projeto quebrado.

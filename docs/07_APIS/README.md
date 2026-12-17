@@ -49,6 +49,15 @@ explicitamente, nunca silenciosamente ajustado. Em `FORGE_VALIDATION`, `detalhe.
 `{ caminho, mensagem }` por campo, e o front mostra cada mensagem junto do campo. Toda rota
 declara o schema de saída; resposta fora dele vira `500 FORGE_INTERNAL` e nunca chega ao
 cliente. Os schemas vivem em `shared/schemas/` e são os mesmos no servidor e no front.
+As exceções de transporte são o stream SSE do chat e o download autenticado de eventos JSONL;
+ambos validam a entrada antes de transmitir e não registram conteúdo sensível.
+
+## Limites de corpo e anexos
+
+`POST /chat/conversas/:id/mensagens` aceita corpos de até **7 MiB**, incluindo o JSON e seus
+anexos; as demais rotas mantêm o limite padrão. Cada imagem é limitada a **1.000.000 caracteres**
+na data URL, com no máximo seis imagens por mensagem. O limite total do corpo também se aplica à
+soma dos anexos e do texto.
 
 ## Rotas
 
@@ -59,6 +68,8 @@ cliente. Os schemas vivem em `shared/schemas/` e são os mesmos no servidor e no
 | GET | `/presets/:id` | preset completo |
 | POST | `/presets` | cria ou importa preset custom, validado por schema |
 | GET | `/projects` | lista sem arquivados por padrão, da alteração mais recente para a mais antiga. `?status=` filtra por um status (inclusive `arquivado`), `?busca=` filtra por nome ou slug |
+| GET | `/projects/paginados` | Registry paginado de 50 projetos por página; aceita `?pagina=`, `?status=` e `?busca=` e devolve `{ projetos, pagina, totalPaginas, total }`. Página fora do intervalo é ajustada para a última existente |
+| GET | `/projects/cursor` | Seletor de projetos do Chat: leva de 50 projetos não arquivados por cursor keyset, do mais novo para o mais antigo por `(criado_em, id)`, campos que nunca mudam. Aceita `?apos=` (o `proximoCursor` anterior, formato `criado_em~id`) e devolve `{ projetos, proximoCursor }`, com `proximoCursor: null` na última leva. Editar ou arquivar um projeto entre duas cargas não pula nem repete os demais |
 | POST | `/projects` | `{ nome, presetId }`. Cria o projeto em rascunho, slug derivado do nome, e o blueprint v1 na primeira etapa do preset. Responde 201 com `{ projeto, blueprint }` |
 | GET | `/projects/:id` | projeto mais blueprint ativo |
 | PATCH | `/projects/:id` | `{ nome?, arquivado? }`. Renomear mantém o slug. `arquivado: false` restaura como `materializado` se há pasta em disco, senão `rascunho` |
@@ -72,9 +83,11 @@ cliente. Os schemas vivem em `shared/schemas/` e são os mesmos no servidor e no
 | DELETE | `/projects/:id/design` | remove todas as versões de design do projeto, retornando ao padrão Kora |
 | GET | `/projects/:id/design/versoes` | `[{ versao, ativo, criadoEm }]`, da mais nova para a mais antiga |
 | POST | `/projects/:id/plano` | **dry-run**. Devolve `{ hashBlueprint, raiz, arquivos, comandos, pendencias, totais }` e não escreve nada. Recusa com `FORGE_PLAN_BLOQUEADO` se houver bloqueio aberto, e com `FORGE_VALIDATION` em `workspace` se a pasta raiz não estiver configurada |
-| POST | `/projects/:id/materializar` | recebe **só** `{ hashBlueprint }`. O servidor regera o plano, com o documento de design ativo, e só executa se o hash bater, senão `FORGE_PLAN_STALE`. Checa requisitos antes de escrever qualquer byte, escreve os arquivos e começa a fila de comandos |
+| POST | `/projects/:id/materializar` | recebe **só** `{ hashBlueprint }`. O servidor regera o plano, com o documento de design ativo e o estado atual dos arquivos, antes e depois de checar requisitos; só executa se o hash continuar igual, senão `FORGE_PLAN_STALE`. Checa requisitos antes de escrever qualquer byte; se a escrita falhar, `FORGE_RUN_FAILED` inclui `alvoEmFalha`, `criados`, `sobrescritos`, `pulados` e `pendentes`, sem rollback |
 | GET | `/projects/:id/materializar` | estado da materialização em andamento, ou `null` |
 | POST | `/projects/:id/materializar/decidir` | `{ acao }` ∈ {repetir, pular, abortar}. Só vale quando a materialização está parada em falha |
+| GET | `/projects/:id/runs` | histórico dos 30 runs mais recentes e total do projeto; inclui `interrompida` quando o processo anterior caiu |
+| GET | `/projects/:id/runs/:runId/logs?limite=50&deslocamento=0` | página autenticada dos logs persistidos do run; informa quando não há linhas armazenadas |
 | WS | `/ws/runs/:runId` | log ao vivo. Envia o histórico já gravado ao conectar. O browser não permite header customizado no handshake, então o token vai no subprotocolo (`forge-token, <token>`), e a mesma guarda das rotas se aplica |
 | POST | `/runs/:runId/parar` | encerra processo em execução |
 | GET | `/api-templates` | catálogo de modelos de integração |
@@ -95,10 +108,16 @@ cliente. Os schemas vivem em `shared/schemas/` e são os mesmos no servidor e no
 | GET | `/ia/ranking` | ranking ilustrativo de prioridade das chaves do motor gratuito, com uso no plano de filas e cota esgotada; Claude não aparece |
 | GET | `/ia/relatorio` · POST `/ia/relatorio/gerar` | logs agregados (chamadas por provedor, ações por projeto) e o texto do relatório; gerar roda `motor-ia/relatorio.py` |
 | GET | `/ia/memoria` · POST `/ia/memoria/sincronizar` | estado do vault Obsidian dedicado, quantidade em fila e última sincronização; sincronização manual não bloqueia o Forge se o vault estiver indisponível |
-| GET | `/chat/modelos` · GET/POST `/chat/conversas` · GET/DELETE `/chat/conversas/:id` | conversas do chat no SQLite, filtráveis por `?projeto=` |
-| POST | `/chat/conversas/:id/mensagens` | `{ conteudo, modelo, imagens? }`. Resposta em `text/event-stream` com eventos `{ delta }`, `{ raciocinio }`, `{ fim }` ou `{ erro }`. A chave do motor fica no servidor |
+| GET | `/chat/modelos` · GET/POST `/chat/conversas` · GET `/chat/conversas/pagina?limite=30&antes=&projeto=&busca=` · GET/DELETE `/chat/conversas/:id` | conversas paginadas e mensagens paginadas por UUID em `?antes=`; `?busca=` filtra pelo título e pode ser combinado com projeto e cursor; mensagens antigas permanecem no SQLite |
+| POST | `/chat/conversas/:id/mensagens` | `{ conteudo, modelo, imagens?, mensagemId? }`. Até seis imagens, cada data URL com no máximo 1.000.000 caracteres; contexto limitado às 30 mensagens mais recentes; stream cancelável, timeout de 60 s e eventos `{ delta }`, `{ raciocinio }`, `{ fim }` ou `{ erro }` |
+| GET/POST | `/backups` | lista backups locais (até cinco automáticos, sem limite para manuais) e cria backup manual mediante `{ confirmado: true }`. Na inicialização, cria um automático se não houver um recente nas últimas 24 horas; também mantém o backup pré-migração obrigatório |
+| POST | `/backups/restauracao/preparar` · `/backups/restauracao/confirmar` | valida e prepara uma restauração; a confirmação explícita cria primeiro um backup automático do banco atual e agenda a aplicação no próximo boot, com reinício quando há supervisor |
+| POST | `/backups/eventos/exportar` · GET `/backups/eventos/:nome` | exporta eventos saneados em JSONL versionado e oferece o arquivo como download autenticado; os eventos originais não são alterados |
 | POST | `/projects/:id/ia-codigo` | abre o OpenCode na pasta do projeto, numa janela própria (capacidade própria, ADR-010). Ao fechar, roda o aprendiz e o relatório |
 | GET | `/autoforge` | `{ rodadas, lotes, atualizacaoPendente }`; rodadas e lotes mais recentes primeiro. A rodada ativa inclui `atividadeEstado`, `atividadeErro` e `subagentes[]` observados pelo fluxo local do OpenCode. Os lotes mantêm até 10 propostas com status, evidências e vínculo à rodada atual |
+| GET | `/autoforge/ciclo` | `{ status: "bloqueado", motivoCodigo: "FORGE_CICLO_INDISPONIVEL", controles[], historico[] }`. `controles` lista os controles obrigatórios (critério 15) e se cada um está comprovado; `historico` traz até 100 tentativas com falha ou interrompidas (ideia, tentativa, etapa, código, resumo saneado, `logRef`). Não representa um ciclo iniciado |
+| POST | `/autoforge/ciclo/iniciar` | Body `{}`; enquanto qualquer controle estiver pendente retorna `409 FORGE_CICLO_INDISPONIVEL` com `detalhe.pendentes`, sem criar ciclo nem processo. Com todos os controles, o motor ainda recusa com `FORGE_CICLO_ATIVO` (outro ciclo, rodada ou lote ativo), `FORGE_CICLO_LIMPEZA_PENDENTE` (o último ciclo parou sem remover o trabalho temporário) e `FORGE_CICLO_SEM_PROVEDOR_GRATUITO`. Em sucesso (ainda inalcançável) responde `{ cicloId, branch }` (`cicloIniciadoAutoForgeSchema`) |
+| POST | `/autoforge/ciclo/parar` | Body `{}`; idempotente. Sem ciclo em execução devolve o estado atual |
 | POST | `/autoforge/lotes` | body `{}`; gera de forma assíncrona dez propostas distintas em worktree destacada e com permissões de análise somente leitura; edição, shell, `webfetch`, acesso a diretórios externos e subagentes ficam bloqueados. Não implementa nem mescla. Retorna `202` e o lote em `gerando`; respostas fora do contrato ou evidências que não apontem para arquivos do repositório deixam o lote em `falhou`, sem propostas parciais |
 | POST | `/autoforge/lotes/:loteId/propostas/:propostaId/aprovar` | body `{}`; aprova somente a proposta para habilitar execução, não inicia a rodada nem aprova seu merge |
 | POST | `/autoforge/lotes/:loteId/propostas/:propostaId/descartar` | body `{}`; descarta a proposta individualmente |
@@ -256,7 +275,7 @@ inválido, e o front descarta contando, sem derrubar o painel.
 | `FORGE_PATH_FORBIDDEN` | caminho fora do workspace ou com traversal |
 | `FORGE_CMD_NOT_ALLOWED` | comando fora da whitelist |
 | `FORGE_TOOL_MISSING` | ferramenta exigida não está instalada. `detalhe.ferramentas` lista cada uma com a versão encontrada |
-| `FORGE_PLAN_STALE` | o blueprint mudou depois do dry-run, refazer o plano |
+| `FORGE_PLAN_STALE` | blueprint, design, preset ou arquivos do projeto mudaram depois do dry-run; refazer e aprovar o plano |
 | `FORGE_CONFLICT` | arquivo existente e conflito não resolvido |
 | `FORGE_VAULT_LOCKED` | cofre trancado, ou ainda não criado |
 | `FORGE_VAULT_SENHA` | senha mestre incorreta, ou cofre corrompido. Nunca diz qual dos dois |
@@ -275,8 +294,9 @@ inválido, e o front descarta contando, sem derrubar o painel.
 | `FORGE_CONTRACT` | só no cliente: resposta fora do envelope ou do schema esperado |
 
 `FORGE_PLAN_STALE` existe para garantir que o que foi aprovado no dry-run é exatamente o
-que será executado. O plano carrega um hash do blueprint, e a materialização recusa hash
-diferente.
+que será executado. O hash cobre blueprint, design, preset, raiz e estado dos arquivos. Como
+a checagem de requisitos é assíncrona, o servidor regenera o plano depois dela e recusa qualquer
+diferença antes da primeira escrita.
 
 ---
 

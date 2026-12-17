@@ -210,8 +210,12 @@ o lote dispara antes e o temporizador nem chega a ser usado.
 sem esperar o comando terminar". Os dois centrais foram vistos ficando vermelhos com a correção
 revertida de propósito.
 
-**Fica em aberto**: `command_logs` cresce sem limite, e agora cresce também para comando que nunca
-termina. Podar ou limitar por run é item próprio, e não urgente.
+**Correção de retenção em 2026-12-13**: `command_logs` passou a limpar no boot runs encerrados com
+mais de 30 dias fora dos 30 mais recentes, sem alterar a experiência do WebSocket.
+
+**Extensão em 2026-12-14**: a retenção passou a remover também o registro de `command_runs` quando
+ele é encerrado há mais de 30 dias e está fora dos 30 runs encerrados mais recentes do Forge; seus
+logs são removidos em cascata. Runs ativos e os 30 runs encerrados mais recentes ficam protegidos.
 
 ### R-12, parar um comando deixa o processo real vivo no Windows
 
@@ -259,7 +263,7 @@ resolveria mas o Node não expõe e exigiria dependência nativa.
 
 ### R-13, o runner usa o npm que vem com o Node, não o que está no PATH
 
-**Severidade**: baixa. **Status**: aberto. **Registrado em**: 2026-09-08.
+**Severidade**: baixa. **Status**: corrigido em 2026-12-13. **Registrado em**: 2026-09-08.
 
 A correção do R-08 resolve o `npm` procurando o `npm-cli.js` ao lado de `process.execPath`. Isso
 acha sempre o npm **empacotado com o Node**, e ignora um npm mais novo que o dono tenha instalado
@@ -343,3 +347,32 @@ máquina estava ocupada.
 que os defeitos sérios apareceram rodando o produto e que merge grande só é seguro com suíte verde
 antes e depois. Uma suíte que falha sozinha destrói as duas coisas, porque ensina a olhar o vermelho
 e seguir em frente.
+
+### R-15, pasta de trabalho com nome curto 8.3 fazia o Vite do projeto gerado responder 403
+
+**Severidade**: alta. **Status**: corrigido em 2026-12-17. **Registrado em**: 2026-12-17.
+
+A primeira CI no GitHub roda com `TEMP` em `C:\Users\RUNNER~1\...`. O Runner iniciava o processo
+com o cwd no nome curto, o Vite resolvia a raiz pelo nome longo e recusava os arquivos como fora da
+raiz. `fs.realpathSync` **não** expande nome 8.3; `fs.realpathSync.native` expande.
+`diretorioDeExecucao` (`server/lib/caminhos.js`) agora devolve o caminho real nativo e confere de
+novo que ele continua dentro do workspace. Reproduz localmente criando uma pasta com nome longo e
+apontando `TEMP` para o nome curto dela (`dir /x`).
+
+**A lição**: em Windows, comparar caminho exige o caminho real nativo dos dois lados, também nos
+testes.
+
+### R-16, quatro defeitos deixados pela revisão de 2026-12-16
+
+**Severidade**: baixa a média. **Status**: corrigido em 2026-12-17.
+
+- **Seletor de projetos do Chat por OFFSET.** Editar ou arquivar um projeto entre duas cargas
+  pulava outro. Trocar só por cursor não bastava: com a ordem por `atualizado_em`, o projeto
+  editado subiria para antes do cursor e sumiria. A rota `/projects/cursor` ordena por
+  `(criado_em, id)`, que nunca mudam.
+- **Alerta duplicado no Chat.** A falha aparecia na resposta interrompida e de novo no aviso
+  geral, e o leitor de tela anunciava duas vezes. O aviso geral só aparece quando traz texto novo.
+- **Ciclo: falha de limpeza sobrescrevia o motivo da parada** e liberava um novo início com o
+  trabalho temporário ainda no disco. Agora são duas colunas, e a limpeza pendente ocupa o sistema.
+- **Runner: fim gravado antes do início** com relógio atrasado. O fim agora é
+  `max(agora, iniciado_em)`, e a listagem usa a mesma referência de idade da retenção.

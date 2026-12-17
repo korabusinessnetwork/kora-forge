@@ -4,6 +4,7 @@ import { obterSettings } from '../../services/settings.js';
 import Botao from '../../components/shared/Botao/Botao.jsx';
 import Icone from '../../components/shared/Icone/Icone.jsx';
 import FormularioConfig from './FormularioConfig.jsx';
+import PainelBackups from './PainelBackups.jsx';
 import { mensagens } from '../../mensagens.js';
 import estilos from './PaginaConfig.module.css';
 
@@ -26,6 +27,8 @@ export default function PaginaConfig() {
       ) : null}
 
       {consulta.data ? <FormularioConfig inicial={consulta.data} /> : null}
+
+      <PainelBackups />
 
       <section className={estilos.motor} aria-labelledby="titulo-motor">
         <h2 id="titulo-motor" className={estilos.painelTitulo}>{mensagens.config.motor.titulo}</h2>

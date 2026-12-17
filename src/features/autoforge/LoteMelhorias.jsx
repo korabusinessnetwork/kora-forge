@@ -17,7 +17,10 @@ export default function LoteMelhorias({
   onDescartar,
   onExecutar,
   onExecutarSelecionadas,
+  onTentarConsulta,
   erro,
+  erroConsulta,
+  consultando = false,
   carregando = false,
   ocupado = false,
   gerando = false,
@@ -47,9 +50,15 @@ export default function LoteMelhorias({
       </header>
 
       {erro ? <p role="alert" className={estilos.erro}>{erro}</p> : null}
+      {erroConsulta ? (
+        <div role="alert" className={estilos.erro}>
+          <span>{erroConsulta}</span>
+          <Botao variante="secundario" carregando={consultando} onClick={onTentarConsulta}>{mensagens.estados.tentarDeNovo}</Botao>
+        </div>
+      ) : null}
       {bloqueado ? <p className={estilos.aviso}>{m.avisos.bloqueado}</p> : null}
       {carregando ? <p role="status">{m.carregandoLista}</p> : null}
-      {!carregando && lotes.length === 0 ? <p className={estilos.vazio}>{m.vazio}</p> : null}
+      {!carregando && !erroConsulta && lotes.length === 0 ? <p className={estilos.vazio}>{m.vazio}</p> : null}
       {!carregando && lotes.length > 0 && visiveis.length === 0 ? (
         <p className={estilos.vazio}>{m.semPendentes}</p>
       ) : null}
@@ -183,7 +192,7 @@ export default function LoteMelhorias({
             <p>{m.producao.descricao}</p>
           </div>
         </header>
-        {produzidas.length === 0 ? <p className={estilos.vazio}>{m.producao.vazio}</p> : null}
+        {!carregando && !erroConsulta && produzidas.length === 0 ? <p className={estilos.vazio}>{m.producao.vazio}</p> : null}
         {produzidas.length > 0 ? (
           <ul className={estilos.listaProducao}>
             {produzidas.map(({ lote, proposta }) => (
