@@ -8,7 +8,7 @@
 | Item | Versão | Por quê |
 |---|---|---|
 | Node.js | 22.22.2 ou superior na linha 22, ou 24.15 ou superior | backend local, runner, build do front. `better-sqlite3` 13 exige N-API 10 (Node 22+) e `jsdom`/`undici` exigem 22.22.2+ ou 24.15+ |
-| npm | 10+ | gerenciador padrão |
+| npm | 11+ | gerenciador padrão; os presets builtin exigem npm 11 (o Node 22 traz npm 10: `npm install --global npm@11`) |
 | Git | 2.40+ | `git init` no projeto materializado |
 | Sistema | Windows 10/11 com PowerShell 7 | ambiente primário do Matheus |
 
