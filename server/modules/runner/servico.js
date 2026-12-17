@@ -60,7 +60,9 @@ export function criarServicoRunner({ db, transmissor, registrarEvento = () => tr
       INSERT INTO command_runs (id, project_id, comando_id, cmd, args_json, cwd, estado, exit_code, iniciado_em, terminado_em)
       VALUES (@id, @project_id, @comando_id, @cmd, @args_json, @cwd, 'rodando', NULL, @agora, NULL)
     `),
-    fecharRun: db.prepare('UPDATE command_runs SET estado = @estado, exit_code = @exit_code, terminado_em = @agora WHERE id = @id'),
+    // O fim nunca é gravado antes do início: com o relógio atrasado (boot ou ajuste durante o run),
+    // o fim fica igual ao início, e a duração aparece como zero em vez de negativa.
+    fecharRun: db.prepare('UPDATE command_runs SET estado = @estado, exit_code = @exit_code, terminado_em = max(@agora, iniciado_em) WHERE id = @id'),
     run: db.prepare('SELECT id, project_id, estado FROM command_runs WHERE id = ?'),
     runPorProjeto: db.prepare('SELECT id FROM command_runs WHERE id = ? AND project_id = ?'),
     inserirLog: db.prepare('INSERT INTO command_logs (run_id, stream, linha, ts) VALUES (?, ?, ?, ?)'),
@@ -73,12 +75,12 @@ export function criarServicoRunner({ db, transmissor, registrarEvento = () => tr
     `),
     apagarRun: db.prepare('DELETE FROM command_runs WHERE id = ?'),
     rodando: db.prepare("SELECT id, project_id, comando_id FROM command_runs WHERE estado = 'rodando'"),
-    interromperRun: db.prepare("UPDATE command_runs SET estado = 'interrompida', terminado_em = @agora WHERE id = @id AND estado = 'rodando'"),
+    interromperRun: db.prepare("UPDATE command_runs SET estado = 'interrompida', terminado_em = max(@agora, iniciado_em) WHERE id = @id AND estado = 'rodando'"),
     runsProjeto: db.prepare(`
       SELECT id, comando_id, cmd, estado, exit_code, iniciado_em, terminado_em
       FROM command_runs
       WHERE project_id = ?
-      ORDER BY COALESCE(terminado_em, iniciado_em) DESC, id DESC
+      ORDER BY max(iniciado_em, COALESCE(terminado_em, iniciado_em)) DESC, id DESC
       LIMIT ${LIMITE_RUNS_LISTADOS}
     `),
     contarRunsProjeto: db.prepare('SELECT count(*) AS total FROM command_runs WHERE project_id = ?'),

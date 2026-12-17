@@ -693,6 +693,40 @@ describe('recuperação e histórico persistido', () => {
     }
   });
 
+  it('relógio atrasado no boot não grava fim antes do início', async () => {
+    const ctx = novo();
+    const ws = workspace();
+    const projeto = await projetoEm(ctx, ws);
+    const iniciadoEm = '2026-12-14T10:00:00.000Z';
+    ctx.db.prepare(`
+      INSERT INTO command_runs (id, project_id, comando_id, cmd, args_json, cwd, estado, exit_code, iniciado_em, terminado_em)
+      VALUES ('run-atrasado', ?, 'instalar', 'npm', '[]', ?, 'rodando', NULL, ?, NULL)
+    `).run(projeto.id, ws, iniciadoEm);
+
+    expect(ctx.app.servicos.runner.reconciliarRunsInterrompidos('2026-12-01T00:00:00.000Z')).toBe(1);
+    expect(ctx.db.prepare('SELECT estado, terminado_em FROM command_runs WHERE id = ?').get('run-atrasado')).toEqual({
+      estado: 'interrompida',
+      terminado_em: iniciadoEm,
+    });
+  });
+
+  it('a listagem ordena pela mesma referência da retenção, mesmo com fim antigo gravado antes do início', async () => {
+    const ctx = novo();
+    const ws = workspace();
+    const projeto = await projetoEm(ctx, ws);
+    const inserirRun = ctx.db.prepare(`
+      INSERT INTO command_runs (id, project_id, comando_id, cmd, args_json, cwd, estado, exit_code, iniciado_em, terminado_em)
+      VALUES (?, ?, 'instalar', 'npm', '[]', ?, ?, ?, ?, ?)
+    `);
+    // Linha de antes da correção: começou por último, mas o fim veio de um relógio atrasado.
+    inserirRun.run('run-recente-fim-errado', projeto.id, ws, 'interrompida', null, '2026-12-14T10:00:00.000Z', '2026-12-01T00:00:00.000Z');
+    inserirRun.run('run-meio', projeto.id, ws, 'sucesso', 0, '2026-12-10T00:00:00.000Z', '2026-12-10T00:01:00.000Z');
+
+    const { runs } = ctx.app.servicos.runner.listarRuns(projeto.id);
+    expect(runs.map((r) => r.id)).toEqual(['run-recente-fim-errado', 'run-meio']);
+    expect(runs[0].duracaoMs).toBe(0);
+  });
+
   it('marca runs rodando como interrompidos com evento e mantém a reconciliação idempotente', async () => {
     const ctx = novo();
     const ws = workspace();
