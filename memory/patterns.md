@@ -69,6 +69,11 @@ Toda operação que cria, altera ou apaga arquivo produz antes um plano legível
 (caminho, ação, tamanho, conflito) que o usuário aprova. O executor recebe o plano
 aprovado, nunca a intenção original. Ver **ADR-002**.
 
+Exceção autorizada pelo dono em 2026-12-15: o ciclo contínuo do AutoForge pode criar e
+descartar seus próprios temporários na área efêmera isolada sem dry-run individual. A
+exceção não alcança arquivos pessoais, checkout, logs ou sucessos; o isolamento e a
+identificação segura da área devem ser comprovados antes de ativar o ciclo. Ver S-08.
+
 Na prática, o cliente aprova mandando só o **hash** do plano. O servidor regera o plano a partir
 do blueprint e recusa se o hash não bater. Isso é possível porque a geração é determinística, e
 resolve duas coisas de uma vez: o que executa é sempre plano do servidor, e o hash prova que é o

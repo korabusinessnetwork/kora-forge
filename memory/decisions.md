@@ -505,6 +505,21 @@ build rodam no servidor, não são aceitos da IA. Motivo: um agente com aprovaç
 do app em uso pode derrubar o produto; a worktree e a porteira limitam o estrago e mantêm a decisão
 final humana. ADR-014.
 
+### 2026-12-15, exceção de autonomia para o ciclo contínuo do AutoForge
+O dono autorizou uma exceção restrita à E-03: ao iniciar o ciclo contínuo, as ideias podem ser
+executadas em sequência sem confirmação individual até a parada. Isolamento comprovado, limite
+de três tentativas por ideia e aprovação manual do merge continuam obrigatórios. O dono também
+autorizou criar e descartar, sem dry-run individual, somente temporários criados pelo ciclo em sua
+área efêmera isolada; arquivos pessoais, checkout, logs e sucessos ficam fora dessa exceção.
+Os outros fluxos e as demais restrições de segurança não mudam. A implementação depende das
+provas descritas no spec e ainda não está liberada.
+
+### 2026-12-16, teto de CPU do ciclo vale dentro da VM, não no host
+O Windows cliente usa o escalonador root, que não suporta controle de CPU por VM, então um teto
+global incluindo o trabalho no host não é comprovável. O dono escolheu relaxar o requisito: o
+limite de CPU é o número de vCPUs da VM (um) mais o tempo máximo por tentativa. O custo de
+virtualização no host fica fora do teto e é um risco aceito. Os demais controles não mudam.
+
 ### 2026-12-10, chave Anthropic guardada sem ativar geração
 A galeria de IA pode guardar a chave da API Claude no cofre, mas não a encaminha ao motor gratuito
 nem a coloca nas filas. O teste só consulta a lista de modelos quando o dono clica; qualquer uso

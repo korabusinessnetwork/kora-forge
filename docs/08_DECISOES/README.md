@@ -23,6 +23,7 @@ descartada e consequência de longo prazo mora aqui.
 | [014](adr-014-autoforge.md) | AutoForge: a IA melhora o próprio Forge, numa worktree e com aprovação | Aceito | 2026-12-09 |
 | [015](adr-015-memoria-operacional-obsidiana.md) | Memória operacional em vault Obsidian dedicado | Aceito | 2026-12-10 |
 | [016](adr-016-autoforge-lotes-sequenciais.md) | AutoForge: propostas em lotes, revisão individual e execução sequencial | Aceito | 2026-12-11 |
+| [017](adr-017-autoforge-loop-continuo.md) | AutoForge: ciclo contínuo atrás de ambiente isolado | Proposto | 2026-12-16 |
 
 > **Sobre a numeração do 010 ao 012.** O projeto seguiu por um tempo em duas linhas de trabalho
 > paralelas, e as duas escreveram ADR ao mesmo tempo. Na reconciliação, o ADR-009 desta linha,

@@ -70,6 +70,19 @@ describe('migrations', () => {
     fs.rmSync(pasta, { recursive: true, force: true });
   });
 
+  it('preserva o estado bloqueado do ciclo ao reabrir o banco', () => {
+    const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'kora-forge-ciclo-'));
+    const arquivo = path.join(pasta, 'forge.db');
+    const criado = abrirBanco(arquivo);
+    migrar(criado);
+    criado.close();
+    const reaberto = abrirBanco(arquivo);
+    expect(reaberto.prepare('SELECT status FROM autoforge_ciclo_estado WHERE id = 1').get()).toEqual({ status: 'bloqueado' });
+    expect(() => reaberto.prepare("UPDATE autoforge_ciclo_estado SET status = 'ativo'").run()).toThrow();
+    reaberto.close();
+    fs.rmSync(pasta, { recursive: true, force: true });
+  });
+
   it('migration quebrada não deixa metade aplicada nem registro', () => {
     const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'kora-forge-mig-'));
     fs.writeFileSync(path.join(pasta, '20990101_quebrada.sql'), 'CREATE TABLE metade (id TEXT);\nCREATE TABLE quebrada (;');

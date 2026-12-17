@@ -62,6 +62,20 @@ export const mensagens = {
     subtitulo: 'A IA melhora o próprio Forge em Full Automático, numa worktree isolada, com o loop spec, build e review. Testes e build são a porteira, e nada entra na main sem o seu ok.',
     aviso: 'A IA decide sozinha e roda com aprovação automática de ferramentas, presa à worktree. Cada rodada pode demorar, e o Forge continua funcionando enquanto ela trabalha.',
     nova: 'Nova rodada',
+    ciclo: {
+      titulo: 'Ciclo contínuo',
+      iniciar: 'Iniciar ciclo contínuo',
+      bloqueado: 'Ainda não disponível. O ciclo só poderá começar depois que os controles de segurança forem comprovados. As rodadas manuais continuam disponíveis.',
+      erro: 'Não foi possível consultar o estado do ciclo contínuo.',
+      controles: { titulo: 'Controles de segurança ainda sem prova' },
+      historico: {
+        titulo: 'Tentativas que não deram certo',
+        vazio: 'Nenhuma tentativa registrada ainda.',
+        tentativa: (numero, estado) => `Tentativa ${numero}, ${estado === 'interrompida' ? 'interrompida' : 'com falha'}`,
+        etapa: (etapa) => `Etapa: ${etapa}`,
+        log: (referencia) => `Log local: ${referencia}`,
+      },
+    },
     campoPedido: {
       rotulo: 'O que você quer melhorar?',
       micro: 'Descreva uma melhoria específica. Sem texto, a IA escolhe o que traz mais ganho real.',

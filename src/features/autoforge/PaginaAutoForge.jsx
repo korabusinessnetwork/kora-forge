@@ -16,17 +16,20 @@ import {
   executarPropostaLote,
   executarSelecionadasLote,
   gerarLoteAutoForge,
+  obterEstadoCicloAutoForge,
   obterLog,
   obterRodadas,
   solicitarAtualizacaoAutoForge,
 } from '../../services/autoforge.js';
 import estilos from './autoforge.module.css';
 import Carta from './Carta.jsx';
+import HistoricoCiclo from './HistoricoCiclo.jsx';
 import LoteMelhorias from './LoteMelhorias.jsx';
 import PedidoRodada from './PedidoRodada.jsx';
 
 const m = mensagens.autoforge;
 const ml = mensagens.log;
+const OPERACAO_LOCAL = { networkMode: 'always' };
 
 // Estado da rodada lido pela forma e pela cor: ícone na frente e selo com o tom do estado.
 // O Selo só conhece estados de projeto, então o tom vem emprestado do estado de mesmo sentido.
@@ -51,6 +54,7 @@ export default function PaginaAutoForge() {
   const [seguindo, setSeguindo] = useState(true);
   const logRef = useRef(null);
   const rodadas = useQuery({
+    ...OPERACAO_LOCAL,
     queryKey: ['autoforge'],
     queryFn: obterRodadas,
     refetchInterval: (query) => {
@@ -64,12 +68,14 @@ export default function PaginaAutoForge() {
       return rodadaAtiva || loteAtivo ? 2000 : false;
     },
   });
+  const ciclo = useQuery({ ...OPERACAO_LOCAL, queryKey: ['autoforge', 'ciclo'], queryFn: obterEstadoCicloAutoForge });
   const ativa = (rodadas.data?.rodadas ?? []).find((rodada) => rodada.status === 'trabalhando');
   // Rodada em andamento já abre o log, para o dono ver do começo ao fim sem clicar em nada.
   useEffect(() => {
     if (ativa?.id) setLogAberto((atual) => atual ?? ativa.id);
   }, [ativa?.id]);
   const log = useQuery({
+    ...OPERACAO_LOCAL,
     queryKey: ['autoforge', 'log', logAberto],
     queryFn: () => obterLog(logAberto),
     enabled: Boolean(logAberto),
@@ -98,34 +104,41 @@ export default function PaginaAutoForge() {
   }
 
   const atualizar = () => cliente.invalidateQueries({ queryKey: ['autoforge'] });
-  const criar = useMutation({ mutationFn: (entrada) => criarRodada(entrada), onSuccess: atualizar });
-  const aprovar = useMutation({ mutationFn: (id) => aprovarRodada(id), onSuccess: () => { setAviso(m.aprovada); atualizar(); } });
-  const descartar = useMutation({ mutationFn: (id) => descartarRodada(id), onSuccess: atualizar });
+  const criar = useMutation({ ...OPERACAO_LOCAL, mutationFn: (entrada) => criarRodada(entrada), onSuccess: atualizar });
+  const aprovar = useMutation({ ...OPERACAO_LOCAL, mutationFn: (id) => aprovarRodada(id), onSuccess: () => { setAviso(m.aprovada); atualizar(); } });
+  const descartar = useMutation({ ...OPERACAO_LOCAL, mutationFn: (id) => descartarRodada(id), onSuccess: atualizar });
   const gerarLote = useMutation({
+    ...OPERACAO_LOCAL,
     mutationFn: gerarLoteAutoForge,
     onSuccess: () => { setAviso(null); atualizar(); },
   });
   const aprovarProposta = useMutation({
+    ...OPERACAO_LOCAL,
     mutationFn: ({ loteId, propostaId }) => aprovarPropostaLote(loteId, propostaId),
     onSuccess: atualizar,
   });
   const desaprovarProposta = useMutation({
+    ...OPERACAO_LOCAL,
     mutationFn: ({ loteId, propostaId }) => desaprovarPropostaLote(loteId, propostaId),
     onSuccess: atualizar,
   });
   const descartarProposta = useMutation({
+    ...OPERACAO_LOCAL,
     mutationFn: ({ loteId, propostaId }) => descartarPropostaLote(loteId, propostaId),
     onSuccess: atualizar,
   });
   const executarProposta = useMutation({
+    ...OPERACAO_LOCAL,
     mutationFn: ({ loteId, propostaId }) => executarPropostaLote(loteId, propostaId),
     onSuccess: atualizar,
   });
   const executarSelecionadas = useMutation({
+    ...OPERACAO_LOCAL,
     mutationFn: (loteId) => executarSelecionadasLote(loteId),
     onSuccess: atualizar,
   });
   const solicitarAtualizacao = useMutation({
+    ...OPERACAO_LOCAL,
     mutationFn: solicitarAtualizacaoAutoForge,
     onSuccess: () => setAviso(m.atualizacaoSolicitada),
   });
@@ -196,6 +209,26 @@ export default function PaginaAutoForge() {
           <span>{m.aviso}</span>
         </p>
       </div>
+
+      <section className={estilos.caixa} aria-labelledby="titulo-ciclo-autoforge">
+        <h2 id="titulo-ciclo-autoforge">{m.ciclo.titulo}</h2>
+        <div className={estilos.acoes}>
+          <Botao desabilitado aria-describedby="estado-ciclo-autoforge">{m.ciclo.iniciar}</Botao>
+        </div>
+        {ciclo.isPending ? (
+          <p id="estado-ciclo-autoforge" role="status" className={estilos.carregando}>{mensagens.estados.carregando}</p>
+        ) : ciclo.isError ? (
+          <div id="estado-ciclo-autoforge" role="alert" className={estilos.erro}>
+            <span>{m.ciclo.erro} {ciclo.error?.message}</span>
+            <Botao variante="secundario" carregando={ciclo.isFetching} onClick={() => ciclo.refetch()}>{mensagens.estados.tentarDeNovo}</Botao>
+          </div>
+        ) : (
+          <>
+            <p id="estado-ciclo-autoforge" role="status" className={estilos.muted}>{m.ciclo.bloqueado}</p>
+            <HistoricoCiclo controles={ciclo.data.controles} historico={ciclo.data.historico} />
+          </>
+        )}
+      </section>
 
       {aviso ? (
         <p role="status" className={estilos.ok}>
@@ -298,6 +331,12 @@ export default function PaginaAutoForge() {
                     {rodada.status !== 'trabalhando' && log.data ? (
                       <Carta rodada={rodada} resumo={log.data.resumo ?? ''} />
                     ) : null}
+                    {log.isError ? (
+                      <div role="alert" className={estilos.erro}>
+                        <span>{log.error?.message ?? mensagens.estados.erroGenerico}</span>
+                        <Botao variante="secundario" carregando={log.isFetching} onClick={() => log.refetch()}>{mensagens.estados.tentarDeNovo}</Botao>
+                      </div>
+                    ) : null}
                     <pre
                       ref={logRef}
                       className={estilos.log}
@@ -332,6 +371,9 @@ export default function PaginaAutoForge() {
         onExecutar={(loteId, propostaId) => executarProposta.mutate({ loteId, propostaId })}
         onExecutarSelecionadas={(loteId) => executarSelecionadas.mutate(loteId)}
         erro={erroLote?.message}
+        erroConsulta={rodadas.isError ? rodadas.error?.message ?? mensagens.estados.erroGenerico : null}
+        onTentarConsulta={() => rodadas.refetch()}
+        consultando={rodadas.isFetching}
         carregando={rodadas.isPending}
         ocupado={ocupadaAcaoLote}
         gerando={gerarLote.isPending || loteGerando}

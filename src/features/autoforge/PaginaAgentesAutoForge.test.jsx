@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
+import { onlineManager } from '@tanstack/react-query';
 import { renderizarComProvedores } from '../../testes/renderizar.jsx';
 import { mensagens } from '../../mensagens.js';
 import { obterRodadas } from '../../services/autoforge.js';
@@ -44,6 +45,18 @@ beforeEach(() => {
 });
 
 describe('PaginaAgentesAutoForge', () => {
+  it('consulta as rodadas locais quando o navegador está offline', async () => {
+    const estavaOnline = onlineManager.isOnline();
+    onlineManager.setOnline(false);
+    try {
+      renderizarComProvedores(<PaginaAgentesAutoForge />, { rota: '/autoforge/agentes' });
+      expect(await screen.findByText('Atualizar o escritório')).toBeTruthy();
+      expect(obterRodadas).toHaveBeenCalledOnce();
+    } finally {
+      onlineManager.setOnline(estavaOnline);
+    }
+  });
+
   it('exibe o escritório ampliado e uma ação de retorno', async () => {
     renderizarComProvedores(<PaginaAgentesAutoForge />, { rota: '/autoforge/agentes' });
 

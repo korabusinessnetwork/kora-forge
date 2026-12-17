@@ -11,6 +11,11 @@ import { prepararAgente } from '../agenteCodigo/servico.js';
 import { caminhosRuntime } from '../motorIa/runtime.js';
 import { propostasGeradasAutoForgeSchema } from '../../../shared/schemas/autoforge.js';
 import { criarLeitorSse, criarRastreadorSubagentes } from './subagentes.js';
+import { verificarControles } from './ciclo/controles.js';
+import { criarMotorCiclo } from './ciclo/motor.js';
+import { conexoesDoPerfilGratuito } from './ciclo/perfilGratuito.js';
+import { criarRepositorioCiclo } from './ciclo/repositorio.js';
+import { listarConexoesIa } from '../motorIa/conexoes.js';
 
 // AutoForge (ADR-014). A IA melhora o próprio Forge, mas nunca na main: cada rodada é uma worktree
 // com branch própria, `npm test` e `npm run build` são a porteira, e o merge é um clique do dono.
@@ -494,6 +499,11 @@ export async function iniciarAgentePadrao({
   });
 }
 
+// O ciclo só considera chave de provedor grátis já testada com sucesso (status 'ativa').
+export function haProvedorGratuitoAtivo(db) {
+  return conexoesDoPerfilGratuito(listarConexoesIa(db)).length > 0;
+}
+
 export function criarServicoAutoForge({
   db,
   home,
@@ -512,6 +522,7 @@ export function criarServicoAutoForge({
       VALUES (@id, @branch, @modo, @pedido, 'trabalhando', NULL, NULL, NULL, NULL, NULL, 0, @logCaminho, @agora, @agora)
     `),
     listar: db.prepare('SELECT * FROM autoforge_rodadas ORDER BY criado_em DESC LIMIT 30'),
+    obterEstadoCiclo: db.prepare('SELECT status FROM autoforge_ciclo_estado WHERE id = 1'),
     listarParaRetencao: db.prepare('SELECT id, status FROM autoforge_rodadas ORDER BY criado_em DESC'),
     listarLotesGerando: db.prepare("SELECT id FROM autoforge_lotes WHERE status = 'gerando'"),
     contarAtualizacaoPendente: db.prepare('SELECT EXISTS(SELECT 1 FROM autoforge_rodadas WHERE atualizar_programa = 1) AS pendente'),
@@ -605,6 +616,18 @@ export function criarServicoAutoForge({
   stmts.finalizarSugestoesInterrompidas.run(new Date().toISOString());
   stmts.limparAtualizacao.run();
 
+  // Nenhum ambiente isolado está registrado: o motor recusa o início porque os controles do
+  // critério 15 não estão comprovados. Quando existir um ambiente comprovado, ele entra aqui.
+  const repoCiclo = criarRepositorioCiclo(db);
+  repoCiclo.recuperarNoInicio();
+  const motorCiclo = criarMotorCiclo({
+    repo: repoCiclo,
+    ambiente: null,
+    selecionarIdeia: async () => null,
+    temProvedorGratuito: () => haProvedorGratuitoAtivo(db),
+    outraTarefaAtiva: () => stmts.contarRodadasAtivas.get().n > 0 || stmts.listarLotesGerando.all().length > 0,
+    registrarEvento: (tipo, dados) => registrarEvento(tipo, dados, null),
+  });
   const pastaBase = path.join(home, 'autoforge');
   const atividadesPorRodada = new Map();
   function definirAtividade(id, campos) {
@@ -1447,8 +1470,25 @@ export function criarServicoAutoForge({
     }
   }
 
+  function estadoCiclo() {
+    const estado = stmts.obterEstadoCiclo.get();
+    if (!estado) throw new ErroForge('FORGE_INTERNAL', 'O estado do ciclo contínuo não foi encontrado.');
+    return {
+      status: estado.status,
+      motivoCodigo: 'FORGE_CICLO_INDISPONIVEL',
+      controles: verificarControles(null),
+      historico: repoCiclo.historicoDeFalhas(),
+    };
+  }
+
   return {
     criar,
+    estadoCiclo,
+    iniciarCiclo: () => motorCiclo.iniciar(),
+    pararCiclo: async () => {
+      await motorCiclo.parar();
+      return estadoCiclo();
+    },
     listar: () => ({
       rodadas: stmts.listar.all().map(paraDto),
       lotes: stmts.listarLotes.all().map(paraLoteDto),

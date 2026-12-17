@@ -3,13 +3,17 @@ import {
   acaoLoteAutoForgeSchema,
   aprovacaoAutoForgeSchema,
   atualizacaoAutoForgeSchema,
+  cicloIniciadoAutoForgeSchema,
   criarLoteAutoForgeSchema,
   criarRodadaAutoForgeSchema,
   executarPropostaLoteAutoForgeSchema,
+  estadoCicloAutoForgeSchema,
+  iniciarCicloAutoForgeSchema,
   loteAutoForgeSchema,
   listaAutoForgeSchema,
   logAutoForgeSchema,
   parametrosPropostaLoteAutoForgeSchema,
+  pararCicloAutoForgeSchema,
   rodadaAutoForgeSchema,
   solicitarAtualizacaoAutoForgeSchema,
 } from '../../../shared/schemas/autoforge.js';
@@ -19,6 +23,20 @@ import { validar } from '../../lib/validar.js';
 // continuam sendo definidos exclusivamente pelo servidor.
 export default async function rotasAutoForge(app, { autoforge, solicitarEncerramento = () => {} }) {
   app.get('/autoforge', { config: { schemaSaida: listaAutoForgeSchema } }, async () => autoforge.listar());
+
+  app.get('/autoforge/ciclo', { config: { schemaSaida: estadoCicloAutoForgeSchema } }, async () => autoforge.estadoCiclo());
+
+  // Iniciar devolve só a identificação do ciclo criado ({ cicloId, branch }); o estado continua
+  // em GET /autoforge/ciclo, que descreve o painel e nunca um ciclo iniciado.
+  app.post('/autoforge/ciclo/iniciar', { config: { schemaSaida: cicloIniciadoAutoForgeSchema } }, async (request) => {
+    validar(iniciarCicloAutoForgeSchema, request.body ?? {});
+    return autoforge.iniciarCiclo();
+  });
+
+  app.post('/autoforge/ciclo/parar', { config: { schemaSaida: estadoCicloAutoForgeSchema } }, async (request) => {
+    validar(pararCicloAutoForgeSchema, request.body ?? {});
+    return autoforge.pararCiclo();
+  });
 
   app.post('/autoforge/lotes', { config: { schemaSaida: loteAutoForgeSchema } }, async (request, reply) => {
     validar(criarLoteAutoForgeSchema, request.body ?? {});

@@ -3,6 +3,7 @@ import {
   aprovacaoAutoForgeSchema,
   atualizacaoAutoForgeSchema,
   executarPropostaLoteAutoForgeSchema,
+  estadoCicloAutoForgeSchema,
   listaAutoForgeSchema,
   loteAutoForgeSchema,
   logAutoForgeSchema,
@@ -13,6 +14,10 @@ import { enviar, obter, validarContrato } from './api.js';
 // AutoForge (ADR-014): rodadas de melhoria do próprio Forge, sempre isoladas numa worktree.
 export async function obterRodadas() {
   return validarContrato(listaAutoForgeSchema, await obter('/autoforge'));
+}
+
+export async function obterEstadoCicloAutoForge() {
+  return validarContrato(estadoCicloAutoForgeSchema, await obter('/autoforge/ciclo'));
 }
 
 export async function criarRodada({ modo = 'melhoria', pedido = '' } = {}) {
