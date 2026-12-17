@@ -347,3 +347,32 @@ máquina estava ocupada.
 que os defeitos sérios apareceram rodando o produto e que merge grande só é seguro com suíte verde
 antes e depois. Uma suíte que falha sozinha destrói as duas coisas, porque ensina a olhar o vermelho
 e seguir em frente.
+
+### R-15, pasta de trabalho com nome curto 8.3 fazia o Vite do projeto gerado responder 403
+
+**Severidade**: alta. **Status**: corrigido em 2026-12-17. **Registrado em**: 2026-12-17.
+
+A primeira CI no GitHub roda com `TEMP` em `C:\Users\RUNNER~1\...`. O Runner iniciava o processo
+com o cwd no nome curto, o Vite resolvia a raiz pelo nome longo e recusava os arquivos como fora da
+raiz. `fs.realpathSync` **não** expande nome 8.3; `fs.realpathSync.native` expande.
+`diretorioDeExecucao` (`server/lib/caminhos.js`) agora devolve o caminho real nativo e confere de
+novo que ele continua dentro do workspace. Reproduz localmente criando uma pasta com nome longo e
+apontando `TEMP` para o nome curto dela (`dir /x`).
+
+**A lição**: em Windows, comparar caminho exige o caminho real nativo dos dois lados, também nos
+testes.
+
+### R-16, quatro defeitos deixados pela revisão de 2026-12-16
+
+**Severidade**: baixa a média. **Status**: corrigido em 2026-12-17.
+
+- **Seletor de projetos do Chat por OFFSET.** Editar ou arquivar um projeto entre duas cargas
+  pulava outro. Trocar só por cursor não bastava: com a ordem por `atualizado_em`, o projeto
+  editado subiria para antes do cursor e sumiria. A rota `/projects/cursor` ordena por
+  `(criado_em, id)`, que nunca mudam.
+- **Alerta duplicado no Chat.** A falha aparecia na resposta interrompida e de novo no aviso
+  geral, e o leitor de tela anunciava duas vezes. O aviso geral só aparece quando traz texto novo.
+- **Ciclo: falha de limpeza sobrescrevia o motivo da parada** e liberava um novo início com o
+  trabalho temporário ainda no disco. Agora são duas colunas, e a limpeza pendente ocupa o sistema.
+- **Runner: fim gravado antes do início** com relógio atrasado. O fim agora é
+  `max(agora, iniciado_em)`, e a listagem usa a mesma referência de idade da retenção.
