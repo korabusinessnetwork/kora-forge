@@ -38,7 +38,24 @@ export function escolherModelo(modelo, mensagens) {
   return TEXTO.has(modelo) && mensagens.some((m) => m.imagens.length) ? 'visao' : modelo;
 }
 
+// Normaliza texto para busca: minúsculas em pt-BR e sem diacríticos ("Ética" e "etica" se
+// encontram). O lower() do SQLite só conhece ASCII, por isso a mesma função roda dos dois lados.
+export function normalizarBusca(texto) {
+  if (texto === null || texto === undefined) return null;
+  return String(texto).toLocaleLowerCase('pt-BR').normalize('NFD').replace(/\p{M}/gu, '');
+}
+
+// Registro idempotente por conexão: vários serviços sobre o mesmo banco registram uma vez só.
+const bancosComBusca = new WeakSet();
+function registrarNormalizarBusca(db) {
+  if (bancosComBusca.has(db)) return;
+  db.function('normalizar_busca', { deterministic: true }, (texto) => normalizarBusca(texto));
+  bancosComBusca.add(db);
+}
+
 export function criarServicoChat({ db, acessoIa, fetchFn = fetch, registrarEvento = () => true, memoriaObsidiana = null, timeoutMs = TIMEOUT_MS }) {
+  registrarNormalizarBusca(db);
+
   function exigirConversa(id) {
     const l = db.prepare('SELECT * FROM chat_conversas WHERE id = ?').get(id);
     if (!l) throw new ErroForge('FORGE_NOT_FOUND', 'Conversa não encontrada.');
@@ -52,14 +69,16 @@ export function criarServicoChat({ db, acessoIa, fetchFn = fetch, registrarEvent
     return linhas.map(linhaParaConversa);
   }
 
-  function listarPagina({ projeto, limite = 30, antes }) {
+  function listarPagina({ projeto, busca, limite = 30, antes }) {
     const [data, id] = antes ? antes.split('~') : [null, null];
+    const termo = busca ? normalizarBusca(busca) : null;
     const linhas = db.prepare(`
       SELECT * FROM chat_conversas
       WHERE (? IS NULL OR project_id = ?)
+        AND (? IS NULL OR instr(normalizar_busca(titulo), ?) > 0)
         AND (? IS NULL OR atualizado_em < ? OR (atualizado_em = ? AND id < ?))
       ORDER BY atualizado_em DESC, id DESC LIMIT ?
-    `).all(projeto ?? null, projeto ?? null, data, data, data, id, limite + 1);
+    `).all(projeto ?? null, projeto ?? null, termo, termo, data, data, data, id, limite + 1);
     const temMais = linhas.length > limite;
     const pagina = linhas.slice(0, limite);
     const ultima = pagina.at(-1);

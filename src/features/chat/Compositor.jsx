@@ -14,19 +14,28 @@ export default function Compositor({ enviando, onEnviar, onParar }) {
   const [imagens, setImagens] = useState([]);
   const [aviso, setAviso] = useState(null);
   const entrada = useRef(null);
+  const anexosReservados = useRef(0);
   const temConteudo = Boolean(texto.trim() || imagens.length);
 
   async function anexar(arquivos) {
     const lista = [...arquivos].filter((a) => a.type?.startsWith('image/'));
+    const vagas = Math.max(0, MAX_IMAGENS - imagens.length - anexosReservados.current);
+    const aceitos = lista.slice(0, vagas);
     const novas = [];
-    for (const a of lista) {
-      if (imagens.length + novas.length >= MAX_IMAGENS) {
-        setAviso(m.limiteImagens);
-        break;
+    if (aceitos.length < lista.length) setAviso(m.limiteImagens);
+    anexosReservados.current += aceitos.length;
+    try {
+      for (const a of aceitos) {
+        try {
+          novas.push(await reduzirImagem(a));
+        } catch (erro) {
+          setAviso(erro?.message ?? m.erroImagem);
+        }
       }
-      novas.push(await reduzirImagem(a));
+      if (novas.length) setImagens((atual) => [...atual, ...novas]);
+    } finally {
+      anexosReservados.current -= aceitos.length;
     }
-    if (novas.length) setImagens((atual) => [...atual, ...novas]);
   }
 
   function enviar() {

@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { criarAppDeTeste, criarPastaTemporaria, apagarQuandoLiberar } from '../../testes/apoio.js';
-import { urlAnunciada } from './servico.js';
+import { criarServicoRunner, referenciaDeIdade, urlAnunciada } from './servico.js';
 import { materializacaoSchema } from '../../../shared/schemas/materializacao.js';
 
 let contexto;
@@ -90,6 +90,9 @@ describe('escrita de arquivos', () => {
     })).rejects.toMatchObject({ codigo: 'FORGE_PLAN_STALE' });
     expect(fs.readFileSync(path.join(raiz, 'CLAUDE.md'), 'utf8')).toBe('alterado durante a checagem');
     expect(fs.existsSync(path.join(raiz, 'docs', '00_VISAO', 'README.md'))).toBe(false);
+    await expect(ctx.app.servicos.runner.materializar({
+      projeto, preset, plano: plano(raiz, []),
+    })).resolves.toMatchObject({ projetoId: projeto.id });
   });
 
   it('cria pastas e arquivos, pula os idênticos e conta cada ação', async () => {
@@ -142,6 +145,96 @@ describe('escrita de arquivos', () => {
     expect(fs.existsSync(path.join(ws, 'fora.md'))).toBe(false);
   });
 
+  it('recusa escrita por ancestral symlink externo antes de criar arquivos', async (contextoDeTeste) => {
+    const ctx = novo();
+    const ws = workspace();
+    const projeto = await projetoEm(ctx, ws);
+    const raiz = path.join(ws, 'alvo');
+    const fora = workspace();
+    fs.mkdirSync(raiz, { recursive: true });
+
+    try {
+      fs.symlinkSync(fora, path.join(raiz, 'escape'), process.platform === 'win32' ? 'junction' : 'dir');
+    } catch (erro) {
+      if (['EPERM', 'EACCES', 'ENOTSUP'].includes(erro.code)) contextoDeTeste.skip();
+      throw erro;
+    }
+
+    await expect(ctx.app.servicos.runner.materializar({
+      projeto,
+      preset: { requisitos: [] },
+      plano: plano(raiz, [], [arquivo(path.join('escape', 'novo', 'arquivo.md'), 'não escrever')]),
+    })).rejects.toMatchObject({ codigo: 'FORGE_PATH_FORBIDDEN' });
+    expect(fs.existsSync(path.join(fora, 'novo', 'arquivo.md'))).toBe(false);
+  });
+
+  it('valida a raiz do projeto antes de criar uma raiz que seja symlink externo', async (contextoDeTeste) => {
+    const ctx = novo();
+    const ws = workspace();
+    const projeto = await projetoEm(ctx, ws);
+    const raiz = path.join(ws, 'alvo-link');
+    const fora = workspace();
+
+    try {
+      fs.symlinkSync(fora, raiz, process.platform === 'win32' ? 'junction' : 'dir');
+    } catch (erro) {
+      if (['EPERM', 'EACCES', 'ENOTSUP'].includes(erro.code)) contextoDeTeste.skip();
+      throw erro;
+    }
+
+    await expect(ctx.app.servicos.runner.materializar({
+      projeto,
+      preset: { requisitos: [] },
+      plano: plano(raiz, [], [arquivo('arquivo.md', 'não escrever')]),
+    })).rejects.toMatchObject({ codigo: 'FORGE_PATH_FORBIDDEN' });
+    expect(fs.readdirSync(fora)).toEqual([]);
+  });
+
+  // TOCTOU: a raiz do projeto passa na primeira checagem e, logo depois de criada, vira junction
+  // para fora. Antes, cada pasta era validada contra a raiz do projeto recanonizada, que já seguia
+  // o link, e a escrita ia parar fora do workspace.
+  it('recusa a escrita quando a raiz do projeto vira junction para fora entre validações', async (contextoDeTeste) => {
+    const ctx = novo();
+    const ws = workspace();
+    const projeto = await projetoEm(ctx, ws);
+    const raiz = path.join(ws, 'alvo');
+    const fora = workspace();
+    const tipoDeLink = process.platform === 'win32' ? 'junction' : 'dir';
+
+    // Sonda: sem permissão para criar link, o cenário não é reproduzível nesta máquina.
+    try {
+      fs.symlinkSync(fora, path.join(ws, 'sonda'), tipoDeLink);
+      fs.unlinkSync(path.join(ws, 'sonda'));
+    } catch (erro) {
+      if (['EPERM', 'EACCES', 'ENOTSUP'].includes(erro.code)) contextoDeTeste.skip();
+      throw erro;
+    }
+
+    const mkdirOriginal = fs.mkdirSync;
+    let trocou = false;
+    const espiao = vi.spyOn(fs, 'mkdirSync').mockImplementation((alvo, opcoes) => {
+      const resultado = mkdirOriginal.call(fs, alvo, opcoes);
+      if (!trocou && path.basename(String(alvo)) === 'alvo') {
+        trocou = true;
+        fs.rmSync(raiz, { recursive: true, force: true });
+        fs.symlinkSync(fora, raiz, tipoDeLink);
+      }
+      return resultado;
+    });
+
+    try {
+      await expect(ctx.app.servicos.runner.materializar({
+        projeto,
+        preset: { requisitos: [] },
+        plano: plano(raiz, []),
+      })).rejects.toMatchObject({ codigo: 'FORGE_PATH_FORBIDDEN' });
+    } finally {
+      espiao.mockRestore();
+    }
+    expect(trocou).toBe(true);
+    expect(fs.readdirSync(fora)).toEqual([]);
+  });
+
   it('reporta escritas e pendências quando a escrita parcial falha, sem reverter arquivos', async () => {
     const ctx = novo();
     const ws = workspace();
@@ -173,6 +266,11 @@ describe('escrita de arquivos', () => {
       pendentes: ['bloqueado.txt', 'depois.txt'],
     });
     expect(fs.readFileSync(path.join(raiz, 'primeiro.txt'), 'utf8')).toBe('já escrito');
+    await expect(ctx.app.servicos.runner.materializar({
+      projeto,
+      preset: { requisitos: [] },
+      plano: plano(raiz, []),
+    })).resolves.toMatchObject({ projetoId: projeto.id });
   });
 });
 
@@ -333,6 +431,28 @@ describe('execução de comandos', () => {
     runner.encerrarTudo();
   });
 
+  it('reserva o projeto antes do primeiro await e só uma chamada concorrente escreve', async () => {
+    const ctx = novo();
+    const ws = workspace();
+    const projeto = await projetoEm(ctx, ws);
+    const raiz = path.join(ws, 'alvo');
+    const { runner } = ctx.app.servicos;
+    const primeira = runner.materializar({
+      projeto,
+      preset: { requisitos: [] },
+      plano: plano(raiz, [], [arquivo('corrida.txt', 'primeira')]),
+    });
+    const segunda = runner.materializar({
+      projeto,
+      preset: { requisitos: [] },
+      plano: plano(raiz, [], [arquivo('corrida.txt', 'segunda')]),
+    });
+
+    await expect(segunda).rejects.toMatchObject({ codigo: 'FORGE_CONFLICT' });
+    await expect(primeira).resolves.toMatchObject({ projetoId: projeto.id });
+    expect(fs.readFileSync(path.join(raiz, 'corrida.txt'), 'utf8')).toBe('primeira');
+  });
+
   it('materialização concluída não impede materializar de novo', async () => {
     const ctx = novo();
     const ws = workspace();
@@ -360,6 +480,9 @@ describe('execução de comandos', () => {
     expect(erro.message).toContain('docker');
     expect(erro.detalhe.ferramentas.find((f) => f.bin === 'docker').ok).toBe(false);
     expect(fs.existsSync(raiz)).toBe(false);
+    await expect(ctx.app.servicos.runner.materializar({
+      projeto, preset: { requisitos: [] }, plano: plano(raiz, []),
+    })).resolves.toMatchObject({ projetoId: projeto.id });
   });
 });
 
@@ -428,6 +551,99 @@ describe('retencao dos logs de comando', () => {
 
     expect(ctx.app.servicos.runner.limparLogsAntigos(Date.now())).toBe(0);
     expect(ctx.db.prepare('SELECT count(*) AS n FROM command_logs WHERE run_id = ?').get(runId).n).toBe(1);
+  });
+
+  const DIA_MS = 24 * 3600 * 1000;
+  const inserirRunEncerrado = (ctx, projetoId, cwd, id, iniciadoEm, terminadoEm) => ctx.db.prepare(`
+    INSERT INTO command_runs (id, project_id, comando_id, cmd, args_json, cwd, estado, exit_code, iniciado_em, terminado_em)
+    VALUES (?, ?, 'teste', 'node', '[]', ?, 'sucesso', 0, ?, ?)
+  `).run(id, projetoId, cwd, iniciadoEm, terminadoEm);
+  const existeRun = (ctx, id) => ctx.db.prepare('SELECT count(*) AS n FROM command_runs WHERE id = ?').get(id).n === 1;
+
+  it('mantém todos os runs recentes, mesmo além dos 30, e só apaga os antigos', async () => {
+    const ctx = novo();
+    const ws = workspace();
+    const projeto = await projetoEm(ctx, ws);
+    const agora = Date.now();
+    const recentes = [];
+    for (let i = 0; i < 35; i += 1) {
+      const id = `recente-${String(i).padStart(2, '0')}`;
+      const quando = new Date(agora - 5 * DIA_MS - i * 1000).toISOString();
+      inserirRunEncerrado(ctx, projeto.id, ws, id, quando, quando);
+      recentes.push(id);
+    }
+    const antigos = ['antigo-0', 'antigo-1', 'antigo-2'];
+    antigos.forEach((id, i) => {
+      const quando = new Date(agora - 60 * DIA_MS - i * 1000).toISOString();
+      inserirRunEncerrado(ctx, projeto.id, ws, id, quando, quando);
+    });
+
+    expect(ctx.app.servicos.runner.limparRunsAntigos(agora)).toBe(3);
+    expect(recentes.every((id) => existeRun(ctx, id))).toBe(true);
+    expect(antigos.some((id) => existeRun(ctx, id))).toBe(false);
+  });
+
+  it('usa o mais recente entre início e fim: relógio atrasado na reconciliação não apaga run novo', async () => {
+    const ctx = novo();
+    const ws = workspace();
+    const projeto = await projetoEm(ctx, ws);
+    const agora = Date.now();
+    // Trinta runs de dois dias ocupam a proteção dos 30 mais recentes se a ordem usar só o fim.
+    for (let i = 0; i < 30; i += 1) {
+      const quando = new Date(agora - 2 * DIA_MS - i * 1000).toISOString();
+      inserirRunEncerrado(ctx, projeto.id, ws, `normal-${String(i).padStart(2, '0')}`, quando, quando);
+    }
+    // Começou ontem; a reconciliação, com o relógio dois meses atrás, gravou o fim antes do início.
+    inserirRunEncerrado(
+      ctx, projeto.id, ws, 'relogio-atrasado',
+      new Date(agora - DIA_MS).toISOString(),
+      new Date(agora - 60 * DIA_MS).toISOString(),
+    );
+
+    expect(ctx.app.servicos.runner.limparRunsAntigos(agora)).toBe(0);
+    expect(existeRun(ctx, 'relogio-atrasado')).toBe(true);
+  });
+
+  it('banco sem runs devolve zero', () => {
+    const ctx = novo();
+    expect(ctx.db.prepare('SELECT count(*) AS n FROM command_runs').get().n).toBe(0);
+    expect(ctx.app.servicos.runner.limparRunsAntigos(Date.now())).toBe(0);
+  });
+
+  it('falha na retenção devolve zero, não derruba o boot e registra runner.retencao.falhou', () => {
+    const ctx = novo();
+    // Mesmo banco real, mas a consulta da retenção quebra como quebraria com o disco falhando.
+    const dbFalho = {
+      prepare: (sql) => (sql.includes('SELECT id, estado, iniciado_em, terminado_em')
+        ? { all: () => { throw new Error('disk I/O error'); } }
+        : ctx.db.prepare(sql)),
+      transaction: (fn) => ctx.db.transaction(fn),
+    };
+    const registrarEvento = vi.fn(() => true);
+    const log = { warn: vi.fn() };
+
+    let runner;
+    expect(() => {
+      runner = criarServicoRunner({ db: dbFalho, transmissor: { publicar() {} }, registrarEvento, log });
+    }).not.toThrow();
+    registrarEvento.mockClear();
+
+    expect(runner.limparRunsAntigos(Date.now())).toBe(0);
+    expect(registrarEvento).toHaveBeenCalledWith('runner.retencao.falhou', null, null);
+    expect(log.warn).toHaveBeenCalled();
+    runner.encerrarTudo();
+  });
+});
+
+describe('referenciaDeIdade', () => {
+  it.each([
+    ['fim depois do início', { iniciado_em: '2026-12-01T00:00:00.000Z', terminado_em: '2026-12-02T00:00:00.000Z' }, '2026-12-02T00:00:00.000Z'],
+    ['fim antes do início (relógio atrasado)', { iniciado_em: '2026-12-10T00:00:00.000Z', terminado_em: '2026-10-01T00:00:00.000Z' }, '2026-12-10T00:00:00.000Z'],
+    ['ainda sem fim', { iniciado_em: '2026-12-01T00:00:00.000Z', terminado_em: null }, '2026-12-01T00:00:00.000Z'],
+    ['iguais', { iniciado_em: '2026-12-01T00:00:00.000Z', terminado_em: '2026-12-01T00:00:00.000Z' }, '2026-12-01T00:00:00.000Z'],
+    ['sem nenhuma data', { iniciado_em: null, terminado_em: null }, null],
+  ])('%s', (_rotulo, run, esperado) => {
+    expect(referenciaDeIdade(run)).toBe(esperado);
   });
 });
 

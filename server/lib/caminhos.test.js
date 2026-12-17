@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, it, expect, afterEach } from 'vitest';
-import { resolverNoWorkspace, garantirDentro, inspecionar } from './caminhos.js';
+import { resolverNoWorkspace, resolverNaRaizCanonica, canonizar, garantirDentro, inspecionar } from './caminhos.js';
 
 const raiz = path.resolve('/ws');
 const temporarias = [];
@@ -43,6 +43,58 @@ describe('resolverNoWorkspace', () => {
   });
 });
 
+describe('resolverNaRaizCanonica', () => {
+  const codigoDe = (fn) => {
+    try { fn(); } catch (erro) { return erro?.codigo; }
+    return null;
+  };
+
+  it('junta as partes sob a raiz canônica', () => {
+    expect(resolverNaRaizCanonica(raiz, 'alvo', 'docs/README.md')).toBe(path.join(raiz, 'alvo', 'docs', 'README.md'));
+    expect(resolverNaRaizCanonica(raiz, 'alvo')).toBe(path.join(raiz, 'alvo'));
+  });
+
+  it.each([
+    ['sobe numa parte que path.join esconderia', ['alvo', '../fora.md']],
+    ['sobe com barra invertida', ['alvo', '..\\fora.md']],
+    ['nome do projeto é ..', ['..', 'arquivo.md']],
+    ['parte absoluta', ['alvo', 'C:\\Windows\\win.ini']],
+    ['parte vazia', ['alvo', '']],
+    ['sem partes', []],
+    ['parte que resolve para a própria raiz', ['.']],
+  ])('recusa %s', (_rotulo, partes) => {
+    expect(codigoDe(() => resolverNaRaizCanonica(raiz, ...partes))).toBe('FORGE_PATH_FORBIDDEN');
+  });
+
+  it('recusa raiz relativa', () => {
+    expect(codigoDe(() => resolverNaRaizCanonica('ws', 'alvo'))).toBe('FORGE_PATH_FORBIDDEN');
+  });
+
+  // TOCTOU: a raiz do projeto é validada, depois vira junction para fora. Recanonizar a raiz do
+  // projeto a cada chamada seguia o link e aprovava; ancorado no workspace canônico, recusa.
+  it('recusa quando a pasta do projeto vira junction para fora depois de validada', (contexto) => {
+    const ws = pasta();
+    const fora = pasta();
+    const projeto = path.join(ws, 'alvo');
+    fs.mkdirSync(projeto);
+    const wsCanonico = canonizar(ws);
+    expect(resolverNaRaizCanonica(wsCanonico, 'alvo', 'docs')).toBe(path.join(wsCanonico, 'alvo', 'docs'));
+
+    fs.rmSync(projeto, { recursive: true });
+    try {
+      fs.symlinkSync(fora, projeto, process.platform === 'win32' ? 'junction' : 'dir');
+    } catch (erro) {
+      if (['EPERM', 'EACCES', 'ENOTSUP'].includes(erro.code)) contexto.skip();
+      throw erro;
+    }
+
+    // A validação antiga, relativa à raiz do projeto, passa: é exatamente a falha corrigida.
+    expect(() => resolverNoWorkspace(projeto, 'docs')).not.toThrow();
+    expect(codigoDe(() => resolverNaRaizCanonica(wsCanonico, 'alvo', 'docs'))).toBe('FORGE_PATH_FORBIDDEN');
+    expect(codigoDe(() => resolverNaRaizCanonica(wsCanonico, 'alvo'))).toBe('FORGE_PATH_FORBIDDEN');
+  });
+});
+
 describe('inspecionar', () => {
   it('devolve null para arquivo que não existe e o stat para arquivo comum', () => {
     const base = pasta();
@@ -68,6 +120,34 @@ describe('inspecionar', () => {
     expect(inspecionar(base, path.join(base, 'dentro.link')).isDirectory()).toBe(true);
     let erro;
     try { inspecionar(base, path.join(base, 'fora.link')); } catch (e) { erro = e; }
+    expect(erro?.codigo).toBe('FORGE_PATH_FORBIDDEN');
+  });
+
+  it('recusa caminho inexistente sob ancestral que aponta para fora e aceita ancestral interno', (contexto) => {
+    const base = pasta();
+    const fora = pasta();
+    const interno = path.join(base, 'real');
+    const destinoInterno = path.join(base, 'dentro.link');
+    const destinoExterno = path.join(base, 'fora.link');
+    fs.mkdirSync(interno);
+    fs.mkdirSync(path.join(fora, 'real'));
+
+    try {
+      fs.symlinkSync(interno, destinoInterno, TIPO_DE_LINK);
+      fs.symlinkSync(path.join(fora, 'real'), destinoExterno, TIPO_DE_LINK);
+    } catch (erro) {
+      if (['EPERM', 'EACCES', 'ENOTSUP'].includes(erro.code)) contexto.skip();
+      throw erro;
+    }
+
+    expect(resolverNoWorkspace(base, path.join('dentro.link', 'novo', 'arquivo.md')))
+      .toBe(path.join(base, 'dentro.link', 'novo', 'arquivo.md'));
+    let erro;
+    try {
+      resolverNoWorkspace(base, path.join('fora.link', 'novo', 'arquivo.md'));
+    } catch (falha) {
+      erro = falha;
+    }
     expect(erro?.codigo).toBe('FORGE_PATH_FORBIDDEN');
   });
 });

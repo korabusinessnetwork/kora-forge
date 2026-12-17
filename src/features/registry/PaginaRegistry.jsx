@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { listarPaginaProjetos } from '../../services/projetos.js';
@@ -17,6 +17,8 @@ export default function PaginaRegistry() {
   const [params, setParams] = useSearchParams();
   const status = params.get('status') ?? '';
   const busca = params.get('busca') ?? '';
+  const [buscaInput, setBuscaInput] = useState(busca);
+  const temporizadorBusca = useRef(null);
   const paginaParam = params.get('pagina') ?? '';
   const pagina = /^[1-9]\d{0,5}$/.test(paginaParam) ? Number(paginaParam) : 1;
   const health = useHealth();
@@ -25,6 +27,24 @@ export default function PaginaRegistry() {
     queryFn: () => listarPaginaProjetos({ status: status || undefined, busca: busca || undefined, pagina }),
   });
   const presets = useQuery({ queryKey: ['presets'], queryFn: listarPresets });
+
+  useEffect(() => {
+    setBuscaInput(busca);
+  }, [busca]);
+
+  useEffect(() => {
+    if (buscaInput === busca) return undefined;
+    const temporizador = setTimeout(() => {
+      temporizadorBusca.current = null;
+      const novos = new URLSearchParams(params);
+      if (buscaInput) novos.set('busca', buscaInput);
+      else novos.delete('busca');
+      novos.delete('pagina');
+      setParams(novos, { replace: true });
+    }, 300);
+    temporizadorBusca.current = temporizador;
+    return () => clearTimeout(temporizador);
+  }, [buscaInput, busca, params, setParams]);
 
   useEffect(() => {
     if (!projetos.data || projetos.data.pagina === pagina) return;
@@ -49,6 +69,15 @@ export default function PaginaRegistry() {
     setParams(novos);
   };
 
+  // Limpar zera também o que foi digitado e ainda está no debounce: sem isso, a busca digitada
+  // voltaria 300 ms depois de a pessoa pedir para limpar.
+  const limparFiltros = () => {
+    clearTimeout(temporizadorBusca.current);
+    temporizadorBusca.current = null;
+    setBuscaInput('');
+    setParams({}, { replace: true });
+  };
+
   const workspaceFalta = Boolean(health.data) && !health.data.workspace.configurado;
 
   return (
@@ -70,14 +99,14 @@ export default function PaginaRegistry() {
 
       <ListaProjetos
         projetos={projetos.data?.projetos ?? []}
-        busca={busca}
+        busca={buscaInput}
         status={status}
-        onBuscaChange={(valor) => definirFiltro('busca', valor)}
+        onBuscaChange={setBuscaInput}
         onStatusChange={(valor) => definirFiltro('status', valor)}
         carregando={projetos.isPending}
         erro={projetos.isError ? (projetos.error?.message ?? mensagens.estados.erroGenerico) : null}
         onTentarDeNovo={() => projetos.refetch()}
-        onLimparFiltros={() => setParams({}, { replace: true })}
+        onLimparFiltros={limparFiltros}
         vazioInicial={<VazioRegistry presets={presets.data ?? []} />}
       />
       {projetos.data && projetos.data.totalPaginas > 1 ? (

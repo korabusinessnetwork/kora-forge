@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { ErroForge } from '../../lib/erro.js';
-import { resolverNoWorkspace } from '../../lib/caminhos.js';
+import { canonizar, resolverNaRaizCanonica, resolverNoWorkspace } from '../../lib/caminhos.js';
 import { executar, parar as pararProcesso, validarComando } from '../../lib/processo.js';
 import { checarRequisitos } from './requisitos.js';
 
@@ -37,6 +37,17 @@ export function urlAnunciada(linha) {
   return null;
 }
 
+// A idade de um run para a retenção é a do mais recente entre início e fim. Só o fim não basta:
+// a reconciliação do boot grava o fim com o relógio do momento, e um relógio atrasado deixa o fim
+// antes do início, o que faria um run de ontem parecer ter meses. Datas em ISO 8601 UTC comparam
+// como texto, então o maior texto é o instante mais recente.
+export function referenciaDeIdade(run) {
+  const { iniciado_em: inicio, terminado_em: fim } = run;
+  if (!fim) return inicio ?? null;
+  if (!inicio) return fim;
+  return fim > inicio ? fim : inicio;
+}
+
 function erroCampo(caminho, mensagem) {
   return new ErroForge('FORGE_VALIDATION', mensagem, { issues: [{ caminho, mensagem }] });
 }
@@ -53,7 +64,13 @@ export function criarServicoRunner({ db, transmissor, registrarEvento = () => tr
     run: db.prepare('SELECT id, project_id, estado FROM command_runs WHERE id = ?'),
     runPorProjeto: db.prepare('SELECT id FROM command_runs WHERE id = ? AND project_id = ?'),
     inserirLog: db.prepare('INSERT INTO command_logs (run_id, stream, linha, ts) VALUES (?, ?, ?, ?)'),
-    listarRunsParaRetencao: db.prepare('SELECT id, estado, iniciado_em, terminado_em FROM command_runs ORDER BY COALESCE(terminado_em, iniciado_em) DESC, id DESC'),
+    // Mesma referência de `referenciaDeIdade`: o `max` de várias colunas do SQLite devolve NULL se
+    // alguma for NULL, por isso o COALESCE no fim.
+    listarRunsParaRetencao: db.prepare(`
+      SELECT id, estado, iniciado_em, terminado_em
+      FROM command_runs
+      ORDER BY max(iniciado_em, COALESCE(terminado_em, iniciado_em)) DESC, id DESC
+    `),
     apagarRun: db.prepare('DELETE FROM command_runs WHERE id = ?'),
     rodando: db.prepare("SELECT id, project_id, comando_id FROM command_runs WHERE estado = 'rodando'"),
     interromperRun: db.prepare("UPDATE command_runs SET estado = 'interrompida', terminado_em = @agora WHERE id = @id AND estado = 'rodando'"),
@@ -96,7 +113,7 @@ export function criarServicoRunner({ db, transmissor, registrarEvento = () => tr
         .filter((run) => (
           run.estado !== 'rodando'
           && run.terminado_em
-          && run.terminado_em < limite
+          && referenciaDeIdade(run) < limite
           && !protegidos.has(run.id)
         ))
         .map((run) => run.id);
@@ -165,6 +182,7 @@ export function criarServicoRunner({ db, transmissor, registrarEvento = () => tr
   }
 
   const emAndamento = new Map();
+  const reservasMaterializacao = new Set();
   const processos = new Map();
   // Despejo pendente por run, para o encerramento gravar o que sobrou em vez de descartar.
   const despejos = new Map();
@@ -204,9 +222,18 @@ export function criarServicoRunner({ db, transmissor, registrarEvento = () => tr
   }
 
   // Escrita: pastas primeiro, depois os arquivos na ordem do plano (RN-05.4). Todo caminho é
-  // revalidado contra a raiz aqui, e não só no plano: defesa em profundidade (C4).
+  // revalidado aqui, e não só no plano: defesa em profundidade (C4).
+  //
+  // A âncora é o workspace canônico, resolvido uma vez, e não a raiz do projeto. Validar contra a
+  // raiz do projeto recanonizava essa raiz a cada chamada: se a pasta do projeto virasse junction
+  // para fora depois da primeira checagem, as seguintes seguiam o link e aprovavam a escrita lá
+  // fora (TOCTOU). Cada destino é revalidado imediatamente antes do mkdir ou do write; a janela
+  // que sobra entre a checagem e a chamada ao sistema está registrada como risco residual em C4.
   function escreverArquivos(plano) {
     const relatorio = { criados: [], sobrescritos: [], pulados: [], pendentes: [] };
+    const workspaceCanonico = canonizar(path.dirname(plano.raiz));
+    const nomeProjeto = path.basename(plano.raiz);
+    const destino = (...partes) => resolverNaRaizCanonica(workspaceCanonico, nomeProjeto, ...partes);
     const falhaEscrita = (erro, caminho, indice = 0) => new ErroForge(
       'FORGE_RUN_FAILED',
       `Não deu para escrever ${caminho}: ${erro.message}`,
@@ -225,9 +252,9 @@ export function criarServicoRunner({ db, transmissor, registrarEvento = () => tr
       },
     );
     try {
-      fs.mkdirSync(plano.raiz, { recursive: true });
+      fs.mkdirSync(destino(), { recursive: true });
       const pastas = new Set(plano.arquivos.map((arquivo) => path.dirname(arquivo.caminho)).filter((pasta) => pasta !== '.'));
-      for (const pasta of [...pastas].sort()) fs.mkdirSync(resolverNoWorkspace(plano.raiz, pasta), { recursive: true });
+      for (const pasta of [...pastas].sort()) fs.mkdirSync(destino(pasta), { recursive: true });
     } catch (erro) {
       if (erro instanceof ErroForge) throw erro;
       throw falhaEscrita(erro, plano.raiz);
@@ -239,9 +266,9 @@ export function criarServicoRunner({ db, transmissor, registrarEvento = () => tr
         relatorio.pulados.push(arquivo.caminho);
         continue;
       }
-      const destino = resolverNoWorkspace(plano.raiz, arquivo.caminho);
+      const alvo = destino(arquivo.caminho);
       try {
-        fs.writeFileSync(destino, arquivo.conteudo, 'utf8');
+        fs.writeFileSync(alvo, arquivo.conteudo, 'utf8');
       } catch (erro) {
         throw falhaEscrita(erro, arquivo.caminho, indice);
       }
@@ -367,35 +394,41 @@ export function criarServicoRunner({ db, transmissor, registrarEvento = () => tr
   }
 
   async function materializar({ projeto, preset, plano, hashAprovado, prepararPlanoAtual }) {
-    if (emAndamento.has(projeto.id) && !['concluida', 'abortada'].includes(emAndamento.get(projeto.id).estado)) {
+    if (reservasMaterializacao.has(projeto.id)
+      || (emAndamento.has(projeto.id) && !['concluida', 'abortada'].includes(emAndamento.get(projeto.id).estado))) {
       throw new ErroForge('FORGE_CONFLICT', 'Este projeto já está sendo materializado.');
     }
+    reservasMaterializacao.add(projeto.id);
 
-    const ferramentas = await checarRequisitos(preset, process.cwd());
-    const ausentes = ferramentas.filter((ferramenta) => !ferramenta.ok);
-    if (ausentes.length > 0) {
-      throw new ErroForge('FORGE_TOOL_MISSING', `Falta instalar: ${ausentes.map((f) => f.bin).join(', ')}.`, { ferramentas });
+    try {
+      const ferramentas = await checarRequisitos(preset, process.cwd());
+      const ausentes = ferramentas.filter((ferramenta) => !ferramenta.ok);
+      if (ausentes.length > 0) {
+        throw new ErroForge('FORGE_TOOL_MISSING', `Falta instalar: ${ausentes.map((f) => f.bin).join(', ')}.`, { ferramentas });
+      }
+
+      const atual = prepararPlanoAtual ? prepararPlanoAtual() : { projeto, preset, plano };
+      if (hashAprovado && atual.plano.hashBlueprint !== hashAprovado) {
+        throw new ErroForge('FORGE_PLAN_STALE', 'O blueprint, o design ou os arquivos do projeto mudaram depois do plano. Gere o plano de novo e confira antes de aprovar.');
+      }
+
+      const arquivos = escreverArquivos(atual.plano);
+      const materializacao = {
+        projetoId: atual.projeto.id,
+        raiz: atual.plano.raiz,
+        estado: 'escrevendo',
+        arquivos,
+        comandos: atual.plano.comandos.map((comando) => ({ ...comando, estado: 'pendente', runId: null, exitCode: null, erro: null, url: null })),
+        indice: 0,
+        iniciadaEm: new Date().toISOString(),
+        terminadaEm: null,
+      };
+      emAndamento.set(atual.projeto.id, materializacao);
+      rodarProximo(materializacao);
+      return publico(materializacao);
+    } finally {
+      reservasMaterializacao.delete(projeto.id);
     }
-
-    const atual = prepararPlanoAtual ? prepararPlanoAtual() : { projeto, preset, plano };
-    if (hashAprovado && atual.plano.hashBlueprint !== hashAprovado) {
-      throw new ErroForge('FORGE_PLAN_STALE', 'O blueprint, o design ou os arquivos do projeto mudaram depois do plano. Gere o plano de novo e confira antes de aprovar.');
-    }
-
-    const arquivos = escreverArquivos(atual.plano);
-    const materializacao = {
-      projetoId: atual.projeto.id,
-      raiz: atual.plano.raiz,
-      estado: 'escrevendo',
-      arquivos,
-      comandos: atual.plano.comandos.map((comando) => ({ ...comando, estado: 'pendente', runId: null, exitCode: null, erro: null, url: null })),
-      indice: 0,
-      iniciadaEm: new Date().toISOString(),
-      terminadaEm: null,
-    };
-    emAndamento.set(atual.projeto.id, materializacao);
-    rodarProximo(materializacao);
-    return publico(materializacao);
   }
 
   function decidir(projetoId, acao) {

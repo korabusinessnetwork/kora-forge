@@ -52,6 +52,13 @@ cliente. Os schemas vivem em `shared/schemas/` e são os mesmos no servidor e no
 As exceções de transporte são o stream SSE do chat e o download autenticado de eventos JSONL;
 ambos validam a entrada antes de transmitir e não registram conteúdo sensível.
 
+## Limites de corpo e anexos
+
+`POST /chat/conversas/:id/mensagens` aceita corpos de até **7 MiB**, incluindo o JSON e seus
+anexos; as demais rotas mantêm o limite padrão. Cada imagem é limitada a **1.000.000 caracteres**
+na data URL, com no máximo seis imagens por mensagem. O limite total do corpo também se aplica à
+soma dos anexos e do texto.
+
 ## Rotas
 
 | Método | Rota | O que faz |
@@ -100,10 +107,10 @@ ambos validam a entrada antes de transmitir e não registram conteúdo sensível
 | GET | `/ia/ranking` | ranking ilustrativo de prioridade das chaves do motor gratuito, com uso no plano de filas e cota esgotada; Claude não aparece |
 | GET | `/ia/relatorio` · POST `/ia/relatorio/gerar` | logs agregados (chamadas por provedor, ações por projeto) e o texto do relatório; gerar roda `motor-ia/relatorio.py` |
 | GET | `/ia/memoria` · POST `/ia/memoria/sincronizar` | estado do vault Obsidian dedicado, quantidade em fila e última sincronização; sincronização manual não bloqueia o Forge se o vault estiver indisponível |
-| GET | `/chat/modelos` · GET/POST `/chat/conversas` · GET `/chat/conversas/pagina?limite=30&antes=` · GET/DELETE `/chat/conversas/:id` | conversas paginadas e mensagens paginadas por UUID em `?antes=`; mensagens antigas permanecem no SQLite |
-| POST | `/chat/conversas/:id/mensagens` | `{ conteudo, modelo, imagens?, mensagemId? }`. Contexto limitado às 30 mensagens mais recentes; stream cancelável, timeout de 60 s e eventos `{ delta }`, `{ raciocinio }`, `{ fim }` ou `{ erro }` |
-| GET/POST | `/backups` | lista backups locais (até cinco automáticos, sem limite para manuais) e cria backup manual mediante `{ confirmado: true }` |
-| POST | `/backups/restauracao/preparar` · `/backups/restauracao/confirmar` | valida e prepara uma restauração; confirmação explícita agenda aplicação no próximo boot e reinício quando há supervisor |
+| GET | `/chat/modelos` · GET/POST `/chat/conversas` · GET `/chat/conversas/pagina?limite=30&antes=&projeto=&busca=` · GET/DELETE `/chat/conversas/:id` | conversas paginadas e mensagens paginadas por UUID em `?antes=`; `?busca=` filtra pelo título e pode ser combinado com projeto e cursor; mensagens antigas permanecem no SQLite |
+| POST | `/chat/conversas/:id/mensagens` | `{ conteudo, modelo, imagens?, mensagemId? }`. Até seis imagens, cada data URL com no máximo 1.000.000 caracteres; contexto limitado às 30 mensagens mais recentes; stream cancelável, timeout de 60 s e eventos `{ delta }`, `{ raciocinio }`, `{ fim }` ou `{ erro }` |
+| GET/POST | `/backups` | lista backups locais (até cinco automáticos, sem limite para manuais) e cria backup manual mediante `{ confirmado: true }`. Na inicialização, cria um automático se não houver um recente nas últimas 24 horas; também mantém o backup pré-migração obrigatório |
+| POST | `/backups/restauracao/preparar` · `/backups/restauracao/confirmar` | valida e prepara uma restauração; a confirmação explícita cria primeiro um backup automático do banco atual e agenda a aplicação no próximo boot, com reinício quando há supervisor |
 | POST | `/backups/eventos/exportar` · GET `/backups/eventos/:nome` | exporta eventos saneados em JSONL versionado e oferece o arquivo como download autenticado; os eventos originais não são alterados |
 | POST | `/projects/:id/ia-codigo` | abre o OpenCode na pasta do projeto, numa janela própria (capacidade própria, ADR-010). Ao fechar, roda o aprendiz e o relatório |
 | GET | `/autoforge` | `{ rodadas, lotes, atualizacaoPendente }`; rodadas e lotes mais recentes primeiro. A rodada ativa inclui `atividadeEstado`, `atividadeErro` e `subagentes[]` observados pelo fluxo local do OpenCode. Os lotes mantêm até 10 propostas com status, evidências e vínculo à rodada atual |

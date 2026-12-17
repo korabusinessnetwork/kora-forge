@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import http from 'node:http';
 import { criarAppDeTeste } from '../../testes/apoio.js';
-import { criarServicoChat } from './servico.js';
+import { criarServicoChat, normalizarBusca } from './servico.js';
 
 let ctx;
 afterEach(async () => {
@@ -78,6 +78,42 @@ describe('chat', () => {
     ]);
   });
 
+  it('aceita seis data URLs no limite individual e rejeita uma imagem acima do limite', async () => {
+    novo();
+    const c = (await req('POST', '/chat/conversas', { titulo: 'imagens', modelo: 'auto' })).json().data;
+    const prefixo = 'data:image/jpeg;base64,';
+    const imagemNoLimite = `${prefixo}${'A'.repeat(1_000_000 - prefixo.length)}`;
+    const aceita = await req('POST', `/chat/conversas/${c.id}/mensagens`, {
+      conteudo: 'Descreva as imagens',
+      modelo: 'auto',
+      imagens: Array(6).fill(imagemNoLimite),
+    });
+    expect(aceita.statusCode).toBe(200);
+
+    const excedida = await req('POST', `/chat/conversas/${c.id}/mensagens`, {
+      conteudo: '',
+      modelo: 'auto',
+      imagens: [`${prefixo}${'A'.repeat(1_000_000 - prefixo.length + 1)}`],
+    });
+    expect(excedida.statusCode).toBe(400);
+    expect(excedida.json().error.codigo).toBe('FORGE_VALIDATION');
+    expect(excedida.json().error.detalhe.issues[0].mensagem).toMatch(/limite de 1000000 caracteres/);
+  });
+
+  it('rejeita corpos acima de 7 MiB com uma mensagem explícita', async () => {
+    novo();
+    const c = (await req('POST', '/chat/conversas', { titulo: 'grande', modelo: 'auto' })).json().data;
+    const resposta = await req('POST', `/chat/conversas/${c.id}/mensagens`, {
+      conteudo: 'x'.repeat(7 * 1024 * 1024),
+      modelo: 'auto',
+    });
+    expect(resposta.statusCode).toBe(400);
+    expect(resposta.json().error.codigo).toBe('FORGE_VALIDATION');
+    // A mensagem principal já é a do limite: a tela que mostra só `mensagem` fica clara.
+    expect(resposta.json().error.mensagem).toMatch(/limite permitido/);
+    expect(resposta.json().error.detalhe.issues[0].mensagem).toMatch(/limite permitido/);
+  });
+
   it('conversa de um projeto leva o contexto do projeto na mensagem de sistema', async () => {
     const { recebidos } = novo();
     const presetId = ctx.db.prepare('SELECT id FROM presets LIMIT 1').get().id;
@@ -129,6 +165,60 @@ describe('chat', () => {
     const anterior = (await req('GET', `/chat/conversas/${ids[0]}?limite=2&antes=${atual.proximoCursor}`)).json().data;
     expect([...anterior.mensagens, ...atual.mensagens].map((m) => m.conteudo)).toEqual(['m1', 'm2', 'm3', 'm4']);
     expect((await req('GET', '/chat/conversas/pagina?limite=0')).statusCode).toBe(400);
+  });
+
+  it('combina busca por título, projeto e cursor sem duplicar nem reordenar conversas', async () => {
+    novo();
+    const presetId = ctx.db.prepare('SELECT id FROM presets LIMIT 1').get().id;
+    const projetoA = (await req('POST', '/projects', { nome: 'Projeto A', presetId })).json().data.projeto;
+    const projetoB = (await req('POST', '/projects', { nome: 'Projeto B', presetId })).json().data.projeto;
+    const ids = [];
+    for (const [titulo, projetoId] of [
+      ['Alpha primeira', projetoA.id],
+      ['Alpha segunda', projetoA.id],
+      ['Outro título', projetoA.id],
+      ['Alpha de outro projeto', projetoB.id],
+    ]) {
+      ids.push((await req('POST', '/chat/conversas', { titulo, modelo: 'auto', projetoId })).json().data.id);
+    }
+    ctx.db.prepare("UPDATE chat_conversas SET atualizado_em = '2026-01-01T00:00:00.000Z'").run();
+    const primeira = (await req('GET', `/chat/conversas/pagina?projeto=${projetoA.id}&busca=alpha&limite=1`)).json().data;
+    const segunda = (await req('GET', `/chat/conversas/pagina?projeto=${projetoA.id}&busca=alpha&limite=1&antes=${encodeURIComponent(primeira.proximoCursor)}`)).json().data;
+    const resultados = [...primeira.conversas, ...segunda.conversas];
+    expect(resultados.map((conversa) => conversa.id)).toEqual(ids.slice(0, 2).sort().reverse());
+    expect(new Set(resultados.map((conversa) => conversa.id)).size).toBe(2);
+    expect((await req('GET', `/chat/conversas/pagina?busca=${'x'.repeat(121)}`)).statusCode).toBe(400);
+  });
+
+  it('normalizarBusca tira maiúsculas e acentos em pt-BR, e preserva nulo', () => {
+    expect(normalizarBusca('Ética')).toBe('etica');
+    expect(normalizarBusca('AÇÃO Ágil')).toBe('acao agil');
+    expect(normalizarBusca('café')).toBe(normalizarBusca('CAFE'));
+    expect(normalizarBusca('')).toBe('');
+    expect(normalizarBusca(null)).toBeNull();
+    expect(normalizarBusca(undefined)).toBeNull();
+  });
+
+  it('busca por título ignora acentos e maiúsculas acentuadas', async () => {
+    novo();
+    for (const titulo of ['Ética no trabalho', 'Ação de marketing', 'Outro assunto']) {
+      await req('POST', '/chat/conversas', { titulo, modelo: 'auto' });
+    }
+    const titulos = async (busca) => (await req('GET', `/chat/conversas/pagina?busca=${encodeURIComponent(busca)}`)).json().data.conversas.map((c) => c.titulo);
+    expect(await titulos('ética')).toEqual(['Ética no trabalho']);
+    expect(await titulos('ETICA')).toEqual(['Ética no trabalho']);
+    expect(await titulos('ÉTICA')).toEqual(['Ética no trabalho']);
+    expect(await titulos('acao')).toEqual(['Ação de marketing']);
+    expect(await titulos('AÇÃO')).toEqual(['Ação de marketing']);
+    expect(await titulos('inexistente')).toEqual([]);
+  });
+
+  it('registra a função de busca de forma idempotente no mesmo banco', async () => {
+    novo();
+    const outro = criarServicoChat({ db: ctx.db, acessoIa: () => null });
+    criarServicoChat({ db: ctx.db, acessoIa: () => null });
+    outro.criar({ titulo: 'Índice geral', modelo: 'auto' });
+    expect(outro.listarPagina({ busca: 'indice' }).conversas.map((c) => c.titulo)).toEqual(['Índice geral']);
   });
 
   it('envia somente as últimas 30 mensagens, sem imagens antigas e sem excluir histórico', async () => {

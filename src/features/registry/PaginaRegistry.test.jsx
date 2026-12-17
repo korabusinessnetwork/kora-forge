@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { renderizarComProvedores } from '../../testes/renderizar.jsx';
 import { mensagens } from '../../mensagens.js';
 import PaginaRegistry from './PaginaRegistry.jsx';
@@ -18,6 +20,30 @@ const projeto = (id, nome) => ({
 });
 const health = (configurado) => ({ versao: '0.1.0', workspace: { configurado, caminho: configurado ? '/dev' : null }, cofre: 'ausente', copiloto: { ligado: false } });
 const paginaDe = (projetos, pagina = 1, totalPaginas = 1, total = projetos.length) => ({ projetos, pagina, totalPaginas, total });
+
+function NavegacaoHistorico() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  return (
+    <>
+      <output data-testid="url">{location.pathname}{location.search}</output>
+      <button onClick={() => navigate(-1)}>Voltar histórico</button>
+      <button onClick={() => navigate(1)}>Avançar histórico</button>
+    </>
+  );
+}
+
+function renderizarComHistorico(rotas) {
+  const cliente = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  return render(
+    <QueryClientProvider client={cliente}>
+      <MemoryRouter initialEntries={rotas} initialIndex={rotas.length - 1} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <NavegacaoHistorico />
+        <PaginaRegistry />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
 
 beforeEach(() => {
   listarPaginaProjetos.mockReset();
@@ -111,5 +137,68 @@ describe('PaginaRegistry', () => {
     fireEvent.change(screen.getByLabelText(mensagens.registry.filtro.rotulo), { target: { value: 'arquivado' } });
     expect(await screen.findByText(mensagens.registry.semResultado.titulo)).toBeInTheDocument();
     expect(listarPaginaProjetos).toHaveBeenLastCalledWith({ pagina: 1, busca: undefined, status: 'arquivado' });
+  });
+
+  it('aguarda 300 ms para pesquisar e preserva os demais parâmetros da URL', async () => {
+    listarPaginaProjetos.mockImplementation(async ({ pagina }) => paginaDe([projeto('1', 'Alfa')], pagina, 2, 51));
+    renderizarComHistorico(['/?status=arquivado&pagina=2']);
+    expect(await screen.findByRole('link', { name: /Alfa/ })).toBeInTheDocument();
+    listarPaginaProjetos.mockClear();
+
+    vi.useFakeTimers();
+    try {
+      const campoBusca = screen.getByLabelText(mensagens.registry.busca.rotulo);
+      fireEvent.change(campoBusca, { target: { value: 'ga' } });
+      expect(listarPaginaProjetos).not.toHaveBeenCalled();
+      await act(async () => { vi.advanceTimersByTime(200); });
+      fireEvent.change(campoBusca, { target: { value: 'gama' } });
+      await act(async () => { vi.advanceTimersByTime(299); });
+      expect(listarPaginaProjetos).not.toHaveBeenCalled();
+      await act(async () => { vi.advanceTimersByTime(1); });
+
+      expect(listarPaginaProjetos).toHaveBeenCalledWith({ status: 'arquivado', busca: 'gama', pagina: 1 });
+      expect(screen.getByTestId('url')).toHaveTextContent('/?status=arquivado&busca=gama');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('sincroniza a busca da URL ao navegar para trás e para frente', async () => {
+    listarPaginaProjetos.mockImplementation(async ({ busca }) => paginaDe([projeto(busca, busca === 'alfa' ? 'Alfa' : 'Beta')]));
+    renderizarComHistorico(['/?busca=alfa&status=arquivado', '/?busca=beta&status=arquivado']);
+
+    expect(await screen.findByRole('link', { name: /Beta/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar histórico' }));
+    await waitFor(() => expect(screen.getByLabelText(mensagens.registry.busca.rotulo)).toHaveValue('alfa'));
+    expect(await screen.findByRole('link', { name: /Alfa/ })).toBeInTheDocument();
+    expect(listarPaginaProjetos).toHaveBeenLastCalledWith({ status: 'arquivado', busca: 'alfa', pagina: 1 });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Avançar histórico' }));
+    await waitFor(() => expect(screen.getByLabelText(mensagens.registry.busca.rotulo)).toHaveValue('beta'));
+    expect(await screen.findByRole('link', { name: /Beta/ })).toBeInTheDocument();
+    expect(listarPaginaProjetos).toHaveBeenLastCalledWith({ status: 'arquivado', busca: 'beta', pagina: 1 });
+  });
+
+  it('limpar filtros descarta a busca digitada que ainda estava no debounce', async () => {
+    listarPaginaProjetos.mockImplementation(async ({ status }) => (status ? paginaDe([]) : paginaDe([projeto('1', 'Alfa')])));
+    renderizarComHistorico(['/?status=arquivado']);
+    expect(await screen.findByText(mensagens.registry.semResultado.titulo)).toBeInTheDocument();
+    listarPaginaProjetos.mockClear();
+
+    vi.useFakeTimers();
+    try {
+      const campoBusca = screen.getByLabelText(mensagens.registry.busca.rotulo);
+      fireEvent.change(campoBusca, { target: { value: 'gama' } });
+      await act(async () => { vi.advanceTimersByTime(100); });
+      fireEvent.click(screen.getByRole('button', { name: mensagens.registry.semResultado.limpar }));
+      await act(async () => { vi.advanceTimersByTime(1000); });
+
+      expect(campoBusca).toHaveValue('');
+      expect(screen.getByTestId('url')).toHaveTextContent(/^\/$/);
+      expect(listarPaginaProjetos).not.toHaveBeenCalledWith(expect.objectContaining({ busca: 'gama' }));
+      expect(listarPaginaProjetos).toHaveBeenLastCalledWith({ status: undefined, busca: undefined, pagina: 1 });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

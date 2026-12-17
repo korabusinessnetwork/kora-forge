@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { criarConversa, enviarMensagem, listarPaginaConversas, listarModelosChat, obterConversa, removerConversa } from '../../services/chat.js';
-import { listarProjetos } from '../../services/projetos.js';
+import { criarConversa, enviarMensagem, listarPaginaConversas, listarModelosChat, mensagemDeFalhaDoChat, obterConversa, removerConversa } from '../../services/chat.js';
+import { listarPaginaProjetos, obterProjeto } from '../../services/projetos.js';
 import Campo from '../../components/shared/Campo/Campo.jsx';
 import Selecao from '../../components/shared/Selecao/Selecao.jsx';
 import Botao from '../../components/shared/Botao/Botao.jsx';
@@ -23,6 +23,7 @@ export default function PaginaChat() {
   const cliente = useQueryClient();
   const [parametros] = useSearchParams();
   const [projetoId, setProjetoId] = useState(parametros.get('projeto') ?? '');
+  const [buscaTitulo, setBuscaTitulo] = useState('');
   const [conversaId, setConversaId] = useState(null);
   const [modelo, setModelo] = useState('auto');
   const [emAndamento, setEmAndamento] = useState(null);
@@ -35,10 +36,25 @@ export default function PaginaChat() {
   const acompanhando = useRef(true);
 
   const modelos = useQuery({ queryKey: ['chat', 'modelos'], queryFn: () => listarModelosChat() });
-  const projetos = useQuery({ queryKey: ['projetos', 'chat'], queryFn: () => listarProjetos() });
+  const projetos = useInfiniteQuery({
+    queryKey: ['projetos', 'chat'],
+    queryFn: ({ pageParam }) => listarPaginaProjetos({ pagina: pageParam }),
+    initialPageParam: 1,
+    getNextPageParam: (pagina) => pagina.pagina < pagina.totalPaginas ? pagina.pagina + 1 : undefined,
+  });
+  const listaProjetos = [...new Map((projetos.data?.pages ?? []).flatMap((pagina) => pagina.projetos).map((p) => [p.id, p])).values()];
+  // Projeto vindo da URL que não está nas páginas carregadas: busca só o nome dele, para o seletor
+  // nunca mostrar o id cru. Enquanto carrega (ou se falhar) fica um rótulo humano.
+  const projetoForaDaLista = Boolean(projetoId) && !listaProjetos.some((p) => p.id === projetoId);
+  const projetoSelecionado = useQuery({
+    queryKey: ['projeto', projetoId],
+    queryFn: () => obterProjeto(projetoId),
+    enabled: projetoForaDaLista && !projetos.isPending,
+  });
+  const busca = buscaTitulo.trim();
   const conversas = useInfiniteQuery({
-    queryKey: ['chat', 'conversas', projetoId],
-    queryFn: ({ pageParam }) => listarPaginaConversas(projetoId || undefined, pageParam),
+    queryKey: ['chat', 'conversas', projetoId, busca],
+    queryFn: ({ pageParam }) => listarPaginaConversas(projetoId || undefined, pageParam, busca || undefined),
     initialPageParam: undefined,
     getNextPageParam: (pagina) => pagina.proximoCursor ?? undefined,
   });
@@ -102,7 +118,7 @@ export default function PaginaChat() {
     } catch (erro) {
       if (erro?.codigo === 'FORGE_IA_INDISPONIVEL') setErroMotor(m.motorDesligado);
       else {
-        const aviso = erro?.name === 'AbortError' ? 'Resposta cancelada. Você pode tentar novamente.' : (erro?.message ?? e.erroGenerico);
+        const aviso = erro?.name === 'AbortError' ? 'Resposta cancelada. Você pode tentar novamente.' : mensagemDeFalhaDoChat(erro, e.erroGenerico);
         setErroMotor(aviso);
         if (parcial) setInterrompida({ ...parcial, resposta: { ...parcial.resposta, erro: aviso } });
       }
@@ -113,7 +129,11 @@ export default function PaginaChat() {
     }
   }
 
-  const opcoesProjeto = [{ valor: '', rotulo: m.todosProjetos }, ...(projetos.data ?? []).map((p) => ({ valor: p.id, rotulo: p.nome }))];
+  const opcoesProjeto = [
+    { valor: '', rotulo: m.todosProjetos },
+    ...(projetoForaDaLista ? [{ valor: projetoId, rotulo: projetoSelecionado.data?.projeto?.nome ?? m.projetoSelecionado }] : []),
+    ...listaProjetos.map((p) => ({ valor: p.id, rotulo: p.nome })),
+  ];
   const opcoesModelo = (modelos.data ?? []).map((x) => ({ valor: x.id, rotulo: x.nome }));
   const motorDesligado = erroMotor === m.motorDesligado;
 
@@ -137,6 +157,37 @@ export default function PaginaChat() {
             aria-describedby="chat-projeto-microtexto"
           />
         </Campo>
+        {projetos.isPending ? <p role="status" className={estilos.estadoLista}>{m.carregandoProjetos}</p> : null}
+        {projetos.data && listaProjetos.length === 0 ? <p className={estilos.estadoLista}>{m.semProjetos}</p> : null}
+        {projetos.hasNextPage ? (
+          <Botao variante="secundario" desabilitado={projetos.isFetchingNextPage} onClick={() => projetos.fetchNextPage()}>
+            {m.carregarMaisProjetos}
+          </Botao>
+        ) : null}
+        {projetos.isFetchNextPageError ? (
+          <div role="alert" className={estilos.erroLista}>
+            <p>{projetos.error?.message ?? e.erroGenerico}</p>
+            <Botao variante="secundario" onClick={() => projetos.fetchNextPage()}>{e.tentarDeNovo}</Botao>
+          </div>
+        ) : null}
+        {projetos.isError && !projetos.data ? (
+          <div role="alert" className={estilos.erroLista}>
+            <p>{projetos.error?.message ?? e.erroGenerico}</p>
+            <Botao variante="secundario" onClick={() => projetos.refetch()}>{e.tentarDeNovo}</Botao>
+          </div>
+        ) : null}
+
+        <Campo id="chat-busca-titulo" rotulo={m.buscaTitulo} microtexto={m.microBuscaTitulo}>
+          <input
+            id="chat-busca-titulo"
+            className={estilos.buscaTitulo}
+            type="search"
+            value={buscaTitulo}
+            onChange={(evento) => setBuscaTitulo(evento.target.value)}
+            placeholder={m.placeholderBuscaTitulo}
+            aria-describedby="chat-busca-titulo-microtexto"
+          />
+        </Campo>
 
         {conversas.isPending ? <p role="status" className={estilos.estadoLista}>{e.carregando}</p> : null}
         {conversas.isError ? (
@@ -145,7 +196,7 @@ export default function PaginaChat() {
             <Botao variante="secundario" onClick={() => conversas.refetch()}>{e.tentarDeNovo}</Botao>
           </div>
         ) : null}
-        {conversas.data && listaConversas.length === 0 ? <p className={estilos.vazioLista}>{m.semConversas}</p> : null}
+        {conversas.data && listaConversas.length === 0 ? <p className={estilos.vazioLista}>{busca ? m.semResultadoBusca : m.semConversas}</p> : null}
         {listaConversas.length ? (
           <ul className={estilos.conversas}>
             {listaConversas.map((c) => (

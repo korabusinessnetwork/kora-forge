@@ -3,13 +3,18 @@ import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import Database from 'better-sqlite3';
 import { ErroForge } from '../../lib/erro.js';
-import { listarMigrations, PASTA_MIGRATIONS } from '../../db/migrar.js';
+import { haMigrationsPendentes, listarMigrations, PASTA_MIGRATIONS } from '../../db/migrar.js';
 import { interpretarJson, sanitizarPayload } from '../memoriaObsidiana/sanitizar.js';
 import { nomeBackupSchema, nomeExportacaoSchema } from './contratos.js';
 
 const ID = /^[a-f0-9]{32}$/;
 const PENDENTE = 'restauracao-pendente.json';
 const TABELAS = ['settings', 'projects', 'blueprints', 'events', 'vault_entries', 'schema_migrations'];
+const INTERVALO_BACKUP = 24 * 60 * 60 * 1000;
+// Relógio pode ser ajustado para trás (NTP, fuso, troca de máquina). Até 10 minutos no futuro
+// ainda conta como recente; além disso a data é implausível e não pode suspender o backup diário.
+const TOLERANCIA_RELOGIO = 10 * 60 * 1000;
+export const AVISO_BACKUP_PERIODICO = 'FORGE_BACKUP_PERIODICO_FALHOU';
 
 function falha(mensagem, codigo = 'FORGE_INTERNAL') {
   return new ErroForge(codigo, mensagem);
@@ -35,6 +40,13 @@ function arquivoRegular(arquivo) {
 function idNovo() { return randomBytes(16).toString('hex'); }
 function nomeNovo(tipo, extensao) {
   return `${tipo}-${new Date().toISOString().replace(/[-:.]/g, '')}-${idNovo()}.${extensao}`;
+}
+function instanteBackup(nome) {
+  const partes = /^automatico-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(\d{3})Z-/.exec(nome);
+  if (!partes) return NaN;
+  const iso = `${partes[1]}-${partes[2]}-${partes[3]}T${partes[4]}:${partes[5]}:${partes[6]}.${partes[7]}Z`;
+  const instante = Date.parse(iso);
+  return Number.isFinite(instante) && new Date(instante).toISOString() === iso ? instante : NaN;
 }
 function hashArquivo(arquivo) {
   const hash = createHash('sha256');
@@ -132,6 +144,62 @@ export async function criarBackupAutomatico({ db, home }) {
   return criarBackup({ db, home, tipo: 'automatico' });
 }
 
+// Pura: decide se o instante de um backup automático ainda vale como recente em relação a "agora".
+export function backupRecente(instante, agora) {
+  if (!Number.isFinite(instante) || !Number.isFinite(agora)) return false;
+  const delta = agora - instante;
+  return delta >= -TOLERANCIA_RELOGIO && delta <= INTERVALO_BACKUP;
+}
+
+// Banco sem nenhuma migration aplicada (primeiro boot interrompido antes da primeira) não tem
+// dados a preservar, e um snapshot dele nunca passaria na validação.
+function semMigrationsAplicadas(db) {
+  const temRegistro = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'").get();
+  return !temRegistro || !db.prepare('SELECT 1 FROM schema_migrations LIMIT 1').get();
+}
+
+export async function criarBackupInicial({ db, home, bancoExistia }) {
+  if (!bancoExistia) return null;
+  if (semMigrationsAplicadas(db)) return null;
+  if (haMigrationsPendentes(db)) return criarBackupAutomatico({ db, home });
+  let recentes;
+  try {
+    const pasta = pastaSegura(home, 'backups');
+    const agora = Date.now();
+    recentes = fs.readdirSync(pasta)
+      .filter((nome) => nome.startsWith('automatico-') && nomeBackupSchema.safeParse(nome).success)
+      .some((nome) => {
+        arquivoRegular(path.join(pasta, nome));
+        return backupRecente(instanteBackup(nome), agora);
+      });
+  } catch (erro) {
+    if (erro instanceof ErroForge) throw erro;
+    throw falha('Não foi possível verificar os backups automáticos.');
+  }
+  return recentes ? null : criarBackupAutomatico({ db, home });
+}
+
+// Backup do boot. Com migration pendente o snapshot pré-migração é obrigatório: falha derruba o
+// boot (fail-closed). Sem migration pendente é só o backup periódico: falha vira aviso com código
+// estável e mensagem sem caminho, e o Forge segue subindo.
+export async function executarBackupDeBoot({ db, home, bancoExistia }) {
+  const obrigatorio = bancoExistia && !semMigrationsAplicadas(db) && haMigrationsPendentes(db);
+  try {
+    return { backup: await criarBackupInicial({ db, home, bancoExistia }), aviso: null };
+  } catch (erro) {
+    if (obrigatorio) throw erro;
+    const forge = erro instanceof ErroForge;
+    return {
+      backup: null,
+      aviso: {
+        codigo: AVISO_BACKUP_PERIODICO,
+        causa: forge ? erro.codigo : 'FORGE_INTERNAL',
+        mensagem: forge ? erro.message : 'Não foi possível criar o backup automático.',
+      },
+    };
+  }
+}
+
 // Deve ser chamado antes de abrir qualquer conexão; jamais remove WAL/SHM existentes.
 export function aplicarRestauracaoPendente({ home, caminhoBanco }) {
   let pasta;
@@ -203,7 +271,7 @@ export function criarServicoBackups({ db, home, supervisor = false }) {
       throw falha('Não foi possível preparar a restauração.');
     }
   }
-  function confirmar(id) {
+  async function confirmar(id) {
     let registroCriado = null;
     try {
       if (!ID.test(id)) throw falha('Plano inválido.', 'FORGE_VALIDATION');
@@ -216,6 +284,10 @@ export function criarServicoBackups({ db, home, supervisor = false }) {
       if (!/^[a-f0-9]{64}$/.test(dados.hash) || hashArquivo(staged) !== dados.hash) throw new Error('hash');
       validarBanco(staged);
       const registro = path.join(pasta, PENDENTE);
+      if (existe(registro)) throw falha('Já existe uma restauração pendente.', 'FORGE_CONFLICT');
+      await criarBackupAutomatico({ db, home });
+      if (hashArquivo(staged) !== dados.hash) throw new Error('hash');
+      validarBanco(staged);
       salvarExclusivo(registro, JSON.stringify({ id, hash: dados.hash }));
       registroCriado = registro;
       if (supervisor) {

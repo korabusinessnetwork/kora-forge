@@ -23,7 +23,7 @@ export default async function rotasBackups(app, { backups, solicitarEncerramento
   app.post('/backups/restauracao/confirmar', { config: { schemaSaida: restauracaoPendenteSchema } }, async (request, reply) => {
     const { id } = validar(confirmarRestauracaoSchema, request.body);
     if (typeof solicitarEncerramento !== 'function') throw new ErroForge('FORGE_CONFIG', 'A restauração não está integrada ao encerramento seguro.');
-    const resultado = backups.confirmar(id);
+    const resultado = await backups.confirmar(id);
     reply.code(202);
     if (resultado.reinicioAutomatico && typeof solicitarEncerramento === 'function') {
       reply.raw.once('finish', () => setImmediate(solicitarEncerramento));

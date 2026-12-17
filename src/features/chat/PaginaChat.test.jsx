@@ -4,7 +4,8 @@ import { renderizarComProvedores } from '../../testes/renderizar.jsx';
 import { mensagens } from '../../mensagens.js';
 import PaginaChat from './PaginaChat.jsx';
 
-vi.mock('../../services/chat.js', () => ({
+vi.mock('../../services/chat.js', async (importOriginal) => ({
+  mensagemDeFalhaDoChat: (await importOriginal()).mensagemDeFalhaDoChat,
   listarModelosChat: vi.fn(),
   listarPaginaConversas: vi.fn(),
   criarConversa: vi.fn(),
@@ -12,9 +13,11 @@ vi.mock('../../services/chat.js', () => ({
   removerConversa: vi.fn(),
   enviarMensagem: vi.fn(),
 }));
-vi.mock('../../services/projetos.js', () => ({ listarProjetos: vi.fn() }));
+vi.mock('../../services/projetos.js', () => ({ listarPaginaProjetos: vi.fn(), obterProjeto: vi.fn() }));
+vi.mock('./imagens.js', () => ({ reduzirImagem: vi.fn() }));
 import { listarModelosChat, listarPaginaConversas, criarConversa, obterConversa, enviarMensagem } from '../../services/chat.js';
-import { listarProjetos } from '../../services/projetos.js';
+import { listarPaginaProjetos, obterProjeto } from '../../services/projetos.js';
+import { reduzirImagem } from './imagens.js';
 
 const m = mensagens.chat;
 const CONVERSA = { id: 'c1', titulo: 'Olá', projetoId: null, modelo: 'auto', criadoEm: 't', atualizadoEm: 't' };
@@ -23,9 +26,15 @@ beforeEach(() => {
   vi.clearAllMocks();
   listarModelosChat.mockResolvedValue([{ id: 'auto', nome: 'Automático' }, { id: 'rapido', nome: 'Rápido' }]);
   listarPaginaConversas.mockResolvedValue({ conversas: [], proximoCursor: null });
-  listarProjetos.mockResolvedValue([{ id: 'p1', nome: 'Loja da Ana', slug: 'loja', status: 'rascunho' }]);
+  listarPaginaProjetos.mockResolvedValue({
+    projetos: [{ id: 'p1', nome: 'Loja da Ana', slug: 'loja', status: 'rascunho' }],
+    pagina: 1,
+    totalPaginas: 1,
+    total: 1,
+  });
   criarConversa.mockResolvedValue(CONVERSA);
   obterConversa.mockResolvedValue({ ...CONVERSA, mensagens: [] });
+  reduzirImagem.mockResolvedValue('data:image/jpeg;base64,abc');
 });
 
 describe('PaginaChat', () => {
@@ -63,10 +72,66 @@ describe('PaginaChat', () => {
     renderizarComProvedores(<PaginaChat />);
     await screen.findByRole('option', { name: 'Loja da Ana' });
     fireEvent.change(screen.getByLabelText(m.filtroProjeto), { target: { value: 'p1' } });
-    await waitFor(() => expect(listarPaginaConversas).toHaveBeenCalledWith('p1', undefined));
+    await waitFor(() => expect(listarPaginaConversas).toHaveBeenCalledWith('p1', undefined, undefined));
     fireEvent.change(screen.getByPlaceholderText(m.placeholder), { target: { value: 'oi' } });
     fireEvent.click(screen.getByRole('button', { name: m.enviar }));
     await waitFor(() => expect(criarConversa).toHaveBeenCalledWith({ titulo: 'oi', modelo: 'auto', projetoId: 'p1' }));
+  });
+
+  it('carrega projetos por ação e mantém a seleção e os itens já carregados', async () => {
+    listarPaginaProjetos
+      .mockResolvedValueOnce({
+        projetos: [{ id: 'p1', nome: 'Loja da Ana', slug: 'loja', status: 'rascunho' }],
+        pagina: 1,
+        totalPaginas: 2,
+        total: 2,
+      })
+      .mockResolvedValueOnce({
+        projetos: [{ id: 'p2', nome: 'Site da Bia', slug: 'site', status: 'rascunho' }],
+        pagina: 2,
+        totalPaginas: 2,
+        total: 2,
+      });
+    renderizarComProvedores(<PaginaChat />);
+    const seletor = await screen.findByLabelText(m.filtroProjeto);
+    await waitFor(() => expect(listarPaginaProjetos).toHaveBeenCalledWith({ pagina: 1 }));
+    fireEvent.change(seletor, { target: { value: 'p1' } });
+    fireEvent.click(screen.getByRole('button', { name: m.carregarMaisProjetos }));
+    expect(await screen.findByRole('option', { name: 'Site da Bia' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Loja da Ana' })).toBeInTheDocument();
+    expect(seletor).toHaveValue('p1');
+    expect(listarPaginaProjetos).toHaveBeenCalledWith({ pagina: 2 });
+  });
+
+  it('mostra um estado vazio quando não há projetos', async () => {
+    listarPaginaProjetos.mockResolvedValue({ projetos: [], pagina: 1, totalPaginas: 1, total: 0 });
+    renderizarComProvedores(<PaginaChat />);
+    expect(await screen.findByText(m.semProjetos)).toBeInTheDocument();
+  });
+
+  it('busca títulos no projeto selecionado e mantém busca ao carregar o cursor seguinte', async () => {
+    const cursor = '2026-01-01T00:00:00.000Z~00000000-0000-4000-8000-000000000001';
+    listarPaginaConversas.mockImplementation(async (_projeto, antes, busca) => {
+      if (!busca) return { conversas: [], proximoCursor: null };
+      return antes
+        ? { conversas: [], proximoCursor: null }
+        : { conversas: [CONVERSA], proximoCursor: cursor };
+    });
+    renderizarComProvedores(<PaginaChat />, { rota: '/?projeto=p1' });
+    await waitFor(() => expect(listarPaginaConversas).toHaveBeenCalledWith('p1', undefined, undefined));
+    fireEvent.change(screen.getByLabelText(m.buscaTitulo), { target: { value: 'Olá' } });
+    await waitFor(() => expect(listarPaginaConversas).toHaveBeenCalledWith('p1', undefined, 'Olá'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Carregar mais conversas' }));
+    await waitFor(() => expect(listarPaginaConversas).toHaveBeenCalledWith('p1', cursor, 'Olá'));
+  });
+
+  it('mostra um erro recuperável quando a imagem não pode ser reduzida', async () => {
+    reduzirImagem.mockRejectedValue(new Error('A imagem continua grande demais. Escolha uma imagem menor e tente novamente.'));
+    renderizarComProvedores(<PaginaChat />);
+    const arquivo = new File(['imagem'], 'grande.png', { type: 'image/png' });
+    fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [arquivo] } });
+
+    expect(await screen.findByText(/Escolha uma imagem menor e tente novamente/)).toBeInTheDocument();
   });
 
   it('motor desligado mostra o aviso com o caminho para a página IA', async () => {
@@ -136,5 +201,42 @@ describe('PaginaChat', () => {
       expect.any(Function),
       expect.anything(),
     );
+  });
+
+  it('erro de validação mostra a causa da primeira issue em vez do texto genérico', async () => {
+    const erro = Object.assign(new Error('Requisição inválida.'), {
+      codigo: 'FORGE_VALIDATION',
+      detalhe: { issues: [{ caminho: '', mensagem: 'Corpo da requisição excede o limite permitido. Reduza o tamanho e tente novamente.' }] },
+    });
+    enviarMensagem.mockRejectedValue(erro);
+    renderizarComProvedores(<PaginaChat />);
+    fireEvent.change(await screen.findByPlaceholderText(m.placeholder), { target: { value: 'oi' } });
+    fireEvent.click(screen.getByRole('button', { name: m.enviar }));
+    const alertas = await screen.findAllByRole('alert');
+    expect(alertas.some((alerta) => alerta.textContent.includes('excede o limite permitido'))).toBe(true);
+    expect(screen.queryByText('Requisição inválida.')).not.toBeInTheDocument();
+  });
+
+  it('projeto da URL fora das páginas carregadas aparece pelo nome, nunca pelo id cru', async () => {
+    obterProjeto.mockResolvedValue({ projeto: { id: 'p9', nome: 'Projeto Antigo' }, blueprint: null });
+    renderizarComProvedores(<PaginaChat />, { rota: '/?projeto=p9' });
+    expect(await screen.findByRole('option', { name: 'Projeto Antigo' })).toBeInTheDocument();
+    expect(obterProjeto).toHaveBeenCalledWith('p9');
+    expect(screen.getByLabelText(m.filtroProjeto)).toHaveValue('p9');
+    expect(screen.queryByRole('option', { name: 'p9' })).not.toBeInTheDocument();
+  });
+
+  it('sem conseguir o nome do projeto da URL, usa um rótulo humano', async () => {
+    obterProjeto.mockRejectedValue(new Error('Projeto não encontrado.'));
+    renderizarComProvedores(<PaginaChat />, { rota: '/?projeto=p9' });
+    await waitFor(() => expect(obterProjeto).toHaveBeenCalledWith('p9'));
+    expect(await screen.findByRole('option', { name: m.projetoSelecionado })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'p9' })).not.toBeInTheDocument();
+  });
+
+  it('não busca o projeto à parte quando ele já está na lista carregada', async () => {
+    renderizarComProvedores(<PaginaChat />, { rota: '/?projeto=p1' });
+    expect(await screen.findByRole('option', { name: 'Loja da Ana' })).toBeInTheDocument();
+    expect(obterProjeto).not.toHaveBeenCalled();
   });
 });

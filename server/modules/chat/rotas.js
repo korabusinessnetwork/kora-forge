@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import {
   MODELOS_CHAT,
+  buscaConversasSchema,
+  MAX_CHAT_BODY_BYTES,
   conversaComMensagensSchema,
   conversaSchema,
   conversasSchema,
@@ -23,6 +25,7 @@ export default async function rotasChat(app, { chat }) {
   app.get('/chat/conversas/pagina', { config: { schemaSaida: paginaConversasSchema } }, async (request) => {
     const query = validar(paginacaoChatSchema.extend({
       projeto: z.string().min(1).optional(),
+      busca: buscaConversasSchema,
       antes: z.string().regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z~[0-9a-f-]{36}$/i).optional(),
     }), request.query ?? {});
     return chat.listarPagina(query);
@@ -36,7 +39,7 @@ export default async function rotasChat(app, { chat }) {
 
   // Resposta em streaming (text/event-stream). Toda validação acontece antes do hijack, então erro de
   // entrada ou motor desligado ainda volta no envelope padrão.
-  app.post('/chat/conversas/:id/mensagens', async (request, reply) => {
+  app.post('/chat/conversas/:id/mensagens', { bodyLimit: MAX_CHAT_BODY_BYTES }, async (request, reply) => {
     const entrada = validar(novaMensagemSchema, request.body ?? {});
     const preparado = chat.preparar(request.params.id, entrada);
     const controle = new AbortController();

@@ -59,6 +59,9 @@ function opcoesDeLog(logger) {
 }
 
 function mensagemSegura(erro) {
+  if (erro?.code === 'FST_ERR_CTP_BODY_TOO_LARGE') {
+    return 'Corpo da requisição excede o limite permitido. Reduza o tamanho e tente novamente.';
+  }
   if (erro instanceof SyntaxError || String(erro?.code ?? '').startsWith('FST_ERR_CTP')) {
     return 'Corpo da requisição não é JSON válido.';
   }
@@ -73,8 +76,12 @@ export function traduzirErro(erro, log = null) {
   if (status === 401) return new ErroForge('FORGE_UNAUTHORIZED');
   if (status === 404) return new ErroForge('FORGE_NOT_FOUND');
   if (Number.isInteger(status) && status >= 400 && status < 500) {
-    return new ErroForge('FORGE_VALIDATION', 'Requisição inválida.', {
-      issues: [{ caminho: '', mensagem: mensagemSegura(erro) }],
+    const mensagem = mensagemSegura(erro);
+    // Corpo grande demais tem causa única e acionável: a mensagem do limite é a principal, para a
+    // tela que mostra só `message` (o Chat, por exemplo) dizer o que fazer em vez de algo genérico.
+    const principal = erro?.code === 'FST_ERR_CTP_BODY_TOO_LARGE' ? mensagem : 'Requisição inválida.';
+    return new ErroForge('FORGE_VALIDATION', principal, {
+      issues: [{ caminho: '', mensagem }],
     });
   }
   log?.error({ err: erro }, 'erro inesperado');

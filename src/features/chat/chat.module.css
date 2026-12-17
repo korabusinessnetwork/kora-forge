@@ -47,6 +47,18 @@
   width: 100%;
 }
 
+.buscaTitulo {
+  width: 100%;
+  min-height: var(--forge-control-md);
+  padding: 0 var(--forge-space-3);
+  border: 1px solid var(--forge-border);
+  border-radius: var(--forge-radius-md);
+  background: var(--forge-bg);
+  color: var(--forge-text);
+  font: inherit;
+  font-size: var(--forge-text-sm);
+}
+
 .conversas {
   display: flex;
   flex-direction: column;
