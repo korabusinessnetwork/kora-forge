@@ -83,7 +83,7 @@ linha como código privilegiado.
 
 - React 18 + Vite + React Router v6 + Context API (sem Redux)
 - CSS Modules + design tokens em CSS vars
-- Backend local: Node 20 + Fastify, bind `127.0.0.1`
+- Backend local: Node 22.22.2+ ou 24.15+ e Fastify, bind `127.0.0.1`
 - Dados: SQLite via `better-sqlite3`, em `~/.kora-forge/forge.db`
 - Cofre: AES-256-GCM com chave derivada por scrypt
 - Runner: `child_process.spawn`, whitelist, log por WebSocket

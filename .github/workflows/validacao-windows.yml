@@ -12,6 +12,9 @@ jobs:
   validar:
     runs-on: windows-latest
     timeout-minutes: 30
+    strategy:
+      matrix:
+        node-version: ['22.22', '24.15']
     steps:
       - name: Obter código
         uses: actions/checkout@v4
@@ -20,7 +23,7 @@ jobs:
       - name: Preparar Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: ${{ matrix.node-version }}
           cache: npm
       - name: Instalar dependências
         run: npm ci --ignore-scripts

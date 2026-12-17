@@ -88,6 +88,13 @@ todas pequenas, sem binário nativo, cobertas pela restrição T-03.
 Node 20.19 ou superior, porque o Vite 8 exige. Motivo: manter o Vite atual vale mais que
 suportar 20.x antigo em uma ferramenta de uso pessoal. `INSTALACAO.md` atualizado.
 
+### 2026-12-17, versão mínima do Node sobe para 22.22.2 ou 24.15
+Substitui a decisão de 2026-09-02. As dependências travadas já não rodavam no Node 20: `better-sqlite3`
+13 exige N-API 10 (Node 22+), `jsdom` 30 exige `^22.22.2 || ^24.15.0 || >=26` e `undici` 8.10 exige
+22.19+. O dono escolheu subir o mínimo em vez de rebaixar dependências (o rebaixamento trazia um
+SQLite mais antigo e não tinha prova da árvore inteira). `engines` passa a `^22.22.2 || >=24.15.0` e a
+CI do Windows testa 22.22 e 24.15. Motivo: declarar só o que de fato roda.
+
 ### 2026-09-02, token de sessão por fragmento de URL
 O token vai em `#token=`, não em query string. Motivo: fragmento não chega ao servidor, logo
 não entra em log de acesso nem em histórico de proxy. Registrado em `docs/07` e `docs/11` (C2).
